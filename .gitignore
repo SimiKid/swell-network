@@ -1,8 +1,7 @@
-# data is downloaded with 01_download_data.py and is not part of the repository
+# data is downloaded with pipeline/01_download_data.py and is not part of the repository
 data/
-simulated_test/simulated_data/
-results/**/edges.csv.gz
-results/edges.csv.gz
+feasibility/simulated_test/simulated_data/
+edges.csv.gz
 
 # credentials
 .cdsapirc

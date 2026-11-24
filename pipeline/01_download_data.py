@@ -2,19 +2,25 @@
 """
 Swell network feasibility test, step 1: download the data.
 
-Run this on your own computer. It downloads into the folder "data" next to
-this script:
+Run this on your own computer, from the repository root. It downloads into the
+folder "data" in the repository root:
   1. NOAA NDBC buoy records (no account needed)
   2. a small ERA5 swell sample from the Copernicus Climate Data Store
      (free account needed, see README.md)
 
 Usage:
-  python 01_download_data.py            # buoys, then ERA5
-  python 01_download_data.py --buoys    # buoys only
-  python 01_download_data.py --era5     # ERA5 only
-  python 01_download_data.py --era5 --monthly   # ERA5 month by month (small requests leave the queue faster)
-  python 01_download_data.py --era5 --monthly --years=2017   # only the given year(s), comma separated
-  python 01_download_data.py --force    # continue even if the ERA5 files are large
+  python pipeline/01_download_data.py            # buoys, then ERA5
+  python pipeline/01_download_data.py --buoys    # buoys only
+  python pipeline/01_download_data.py --era5     # ERA5 only
+  python pipeline/01_download_data.py --era5 --monthly   # ERA5 month by month (small requests leave the queue faster)
+  python pipeline/01_download_data.py --era5 --monthly --years=2017   # only the given year(s), comma separated
+  python pipeline/01_download_data.py --force    # continue even if the ERA5 files are large
+
+Full project data (whole Pacific, 2005 to 2025, one request per year):
+  python pipeline/01_download_data.py --full            # buoys, then ERA5 into data/era5_pacific
+Copernicus rejects requests that are sent in parallel, so the requests run one
+after another. The script stops when a request is rejected. It skips files that
+exist, so it can be stopped and restarted.
 """
 import json
 import sys
@@ -24,7 +30,7 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-DATA = HERE / "data"
+DATA = HERE.parent / "data"
 BUOY_DIR = DATA / "buoys"
 ERA5_DIR = DATA / "era5"
 REPORT = DATA / "download_report.json"
@@ -54,12 +60,23 @@ AREA_BAND = [60, -180, 0, 180]      # fallback: whole 0-60 N band
 GRID = [2.0, 2.0]
 PROBE_MAX_MB = 8                    # one month at 2 degrees is about 3 MB
 
+# Full project: whole Pacific, 60 N to 60 S and 120 E to 70 W (290 E), 2005 to 2025.
+# The box also contains the Gulf of Mexico, the Caribbean and a strip of the
+# Atlantic. Mask these cells before building the network.
+FULL_DIR = DATA / "era5_pacific"
+FULL_YEARS = list(range(2005, 2026))
+AREA_FULL = [60, 120, -60, 290]
+FULL_PROBE_MAX_MB = 16              # one month of the full box is about 4 MB
+RETRY_WAIT_S = 300                  # pause before the one retry after a failed request
+
 report = {"started": time.strftime("%Y-%m-%d %H:%M:%S"), "buoys": {}, "era5": {}}
 if REPORT.exists():  # keep what earlier runs recorded
     try:
         _old = json.loads(REPORT.read_text())
         report["buoys"] = _old.get("buoys", {})
         report["era5"] = {k: v for k, v in _old.get("era5", {}).items() if k not in ("error", "stopped")}
+        if "era5_pacific" in _old:
+            report["era5_pacific"] = {k: v for k, v in _old["era5_pacific"].items() if k not in ("error", "stopped")}
     except Exception:
         pass
 
@@ -126,37 +143,48 @@ def era5_request(year, months, area):
     }
 
 
-def download_era5(force=False, monthly=False):
-    print("== ERA5 swell sample ==")
+def download_era5(force=False, monthly=False, full=False):
+    era5_dir = FULL_DIR if full else ERA5_DIR
+    log = report.setdefault("era5_pacific" if full else "era5", {})
+    print("== ERA5 swell, whole Pacific ==" if full else "== ERA5 swell sample ==")
     try:
         import cdsapi
     except ImportError:
         print("cdsapi is not installed. Run: pip install cdsapi")
-        report["era5"]["error"] = "cdsapi not installed"
+        log["error"] = "cdsapi not installed"
         save_report()
         return
-    ERA5_DIR.mkdir(parents=True, exist_ok=True)
+    era5_dir.mkdir(parents=True, exist_ok=True)
     try:
         client = cdsapi.Client()
     except Exception as exc:
         print(f"Could not start the CDS client: {exc}")
         print("Check the file .cdsapirc in your home folder (see README.md).")
-        report["era5"]["error"] = f"client: {exc}"
+        log["error"] = f"client: {exc}"
         save_report()
         return
 
     # 1. Probe: one month. Tests the account, the licence, the date-line box
     #    and whether the server honours the coarse 2 degree grid.
-    probe = ERA5_DIR / f"probe_{YEARS[0]}_01.nc"
-    area = AREA_PACIFIC
+    if full:
+        probe = era5_dir / "probe_2016_01.nc"
+        probe_year = 2016
+        candidates = ((AREA_FULL, "whole pacific"),)
+        max_mb = FULL_PROBE_MAX_MB
+    else:
+        probe = era5_dir / f"probe_{YEARS[0]}_01.nc"
+        probe_year = YEARS[0]
+        candidates = ((AREA_PACIFIC, "pacific box"), (AREA_BAND, "0-60N band"))
+        max_mb = PROBE_MAX_MB
+    area = candidates[0][0]
     if not probe.exists():
-        for candidate, label in ((AREA_PACIFIC, "pacific box"), (AREA_BAND, "0-60N band")):
+        for candidate, label in candidates:
             t0 = time.time()
             try:
                 print(f"probe request ({label}) ...")
-                client.retrieve(ERA5_DATASET, era5_request(YEARS[0], [1], candidate), str(probe))
+                client.retrieve(ERA5_DATASET, era5_request(probe_year, [1], candidate), str(probe))
                 area = candidate
-                report["era5"]["probe"] = {
+                log["probe"] = {
                     "area": candidate, "label": label,
                     "seconds": round(time.time() - t0),
                     "mb": round(probe.stat().st_size / 1e6, 2),
@@ -164,7 +192,7 @@ def download_era5(force=False, monthly=False):
                 break
             except Exception as exc:
                 print(f"probe failed for {label}: {exc}")
-                report["era5"].setdefault("probe_errors", []).append(f"{label}: {exc}")
+                log.setdefault("probe_errors", []).append(f"{label}: {exc}")
                 if probe.exists():
                     probe.unlink()
         save_report()
@@ -172,60 +200,85 @@ def download_era5(force=False, monthly=False):
             print("ERA5 probe failed. See the messages above.")
             return
     else:
-        area = report["era5"].get("probe", {}).get("area", AREA_PACIFIC)
+        area = log.get("probe", {}).get("area", area)
     probe_mb = probe.stat().st_size / 1e6
     print(f"probe file: {probe_mb:.1f} MB")
-    if probe_mb > PROBE_MAX_MB and not force:
+    if probe_mb > max_mb and not force:
         print("The probe is much larger than expected, so the server ignored the")
         print("coarse grid. Stopping here to keep the download small. Check the request,")
         print("or rerun with --force to download the full years anyway.")
-        report["era5"]["stopped"] = "probe larger than expected"
+        log["stopped"] = "probe larger than expected"
         save_report()
         return
 
     # 2. The full period: one request per year, or per month with --monthly.
     jobs = []
     for year in YEARS:
-        if (ERA5_DIR / f"era5_swell_{year}.nc").exists():
+        if (era5_dir / f"era5_swell_{year}.nc").exists():
             print(f"{year}: already there")
             continue
         if monthly:
             jobs += [(year, [m], f"era5_swell_{year}_{m:02d}.nc", f"{year}-{m:02d}") for m in range(1, 13)]
         else:
             jobs.append((year, list(range(1, 13)), f"era5_swell_{year}.nc", str(year)))
+    # Copernicus rejects requests that are sent in parallel. The requests run one
+    # after another, and the script stops when a request fails, so that no
+    # further requests are sent.
     for year, months, name, label in jobs:
-        target = ERA5_DIR / name
+        target = era5_dir / name
         if target.exists() and target.stat().st_size > 0:
             print(f"{label}: already there")
             continue
-        t0 = time.time()
-        try:
-            print(f"{label}: requesting ...")
-            client.retrieve(ERA5_DATASET, era5_request(year, months, area), str(target))
-            report["era5"][label] = {
-                "seconds": round(time.time() - t0),
-                "mb": round(target.stat().st_size / 1e6, 2),
-            }
-            print(f"{label}: {target.stat().st_size / 1e6:.1f} MB in {time.time() - t0:.0f} s")
-        except Exception as exc:
-            print(f"{label}: failed ({exc})")
-            report["era5"][label] = {"error": str(exc)}
-            if target.exists():
-                target.unlink()
-        save_report()
+        # download to a temporary name, so that an interrupted file is never taken for a complete one
+        part = era5_dir / (name + ".part")
+        error = None
+        for attempt in (1, 2):
+            t0 = time.time()
+            try:
+                print(f"{label}: requesting ...")
+                client.retrieve(ERA5_DATASET, era5_request(year, months, area), str(part))
+                part.replace(target)
+                log[label] = {
+                    "seconds": round(time.time() - t0),
+                    "mb": round(target.stat().st_size / 1e6, 2),
+                }
+                print(f"{label}: {target.stat().st_size / 1e6:.1f} MB in {time.time() - t0:.0f} s")
+                error = None
+            except Exception as exc:
+                error = str(exc)
+                print(f"{label}: failed ({exc})")
+                log[label] = {"error": error}
+                if part.exists():
+                    part.unlink()
+            save_report()
+            if error is None or "rejected" in error.lower() or attempt == 2:
+                break
+            print(f"{label}: one more attempt in {RETRY_WAIT_S // 60} minutes")
+            time.sleep(RETRY_WAIT_S)
+        if error is not None:
+            print("Stopping here, so that no further requests are sent.")
+            print("Wait until none of your requests is queued at Copernicus, then start again.")
+            log["stopped"] = f"request for {label} failed"
+            save_report()
+            return
 
 
 if __name__ == "__main__":
     args = set(sys.argv[1:])
+    full = "--full" in args
+    if full:
+        YEARS[:] = FULL_YEARS
     for arg in args:
         if arg.startswith("--years="):
             YEARS[:] = [int(y) for y in arg.split("=", 1)[1].split(",")]
+        if arg.startswith("--workers"):
+            print("--workers is ignored. Copernicus rejects requests that are sent in parallel.")
     do_buoys = "--buoys" in args or "--era5" not in args
     do_era5 = "--era5" in args or "--buoys" not in args
     if do_buoys:
         download_buoys()
     if do_era5:
-        download_era5(force="--force" in args, monthly="--monthly" in args)
+        download_era5(force="--force" in args, monthly="--monthly" in args, full=full)
     report["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
     save_report()
     print(f"\nDone. Summary written to {REPORT}")

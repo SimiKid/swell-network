@@ -22,7 +22,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 HERE = Path(__file__).resolve().parent
-DATA = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "data"
+DATA = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "data"
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else HERE / "results"
 
 # ---- settings --------------------------------------------------------------
