@@ -21,7 +21,7 @@ Nodes are ocean grid cells in the Pacific. A directed edge runs from A to B when
 
 The data is not part of the repository. `pipeline/01_download_data.py` fetches it into `data/`.
 
-The group shares a copy of the downloaded data in the OneDrive folder `swell-network-data`. Group members copy its content into `data/` and can skip the download.
+The group shares a copy of the downloaded data in the OneDrive folder `swell-network-data`. The folder is shared with all group members and appears under Shared in their OneDrive. Group members copy its content into `data/` and can skip the download.
 
 The ERA5 request covers 60 N to 60 S and 120 E to 70 W. This box also contains the Gulf of Mexico, the Caribbean and a strip of the Atlantic. These cells are not part of the Pacific and need a mask.
 
