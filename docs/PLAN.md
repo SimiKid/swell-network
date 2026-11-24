@@ -34,9 +34,11 @@ Build a directed network of swell propagation across the Pacific from ERA5 data 
 | Random graphs | Null models: Erdős–Rényi, directed configuration model |
 | Communities | Swell basins, tested against the null models and across thresholds |
 | Scale-free | Test for heavy tails. Probably absent in a spatial network, which is a result too |
-| Robustness | Remove top source regions vs random cells, measure lost supply to a coast |
+| Percolation and robustness | Remove cells one by one and track the largest connected component, once at random and once as an attack on the strongest sources. Compare the breakdown point with the Molloy–Reed prediction and with the null models. Measure the lost supply to a coast |
+| Epidemic spreading | SI process seeded at a storm region, spreading along the edges with their travel times. Arrival-time map per coast, checked against the observed delays. Immunisation as the question of which cells block the supply to a coast |
+| Social networks | k-shell of every cell and its spreading ability. Test whether k-shell or degree predicts spreading ability better. Homophily measure for the share of links that stay within a hemisphere |
 
-The research question is answered with source maps: for a few surf coasts, which cells feed them and after how many days. Validation uses swell theory, the buoys and published source regions.
+The research question is answered with source maps: for a few surf coasts, which cells feed them and after how many days. Validation uses swell theory, the buoys and published source regions. It follows the three steps from the course: face validation, empirical input validation and empirical output validation. The code is verified with test cases, such as simulated data with a known swell speed.
 
 ## Extensions beyond class
 
@@ -54,13 +56,14 @@ The research question is answered with source maps: for a few surf coasts, which
 - **Milestone 6:** Network statistics and centrality done
 - **Milestone 7:** Null models and communities done
 - **Milestone 8:** Source maps for the target coasts done
-- **Milestone 9:** Validation done
-- **Milestone 10:** Seasonal layers done
-- **Milestone 11:** Analysis frozen
-- **Milestone 12:** Report and slides complete
-- **Milestone 13:** Clean-clone rerun passed
-- **Milestone 14:** Video recorded
-- **Milestone 15:** Submission
+- **Milestone 9:** Robustness, spreading simulation and best spreaders done
+- **Milestone 10:** Validation done
+- **Milestone 11:** Seasonal layers done
+- **Milestone 12:** Analysis frozen
+- **Milestone 13:** Report and slides complete
+- **Milestone 14:** Clean-clone rerun passed
+- **Milestone 15:** Video recorded
+- **Milestone 16:** Submission
 
 ## Open decisions
 
