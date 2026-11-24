@@ -18,6 +18,8 @@ Usage:
 
 Full project data (whole Pacific, 2005 to 2025, one request per year):
   python pipeline/01_download_data.py --full            # buoys, then ERA5 into data/era5_pacific
+The full download also fetches total wave height and peak wave period, for the
+comparison with the buoys.
 Copernicus rejects requests that are sent in parallel, so the requests run one
 after another. The script stops when a request is rejected. It skips files that
 exist, so it can be stopped and restarted.
@@ -54,6 +56,12 @@ ERA5_VARS = [
     "significant_height_of_total_swell",
     "mean_period_of_total_swell",
     "mean_direction_of_total_swell",
+]
+# The full project also fetches the total sea state (wind waves and swell together).
+# The buoys measure total wave height and peak period, so this allows a like-for-like comparison.
+FULL_VARS = ERA5_VARS + [
+    "significant_height_of_combined_wind_waves_and_swell",
+    "peak_wave_period",
 ]
 AREA_PACIFIC = [60, 120, 0, 250]
 AREA_BAND = [60, -180, 0, 180]      # fallback: whole 0-60 N band
@@ -128,10 +136,10 @@ def download_buoys():
         save_report()
 
 
-def era5_request(year, months, area):
+def era5_request(year, months, area, variables=None):
     return {
         "product_type": ["reanalysis"],
-        "variable": ERA5_VARS,
+        "variable": variables or ERA5_VARS,
         "year": [str(year)],
         "month": [f"{m:02d}" for m in months],
         "day": [f"{d:02d}" for d in range(1, 32)],
@@ -166,8 +174,9 @@ def download_era5(force=False, monthly=False, full=False):
 
     # 1. Probe: one month. Tests the account, the licence, the date-line box
     #    and whether the server honours the coarse 2 degree grid.
+    variables = FULL_VARS if full else ERA5_VARS
     if full:
-        probe = era5_dir / "probe_2016_01.nc"
+        probe = era5_dir / "probe_waves_2016_01.nc"
         probe_year = 2016
         candidates = ((AREA_FULL, "whole pacific"),)
         max_mb = FULL_PROBE_MAX_MB
@@ -182,7 +191,7 @@ def download_era5(force=False, monthly=False, full=False):
             t0 = time.time()
             try:
                 print(f"probe request ({label}) ...")
-                client.retrieve(ERA5_DATASET, era5_request(probe_year, [1], candidate), str(probe))
+                client.retrieve(ERA5_DATASET, era5_request(probe_year, [1], candidate, variables), str(probe))
                 area = candidate
                 log["probe"] = {
                     "area": candidate, "label": label,
@@ -236,7 +245,7 @@ def download_era5(force=False, monthly=False, full=False):
             t0 = time.time()
             try:
                 print(f"{label}: requesting ...")
-                client.retrieve(ERA5_DATASET, era5_request(year, months, area), str(part))
+                client.retrieve(ERA5_DATASET, era5_request(year, months, area, variables), str(part))
                 part.replace(target)
                 log[label] = {
                     "seconds": round(time.time() - t0),

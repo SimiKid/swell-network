@@ -16,7 +16,7 @@ Nodes are ocean grid cells in the Pacific. A directed edge runs from A to B when
 
 | Source | Content | Access |
 |---|---|---|
-| ERA5 reanalysis, Copernicus Climate Data Store | Total swell height, period and direction every 6 hours from 2005 to 2025, on a 2 degree grid of about 4,300 Pacific cells | Free account, licence CC-BY-4.0 |
+| ERA5 reanalysis, Copernicus Climate Data Store | Total swell height, period and direction, plus total wave height and peak wave period for the comparison with the buoys. Every 6 hours from 2005 to 2025, on a 2 degree grid of about 4,300 Pacific cells | Free account, licence CC-BY-4.0 |
 | NOAA NDBC buoys | Hourly wave height and dominant period at 13 North Pacific stations, 2005 to 2025 | No account, public domain |
 
 The data is not part of the repository. `pipeline/01_download_data.py` fetches it into `data/`.
