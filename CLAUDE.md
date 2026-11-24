@@ -41,5 +41,8 @@ Work through the milestones in `docs/PLAN.md` in order. Ask before starting an e
 - NaN marks land and sea ice. Sea ice is seasonal (Bering Sea, Sea of Okhotsk), so some cells are missing only in winter.
 - The full box holds about 4,300 ocean cells. This count includes the Gulf of Mexico, the Caribbean and a strip of the Atlantic. These cells are not Pacific and need a mask.
 - Buoys: `data/buoys/{station}h{year}.txt.gz`, NOAA NDBC standard meteorological format, 13 North Pacific stations, 2005 to 2025. Wave height is `WVHT`, dominant period is `DPD`. Missing values are coded as 99.00. Some station years do not exist.
+- Buoy files come in two header formats. Files from 2005 and 2006 have one header line that starts with `YYYY`. Later files have two header lines that start with `#YY` and `#yr`. The cleaning step has to read both. Read the columns `WVHT` and `DPD` by name, not by position.
+- Rows with `WVHT` 0.00 and `DPD` 0.00 are invalid records, not calm sea. Treat them as missing. They occur in six files from 2005 to 2007.
+- Buoy coverage over 2005 to 2025 is between 59% and 88% of hours per station. The stations with the best coverage are 46001, 46047, 46042 and 51004.
 - The group shares a copy of `data/` in the OneDrive folder `swell-network-data`. Do not write to OneDrive unless asked.
 - Size of the full problem: about 4,300 cells and about 30,700 time steps. Keep the link scan vectorised.
