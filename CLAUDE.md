@@ -1,0 +1,43 @@
+# Swell network
+
+Final project for Network Science HS26 at UZH, group of four. The project builds a directed network of swell propagation across the Pacific from ERA5 data and analyses it with network science methods.
+
+## Read first
+
+- `README.md` for scope, data, download and layout.
+- `docs/PLAN.md` for the pipeline, the analysis, the extensions and the milestones.
+- `feasibility/README.md` and `feasibility/02_feasibility_analysis.py` for the tested method: event rule, link measure, significance and travel-time check.
+
+Work through the milestones in `docs/PLAN.md` in order. Ask before starting an extension.
+
+## Rules
+
+- Never start, restart or parallelise a Copernicus download unless asked. Copernicus rejects parallel requests and can disable the account after repeated invalid requests. A download may be running in another Terminal.
+- Never commit data. `data/` is ignored by Git and stays that way.
+- Shared code goes in `src/`. Numbered steps go in `pipeline/` (`02_...`, `03_...`), each runnable from the repository root. Figures and tables go in `results/`. Report, slides and video material go in `report/`.
+- `feasibility/` is frozen. Read it, reuse its logic in `src/`, do not change it.
+- Every script must run without errors from a clean clone once the data is downloaded. No absolute paths. Resolve paths from the script location, as `pipeline/01_download_data.py` does.
+- Fix every random seed, so that each group member gets the identical network.
+- Add new dependencies to `requirements.txt`.
+- Keep `README.md` correct when commands or the layout change.
+- Explain each method in its docstring in plain terms: what it computes and why. Every group member has to explain the methods to the instructors.
+- Write report text and figures from the actual result files, so that the numbers match the analysis.
+- Commits carry the author's name only, without a co-author line.
+
+## Environment
+
+- Python environment: `.venv`, set up as described in the README. On Simone's machine it is `~/swell-venv/bin/python`.
+- Run scripts from the repository root.
+
+## Data facts
+
+- Full data: `data/era5_pacific/era5_swell_YYYY.nc`, one file per year, 2005 to 2025. Check which years exist before using them.
+- Development sample: `data/era5/era5_swell_YYYY_MM.nc`, North Pacific (0 to 60 N, 120 E to 110 W), 2016 to 2019, complete. Use it while the full download runs.
+- Variables: `shts` swell height in m, `mpts` swell period in s, `mdts` swell direction in degrees. Dimensions are `valid_time`, `latitude`, `longitude`. Six-hourly, 2 degree grid, float32.
+- Full grid: 61 x 86 cells, latitude 60 to -60, longitude 120 to 290 in degrees east.
+- Check the direction convention of `mdts` in the ERA5 documentation before using it in the direction filter.
+- NaN marks land and sea ice. Sea ice is seasonal (Bering Sea, Sea of Okhotsk), so some cells are missing only in winter.
+- The full box holds about 4,300 ocean cells. This count includes the Gulf of Mexico, the Caribbean and a strip of the Atlantic. These cells are not Pacific and need a mask.
+- Buoys: `data/buoys/{station}h{year}.txt.gz`, NOAA NDBC standard meteorological format, 13 North Pacific stations, 2005 to 2025. Wave height is `WVHT`, dominant period is `DPD`. Missing values are coded as 99.00. Some station years do not exist.
+- The group shares a copy of `data/` in the OneDrive folder `swell-network-data`. Do not write to OneDrive unless asked.
+- Size of the full problem: about 4,300 cells and about 30,700 time steps. Keep the link scan vectorised.

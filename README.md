@@ -21,6 +21,8 @@ Nodes are ocean grid cells in the Pacific. A directed edge runs from A to B when
 
 The data is not part of the repository. `pipeline/01_download_data.py` fetches it into `data/`.
 
+The group shares a copy of the downloaded data in the OneDrive folder `swell-network-data`. Group members copy its content into `data/` and can skip the download.
+
 The ERA5 request covers 60 N to 60 S and 120 E to 70 W. This box also contains the Gulf of Mexico, the Caribbean and a strip of the Atlantic. These cells are not part of the Pacific and need a mask.
 
 ## Download
@@ -47,4 +49,5 @@ The script fetches the buoys first. It then sends one ERA5 request per year. Cop
 | `pipeline/` | Numbered analysis steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/` |
 | `results/` | Figures and tables for the report |
 | `report/` | Report, slides and recording |
+| `docs/` | Project plan |
 | `feasibility/` | Feasibility test of 15 November 2026 on the North Pacific, 2016 to 2019 |
