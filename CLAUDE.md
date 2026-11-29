@@ -45,5 +45,9 @@ Work through the milestones in `docs/PLAN.md` in order. Ask before starting an e
 - Buoy files come in two header formats. Files from 2005 and 2006 have one header line that starts with `YYYY`. Later files have two header lines that start with `#YY` and `#yr`. The cleaning step has to read both. Read the columns `WVHT` and `DPD` by name, not by position.
 - Rows with `WVHT` 0.00 and `DPD` 0.00 are invalid records, not calm sea. Treat them as missing. They occur in six files from 2005 to 2007.
 - Buoy coverage over 2005 to 2025 is between 59% and 88% of hours per station. The stations with the best coverage are 46001, 46047, 46042 and 51004.
+- Derived data: `data/processed/masks.nc` from `pipeline/02_build_masks.py` and `data/processed/buoys_hourly.nc` from `pipeline/03_clean_buoys.py`. Rerun step 2 and then step 3 when more ERA5 years arrive, because the sea-ice mask and the node ids depend on the years.
+- `masks.nc` holds `node`, `node_id`, `category` and `region` per cell. The western edge and the marginal seas are nodes. `region` labels them: 1 open Pacific, 2 marginal sea, 3 Indian Ocean sector.
+- Read the buoys with `src.buoys.load_buoys`. The variable `suspect` flags the hours in which 51001 and 51101 disagree. It is set at both stations, because it shows that they disagree and not which one is right. The flag is defined from the two buoys only, and ERA5 never decides which buoy is right. The validation uses `load_buoys(validation_only=True)`: flagged hours of both stations are ignored, and outside them 51101 represents the node that it shares with 51001.
+- Buoy cleaning rules and their row counts are in `results/03_buoy_summary.md`. The constants are in `src/buoys.py`.
 - The group shares a copy of `data/` in the OneDrive folder `swell-network-data`. Do not write to OneDrive unless asked.
 - Size of the full problem: about 4,300 cells and about 30,700 time steps. Keep the link scan vectorised.
