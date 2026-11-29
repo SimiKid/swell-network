@@ -4,6 +4,11 @@ Reading and cleaning of the NOAA NDBC buoy records.
 The files are `data/buoys/{station}h{year}.txt.gz` in the NDBC standard
 meteorological format. The buoys measure the total sea state: `WVHT` is the
 significant wave height in m and `DPD` the dominant wave period in s.
+
+Records are removed only for reasons that the buoy data shows by itself: a
+missing-value code, an impossible value or a failing sensor. ERA5 plays no
+part in this, so the later comparison of ERA5 with the buoys stays
+independent.
 """
 import gzip
 import re
@@ -24,6 +29,23 @@ STATIONS = (
     "51001", "51101", "51000", "51004",
 )
 FIRST_YEAR, LAST_YEAR = 2005, 2025
+
+# ---- cleaning rules ---------------------------------------------------------
+# NDBC writes 99.00 for a missing wave height or period.
+MISSING_CODE = 99.0
+
+# Wave heights below this value in m are sensor faults. See `read_buoy_file`.
+MIN_HEIGHT = 0.2
+
+# Periods with a failing wave sensor that the rules above do not remove
+# completely, as (station, first day, last day). All records in them are
+# dropped.
+# 46035, August 2012: a segment of four weeks between two gaps in which the
+# height falls to 0.01 m again and again. The values above 0.2 m in between
+# come from the same failing sensor.
+DROPPED_PERIODS = (
+    ("46035", "2012-08-06", "2012-09-01"),
+)
 
 # Approximate positions, used only if the NOAA station table is missing.
 FALLBACK_POS = {
@@ -57,21 +79,33 @@ def station_positions():
 
 
 def read_buoy_file(path):
-    """Read one station year and return the records as they are in the file.
+    """Read one station year and return the cleaned records and the counts.
 
+    Reading
     - Files from 2005 and 2006 have one header line that starts with `YYYY`.
       Later files have two lines that start with `#YY` and `#yr`. The first
       line names the columns in both cases, and every other line that starts
       with `#` is skipped.
     - `WVHT` and `DPD` are taken by column name, because the column set
       changed over the years.
-    - Rows with a wrong number of columns are skipped and counted.
 
-    The values are not cleaned yet. Missing-value codes are still in the
-    table.
+    Cleaning. Each row is counted under the first rule that removes it.
+    - `MISSING_CODE` (99.00) in the wave height: no measurement. Most of these
+      rows are the 10-minute weather records of recent files, which carry
+      waves only twice per hour. A period in such a row is dropped with it,
+      because the comparison with ERA5 always needs the height.
+    - A wave height of 0.00 is not calm sea. These buoys float in the open
+      ocean, where the sea is never flat, and the zeros appear in short runs
+      next to gaps. The period is 0.00 or 99.00 in all of these rows.
+    - A wave height below `MIN_HEIGHT` (0.2 m) is a sensor fault for the same
+      reason. Station 46059 reports 0.01 m without a period for seven months
+      of 2010. The limit is far below real values: at the eleven stations
+      without such a fault, 99.9% of the hours lie above 0.5 m.
+    - A row that keeps its height can still lack the period (99.00 or 0.00).
+      The height is kept and the period becomes NaN.
 
     Returns a table with the columns `WVHT` and `DPD`, indexed by the time
-    stamp of the record, and a dict with the number of rows read and skipped.
+    stamp of the record, and a dict with the number of rows per rule.
     """
     with gzip.open(path, "rt", errors="replace") as fh:
         lines = fh.read().splitlines()
@@ -86,6 +120,66 @@ def read_buoy_file(path):
                                hour=df["hh"].astype(int), minute=minute))
     wvht = pd.to_numeric(df["WVHT"], errors="coerce").to_numpy(float, copy=True)
     dpd = pd.to_numeric(df["DPD"], errors="coerce").to_numpy(float, copy=True)
-    counts = {"rows": len(rows), "malformed": len(rows) - len(good)}
+    no_height = np.isnan(wvht) | (wvht >= MISSING_CODE)
+    zero = wvht == 0
+    low = (wvht > 0) & (wvht < MIN_HEIGHT)
+    keep = ~(no_height | zero | low)
+    no_period = np.isnan(dpd) | (dpd >= MISSING_CODE) | (dpd <= 0)
+    counts = {
+        "rows": len(rows),
+        "malformed": len(rows) - len(good),
+        "no_height": int(no_height.sum()),
+        "no_height_but_period": int((no_height & ~no_period).sum()),
+        "zero_height": int(zero.sum()),
+        "zero_height_and_period": int((zero & (dpd == 0)).sum()),
+        "low_height": int(low.sum()),
+        "kept_without_period": int((keep & no_period).sum()),
+    }
+    dpd[no_period] = np.nan
     out = pd.DataFrame({"WVHT": wvht, "DPD": dpd}, index=pd.DatetimeIndex(time, name="time"))
-    return out, counts
+    return out[keep], counts
+
+
+def hourly_index():
+    """All hours of the project period, 2005 to 2025, in UTC."""
+    return pd.date_range(f"{FIRST_YEAR}-01-01 00:00", f"{LAST_YEAR}-12-31 23:00", freq="h", name="time")
+
+
+def clean_station(station):
+    """Clean all files of one station and put them on a regular hourly grid.
+
+    The reporting schedule changed over the years: on the hour until 2007, at
+    minute 50 from 2008, later at minute 40, and in recent files every 10
+    minutes with waves at minutes 10 and 40. Each record is assigned to the
+    nearest full hour, and records that share an hour are averaged. This also
+    removes duplicates and puts the record of 23:50 on 31 December, which
+    NDBC stores in the file of the next year, into the right hour.
+
+    Records inside the `DROPPED_PERIODS` of the station are dropped first.
+    Hours without a valid record stay NaN, so gaps remain visible.
+
+    Returns the hourly table, a table of counts per file and the list of
+    years without a file.
+    """
+    parts, log, missing_years = [], [], []
+    for year in range(FIRST_YEAR, LAST_YEAR + 1):
+        path = BUOY_DIR / f"{station}h{year}.txt.gz"
+        if not path.exists():
+            missing_years.append(year)
+            continue
+        records, counts = read_buoy_file(path)
+        counts["dropped_period"] = 0
+        for name, first, last in DROPPED_PERIODS:
+            if name == station:
+                bad = (records.index >= pd.Timestamp(first)) & (records.index < pd.Timestamp(last) + pd.Timedelta(days=1))
+                counts["dropped_period"] += int(bad.sum())
+                records = records[~bad]
+        counts["kept"] = len(records)
+        parts.append(records)
+        log.append({"station": station, "year": year, **counts})
+    if not parts:
+        return None, pd.DataFrame(log), missing_years
+    raw = pd.concat(parts)
+    raw.index = (raw.index + pd.Timedelta(minutes=30)).floor("h")
+    hourly = raw.groupby(level=0).mean().reindex(hourly_index())
+    return hourly, pd.DataFrame(log), missing_years
