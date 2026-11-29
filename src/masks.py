@@ -12,11 +12,16 @@ Every cell of the ERA5 box gets exactly one category:
                  the main body of nodes
 
 Only category 0 is used as a node.
+
+Every water cell on the Pacific side also gets a region label: open Pacific,
+marginal sea or Indian Ocean sector. The label does not decide what is a
+node. It lets the analysis separate or leave out these waters later.
 """
 from collections import deque
 
 import numpy as np
 import xarray as xr
+from matplotlib.path import Path as Polygon
 
 from .era5 import PROCESSED, SWELL_VARS, available_years, open_year
 
@@ -35,6 +40,50 @@ NODE, LAND, NON_PACIFIC, SEA_ICE, ISOLATED = range(5)
 # Panama. North of 9 N a cell at or east of the line is not Pacific. South of
 # 9 N the box ends at 290 E (70 W), where the only water is Pacific.
 PACIFIC_EAST_LIMIT = ((60.0, 260.0), (20.0, 260.0), (16.0, 268.0), (9.0, 277.0))
+
+REGIONS = ("none", "open Pacific", "marginal sea", "Indian Ocean sector")
+NO_REGION, OPEN_PACIFIC, MARGINAL_SEA, INDIAN_SECTOR = range(4)
+
+# Outlines as (longitude in degrees east, latitude). They are drawn by hand
+# along the island chains and coasts that enclose each water body, and they are
+# only as exact as the 2 degree grid needs. Where an outline crosses land its
+# exact course does not matter.
+#
+# Indian Ocean sector, after the limits of the International Hydrographic
+# Organization: the water south of Australia up to the meridian of the south
+# cape of Tasmania (147 E), and the water north-west of Australia outside the
+# line from Roti to Cape Londonderry, which closes the Timor Sea.
+INDIAN_SECTOR_OUTLINES = {
+    "south of Australia": ((119, -30.5), (147, -30.5), (147, -61), (119, -61)),
+    "north-west of Australia": ((119, -10.5), (122.8, -10.9), (126.9, -13.8), (126.9, -25), (119, -25)),
+}
+# Marginal seas: water bodies that an island chain or a peninsula separates
+# from the open ocean, so that swell from the open Pacific reaches them only
+# through straits.
+MARGINAL_SEA_OUTLINES = {
+    # north of the Aleutian chain, from Kamchatka to the Alaska Peninsula
+    "Bering Sea": ((162, 61), (162, 56.5), (166, 55), (173, 53), (183, 52.5), (194, 54.3),
+                   (198, 55.5), (203, 58.5), (203, 61)),
+    # behind Kamchatka and the Kuril chain
+    "Sea of Okhotsk": ((135, 61), (163, 61), (156.5, 51), (145.5, 43.3), (141.8, 45.5),
+                       (141.8, 52.5), (135, 52.5)),
+    # between the Asian mainland, Sakhalin and Japan
+    "Sea of Japan": ((128.5, 34.5), (127, 39.5), (130, 43), (135, 46), (140, 52), (141.8, 52),
+                     (141.8, 45.5), (140.5, 41.5), (139.5, 38), (136, 35.5), (131, 33.8)),
+    # behind the Ryukyu chain, with the Seto Inland Sea
+    "Yellow Sea and East China Sea": ((119, 41), (125, 41), (127, 35), (129, 34.9), (133, 34.9), (133, 33),
+                                      (131, 33), (131, 31), (128, 26.5), (122.5, 24.5), (119, 24.5)),
+    # behind Taiwan, the Philippines, Halmahera and New Guinea, closed in the
+    # south-west by the line from Roti to Cape Londonderry and in the east by
+    # Torres Strait: South China, Sulu, Celebes, Molucca, Banda, Flores, Savu,
+    # Timor and Arafura Sea and the Gulf of Carpentaria
+    "South China Sea and Indonesian seas": (
+        (119, 24.5), (121, 24.5), (121, 18.6), (122.3, 18.3), (122.3, 14.3), (125.4, 12.6), (126.7, 9.5),
+        (126.7, 6.2), (127, 4.3), (128.8, 2.3), (129.3, -0.3), (131.3, -0.6), (134, -3.2), (138, -5),
+        (141, -7), (143, -9.2), (143, -19), (126.9, -19), (126.9, -13.8), (122.8, -10.9), (119, -10.5)),
+    # between Baja California and the Mexican mainland
+    "Gulf of California": ((244.5, 32.5), (248, 32.5), (254.5, 23), (250, 23)),
+}
 
 
 def valid_fraction(years):
@@ -80,6 +129,34 @@ def non_pacific(lat, lon):
     limit = np.interp(lat, line_lat, line_lon)
     LAT, LON = np.meshgrid(lat, lon, indexing="ij")
     return (LAT > line_lat[0]) & (LON >= limit[:, None])
+
+
+def region_labels(lat, lon):
+    """Label every cell of the grid as open Pacific, marginal sea or Indian sector.
+
+    The western edge of the box is not open Pacific. It holds the marginal
+    seas of Asia and a part of the Indian Ocean south and north-west of
+    Australia. These cells stay nodes, because swell from south of Australia
+    travels on into the Pacific. The label makes it possible to show them
+    apart and to test whether a result depends on them.
+
+    A cell belongs to a region when its centre lies inside one of the
+    hand-drawn outlines (`INDIAN_SECTOR_OUTLINES`, `MARGINAL_SEA_OUTLINES`).
+    The Indian Ocean sector is tested first. Every other cell is open Pacific.
+    The Coral Sea and the Tasman Sea count as open Pacific, because they are
+    open to the ocean swell.
+
+    The function labels by position only. `build_masks` removes the label
+    from land and from non-Pacific water.
+    """
+    LAT, LON = np.meshgrid(lat, lon, indexing="ij")
+    points = np.column_stack([LON.ravel(), LAT.ravel()])
+    region = np.full(LAT.shape, OPEN_PACIFIC, np.int8)
+    for label, outlines in ((MARGINAL_SEA, MARGINAL_SEA_OUTLINES), (INDIAN_SECTOR, INDIAN_SECTOR_OUTLINES)):
+        for outline in outlines.values():
+            inside = Polygon(outline).contains_points(points).reshape(LAT.shape)
+            region[inside] = label
+    return region
 
 
 def largest_component(mask):
@@ -143,6 +220,8 @@ def build_masks(years=None, min_valid=MIN_VALID):
     node = category == NODE
     node_id = np.full(frac.shape, -1, np.int32)
     node_id[node] = np.arange(node.sum())
+    region = region_labels(lat, lon)
+    region[(category == LAND) | (category == NON_PACIFIC)] = NO_REGION
     dims = ("latitude", "longitude")
     return xr.Dataset(
         {
@@ -150,6 +229,7 @@ def build_masks(years=None, min_valid=MIN_VALID):
             "category": (dims, category),
             "node": (dims, node.astype(np.int8)),
             "node_id": (dims, node_id),
+            "region": (dims, region),
         },
         coords={"latitude": lat, "longitude": lon},
         attrs={
@@ -157,6 +237,7 @@ def build_masks(years=None, min_valid=MIN_VALID):
             "time_steps": steps,
             "min_valid": min_valid,
             "categories": ",".join(f"{k}={name}" for k, name in enumerate(CATEGORIES)),
+            "regions": ",".join(f"{k}={name}" for k, name in enumerate(REGIONS)),
         },
     )
 
