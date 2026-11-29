@@ -5,7 +5,8 @@ Every cell of the ERA5 box gets exactly one category:
 
   0 node         ocean cell of the Pacific with a near-complete record
   1 land         the wave model never gives a value
-  2 non-Pacific  water outside the Pacific (not assigned yet)
+  2 non-Pacific  water east of the Americas or inland (Gulf of Mexico,
+                 Caribbean, Atlantic, Hudson Bay, Great Lakes)
   3 sea ice      water that is frozen for part of the record
   4 isolated     water that passes the tests above but is not connected to
                  the main body of nodes
@@ -27,6 +28,13 @@ MIN_VALID = 0.99
 
 CATEGORIES = ("node", "land", "non-Pacific", "sea ice", "isolated")
 NODE, LAND, NON_PACIFIC, SEA_ICE, ISOLATED = range(5)
+
+# Eastern limit of the Pacific as (latitude, longitude in degrees east). The
+# line runs over land: down the North American continent at 260 E (100 W),
+# then along the mountain spine of southern Mexico and Central America to
+# Panama. North of 9 N a cell at or east of the line is not Pacific. South of
+# 9 N the box ends at 290 E (70 W), where the only water is Pacific.
+PACIFIC_EAST_LIMIT = ((60.0, 260.0), (20.0, 260.0), (16.0, 268.0), (9.0, 277.0))
 
 
 def valid_fraction(years):
@@ -51,6 +59,27 @@ def valid_fraction(years):
         lat, lon = ds.latitude.values, ds.longitude.values
         ds.close()
     return count / steps, lat, lon, steps
+
+
+def non_pacific(lat, lon):
+    """Mark the cells east of the Americas and inland of them.
+
+    The ERA5 box is a rectangle, so it also holds the Gulf of Mexico, the
+    Caribbean, a strip of the Atlantic, Hudson Bay and the Great Lakes. Swell
+    cannot cross the continent, and these waters would add nodes and links
+    that have nothing to do with the Pacific. The test is a hand-drawn line
+    over land (`PACIFIC_EAST_LIMIT`): for each latitude the line gives a
+    longitude, and cells at or east of it are marked.
+
+    A line is needed because the land bridge of Central America is narrower
+    than one 2 degree cell at Panama. On the grid the two oceans touch there,
+    so a search for connected water cannot separate them.
+    """
+    line_lat = np.array([p[0] for p in PACIFIC_EAST_LIMIT])[::-1]
+    line_lon = np.array([p[1] for p in PACIFIC_EAST_LIMIT])[::-1]
+    limit = np.interp(lat, line_lat, line_lon)
+    LAT, LON = np.meshgrid(lat, lon, indexing="ij")
+    return (LAT > line_lat[0]) & (LON >= limit[:, None])
 
 
 def largest_component(mask):
@@ -90,7 +119,7 @@ def build_masks(years=None, min_valid=MIN_VALID):
     """Classify every cell of the box and return the result as a dataset.
 
     The tests run in a fixed order, and the first one that applies sets the
-    category: land, then sea ice, then isolated. The rest
+    category: land, then non-Pacific, then sea ice, then isolated. The rest
     are nodes. Nodes are numbered from 0 in row order, from north to south and
     west to east. Every later step uses this numbering, so each group member
     gets the same node ids.
@@ -104,9 +133,11 @@ def build_masks(years=None, min_valid=MIN_VALID):
     frac, lat, lon, steps = valid_fraction(years)
     category = np.full(frac.shape, NODE, np.int8)
     water = frac > 0
+    outside = non_pacific(lat, lon)
     ice = frac < min_valid
     category[~water] = LAND
-    category[water & ice] = SEA_ICE
+    category[water & outside] = NON_PACIFIC
+    category[water & ~outside & ice] = SEA_ICE
     candidate = category == NODE
     category[candidate & ~largest_component(candidate)] = ISOLATED
     node = category == NODE
