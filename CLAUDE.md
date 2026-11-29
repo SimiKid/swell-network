@@ -34,7 +34,8 @@ Work through the milestones in `docs/PLAN.md` in order. Ask before starting an e
 - Full data: `data/era5_pacific/era5_swell_YYYY.nc`, one file per year, 2005 to 2025. Check which years exist before using them.
 - Development sample: `data/era5/era5_swell_YYYY_MM.nc`, North Pacific (0 to 60 N, 120 E to 110 W), 2016 to 2019, complete. Use it while the full download runs.
 - Swell variables: `shts` swell height in m, `mpts` swell period in s, `mdts` swell direction in degrees. The network is built on these.
-- The yearly files also hold total wave height and peak wave period (expected names `swh` and `pp1d`, check them in the first file). They are for the comparison with the buoys, which measure the total sea state. The 2016 to 2019 sample holds the three swell variables only.
+- The yearly files also hold `swh` total wave height in m and `pp1d` peak wave period in s. They are for the comparison with the buoys, which measure the total sea state. `pp1d` is missing in a few more cells than the swell variables.
+- Two exceptions hold the three swell variables only: the file for 2025 and the 2016 to 2019 sample. Select the variables by name when loading several years.
 - Structure: Dimensions are `valid_time`, `latitude`, `longitude`. Six-hourly, 2 degree grid, float32.
 - Full grid: 61 x 86 cells, latitude 60 to -60, longitude 120 to 290 in degrees east.
 - Check the direction convention of `mdts` in the ERA5 documentation before using it in the direction filter.
