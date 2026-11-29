@@ -40,13 +40,29 @@ python3 -m venv .venv
 
 The script fetches the buoys first. It then sends one ERA5 request per year. Copernicus rejects requests that are sent in parallel, so the requests run one after another. The script stops when a request is rejected. It skips files that exist and can be restarted.
 
+## Pipeline
+
+Run the steps in order from the repository root, after the data is in `data/`.
+
+```bash
+.venv/bin/python pipeline/02_build_masks.py
+.venv/bin/python pipeline/03_clean_buoys.py
+```
+
+| Step | Content | Output |
+|---|---|---|
+| `02_build_masks.py` | Classifies every cell of the ERA5 box as node, land, non-Pacific, sea ice or isolated, numbers the nodes and labels each water cell as open Pacific, marginal sea or Indian Ocean sector. Uses all yearly files in `data/era5_pacific`. Run it again when more years are downloaded | `data/processed/masks.nc`, `results/02_mask_summary.md`, `results/02_masks.png` |
+| `03_clean_buoys.py` | Removes missing-value codes and sensor faults from the buoy records, puts them on one hourly grid from 2005 to 2025 and finds the nearest node for each buoy. Flags the hours in which the neighbouring stations 51001 and 51101 disagree, at both stations. Needs step 2 | `data/processed/buoys_hourly.nc`, `results/03_buoy_summary.md`, `results/03_buoy_stations.csv`, `results/03_buoy_files.csv`, `results/03_buoy_coverage.png` |
+
+Later steps read the cleaned buoys with `src.buoys.load_buoys`. It hides the flagged hours by default. The comparison with ERA5 uses `load_buoys(validation_only=True)`, which returns one station per node: 51101 and not 51001 at the node that both share. In the flagged periods neither of the two is used, because the flag shows that they disagree and not which one is right.
+
 ## Layout
 
 | Path | Content |
 |---|---|
-| `data/` | Downloaded data, ignored by Git |
-| `src/` | Shared code |
-| `pipeline/` | Numbered analysis steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/` |
+| `data/` | Downloaded data, ignored by Git. The pipeline writes derived data to `data/processed/` |
+| `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `geo.py` distances |
+| `pipeline/` | Numbered steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/`. The other steps are listed under Pipeline |
 | `results/` | Figures and tables for the report |
 | `report/` | Report, slides and recording |
 | `docs/` | Project plan |
