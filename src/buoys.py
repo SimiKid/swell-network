@@ -16,6 +16,7 @@ import re
 
 import numpy as np
 import pandas as pd
+import xarray as xr
 
 from .era5 import DATA, PROCESSED
 
@@ -60,6 +61,12 @@ FLAG_MIN_HOURS = 12         # hours per day with both buoys valid, to use the da
 FLAG_WINDOW_DAYS = 31       # length of the running window
 FLAG_MIN_DAYS = 16          # usable days in the window, to judge its centre day
 FLAG_MAX_REL_DIFF = 0.12    # largest accepted running relative difference
+
+# Where several stations share a node, the validation uses the station listed
+# here. 51001 and 51101 share one node. 51101 has the longer record from 2008
+# on. This choice does not say which buoy is right in a suspect period: the
+# flagged hours of both are left out.
+PREFERRED_AT_SHARED_NODE = ("51101",)
 
 # Approximate positions, used only if the NOAA station table is missing.
 FALLBACK_POS = {
@@ -248,3 +255,56 @@ def flag_periods(flag, time):
     days = pd.Series(flag, index=time).resample("D").max().astype(bool)
     run = (days != days.shift()).cumsum()[days]
     return [(g.index[0].date(), g.index[-1].date()) for _, g in days[days].groupby(run)]
+
+
+def validation_stations(stations, node_ids, coverage):
+    """Choose one station per node for the comparison with ERA5.
+
+    Two buoys in the same grid cell would count that cell twice. A station
+    listed in `PREFERRED_AT_SHARED_NODE` wins its node. Without a listed
+    station, the one with the highest coverage wins. Returns one boolean per
+    station.
+    """
+    use = np.zeros(len(stations), bool)
+    for node in sorted(set(node_ids)):
+        members = [k for k in range(len(stations)) if node_ids[k] == node]
+        listed = [k for k in members if stations[k] in PREFERRED_AT_SHARED_NODE]
+        use[listed[0] if listed else max(members, key=lambda k: coverage[k])] = True
+    return use
+
+
+def load_buoys(drop_suspect=True, validation_only=False):
+    """Load the cleaned buoys written by `pipeline/03_clean_buoys.py`.
+
+    With `drop_suspect`, wave height and period are set to NaN in the hours
+    that carry the quality flag. This is the default, so that no analysis
+    uses the suspect hours by accident. The flag is set at both stations of a
+    neighbour pair, because it shows that they disagree and not which one is
+    right. With `validation_only`, only the one station per node that
+    `validation_stations` chose is returned. The validation uses both
+    settings: in a suspect period of 51001 and 51101 it has no buoy at their
+    node.
+    """
+    if not BUOY_FILE.exists():
+        raise FileNotFoundError(f"{BUOY_FILE.name} is missing. Run pipeline/03_clean_buoys.py first.")
+    with xr.open_dataset(BUOY_FILE) as ds:
+        ds = ds.load()
+    if drop_suspect:
+        ok = ds.suspect == 0
+        ds["wvht"], ds["dpd"] = ds.wvht.where(ok), ds.dpd.where(ok)
+    if validation_only:
+        ds = ds.isel(station=ds.validation.values == 1)
+    return ds
+
+
+def to_six_hourly(hourly, times):
+    """Average an hourly buoy table onto the six-hourly ERA5 time steps.
+
+    Each ERA5 step (00, 06, 12, 18 UTC) gets the mean of the buoy hours from
+    3 hours before to 2 hours after it, so every hour is used exactly once. A
+    step without any valid hour stays NaN. This is the binning that the
+    feasibility test used.
+    """
+    shifted = hourly.copy()
+    shifted.index = shifted.index + pd.Timedelta(hours=3)
+    return shifted.resample("6h").mean().reindex(pd.DatetimeIndex(times))
