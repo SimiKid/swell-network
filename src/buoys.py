@@ -6,9 +6,10 @@ meteorological format. The buoys measure the total sea state: `WVHT` is the
 significant wave height in m and `DPD` the dominant wave period in s.
 
 Records are removed only for reasons that the buoy data shows by itself: a
-missing-value code, an impossible value or a failing sensor. ERA5 plays no
-part in this, so the later comparison of ERA5 with the buoys stays
-independent.
+missing-value code, an impossible value or a failing sensor. A period in which
+two neighbouring stations disagree is kept and flagged as suspect at both
+stations. ERA5 plays no part in either decision, so the later comparison of
+ERA5 with the buoys stays independent.
 """
 import gzip
 import re
@@ -46,6 +47,19 @@ MIN_HEIGHT = 0.2
 DROPPED_PERIODS = (
     ("46035", "2012-08-06", "2012-09-01"),
 )
+
+# ---- quality flag -----------------------------------------------------------
+# Pairs of neighbouring stations that are checked against each other. The two
+# buoys of the pair are moored 15 km apart north-west of Hawaii and see the
+# same waves. A suspect period is flagged at both stations. See
+# `suspect_hours`.
+NEIGHBOUR_PAIRS = (
+    ("51001", "51101"),
+)
+FLAG_MIN_HOURS = 12         # hours per day with both buoys valid, to use the day
+FLAG_WINDOW_DAYS = 31       # length of the running window
+FLAG_MIN_DAYS = 16          # usable days in the window, to judge its centre day
+FLAG_MAX_REL_DIFF = 0.12    # largest accepted running relative difference
 
 # Approximate positions, used only if the NOAA station table is missing.
 FALLBACK_POS = {
@@ -183,3 +197,54 @@ def clean_station(station):
     raw.index = (raw.index + pd.Timedelta(minutes=30)).floor("h")
     hourly = raw.groupby(level=0).mean().reindex(hourly_index())
     return hourly, pd.DataFrame(log), missing_years
+
+
+def suspect_hours(first, second):
+    """Flag the hours in which two neighbouring buoys disagree.
+
+    `first` and `second` are hourly wave heights of two buoys that are moored
+    close together, so they should agree. The flag is built from their
+    difference alone.
+
+    The flag shows that the two buoys disagree. It does not show which one is
+    right. The difference of two series cannot tell that, and ERA5 must not
+    decide it, because both buoys are later compared with ERA5. The flag
+    therefore applies to both buoys, and the validation leaves out the
+    flagged hours of both.
+
+    1. Per day: the root mean square of the hourly differences, divided by the
+       mean height of the two buoys on that day. The division makes calm
+       summer days and stormy winter days comparable. A day counts only if
+       both buoys are valid in at least `FLAG_MIN_HOURS` hours.
+    2. Per day: the median of this value over a window of `FLAG_WINDOW_DAYS`
+       days around it. The median ignores single bad days. A day is judged
+       only if the window holds at least `FLAG_MIN_DAYS` usable days.
+    3. A day is suspect when the running value is above `FLAG_MAX_REL_DIFF`.
+       The normal value is about 0.07.
+    4. Days that cannot be judged, because one of the buoys has a gap, take
+       over the verdict of the nearest judged day before them and after them.
+       They are suspect if either of the two is suspect. A suspect period
+       therefore runs across a gap until the buoys are seen to agree again.
+
+    The flag marks a period, not single hours. It is set for every hour of a
+    suspect day, also where a buoy has no data.
+
+    Returns a boolean array with one value per hour. It holds for both buoys.
+    """
+    both = first.notna() & second.notna()
+    diff = (first - second).where(both)
+    usable = both.resample("D").sum() >= FLAG_MIN_HOURS
+    rms = np.sqrt((diff ** 2).resample("D").mean())
+    mean = ((first + second) / 2).where(both).resample("D").mean()
+    rel = (rms / mean).where(usable)
+    running = rel.rolling(FLAG_WINDOW_DAYS, center=True, min_periods=FLAG_MIN_DAYS).median()
+    verdict = (running > FLAG_MAX_REL_DIFF).astype(float).where(running.notna())
+    suspect_day = (verdict.ffill().fillna(0) > 0) | (verdict.bfill().fillna(0) > 0)
+    return suspect_day.reindex(first.index, method="ffill").to_numpy(bool)
+
+
+def flag_periods(flag, time):
+    """Return the first and last day of every run of flagged hours."""
+    days = pd.Series(flag, index=time).resample("D").max().astype(bool)
+    run = (days != days.shift()).cumsum()[days]
+    return [(g.index[0].date(), g.index[-1].date()) for _, g in days[days].groupby(run)]
