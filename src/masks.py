@@ -7,11 +7,24 @@ Every cell of the ERA5 box gets exactly one category:
   1 land         the wave model never gives a value
   2 non-Pacific  water east of the Americas or inland (Gulf of Mexico,
                  Caribbean, Atlantic, Hudson Bay, Great Lakes)
-  3 sea ice      water that is frozen for part of the record
+  3 sea ice      water that is frozen for part of the record: the Bering
+                 Sea and the Sea of Okhotsk in the north, and a few cells
+                 of the row at 60 S, where the Antarctic sea ice reaches
+                 the edge of the box in some winters
   4 isolated     water that passes the tests above but is not connected to
                  the main body of nodes
 
 Only category 0 is used as a node.
+
+The node set must be the same on every laptop, because every later step
+refers to cells by their node id. The sea-ice test counts valid time steps,
+so it depends on the years that are read: 2005 to 2014 and 2015 to 2025 give
+different sets. The masks are therefore always built from the full project
+period, 2005 to 2025, and the step stops if a year is missing. The node list
+is also written to `results/02_nodes.csv`, which is committed to Git.
+`load_masks` compares the local masks with that file, so a laptop with a
+different node set fails loudly instead of silently numbering cells another
+way.
 
 Every water cell on the Pacific side also gets a region label: open Pacific,
 marginal sea or Indian Ocean sector. The label does not decide what is a
@@ -20,12 +33,14 @@ node. It lets the analysis separate or leave out these waters later.
 from collections import deque
 
 import numpy as np
+import pandas as pd
 import xarray as xr
 from matplotlib.path import Path as Polygon
 
-from .era5 import PROCESSED, SWELL_VARS, available_years, open_year
+from .era5 import PROCESSED, PROJECT_YEARS, RESULTS, SWELL_VARS, missing_years, open_year
 
 MASK_FILE = PROCESSED / "masks.nc"
+NODES_FILE = RESULTS / "02_nodes.csv"
 
 # A cell is a node when at least this share of its time steps is valid. The
 # feasibility test used the same value.
@@ -201,12 +216,18 @@ def build_masks(years=None, min_valid=MIN_VALID):
     west to east. Every later step uses this numbering, so each group member
     gets the same node ids.
 
-    The valid fraction depends on the years that are used. Run this again when
-    more years are downloaded.
+    The valid fraction depends on the years that are used, so the default is
+    the full project period `PROJECT_YEARS` and every year must be on disk.
+    Other years can be passed for a test, but `load_masks` rejects masks that
+    were not built from the full period.
     """
-    years = available_years() if years is None else list(years)
-    if not years:
-        raise FileNotFoundError("no yearly ERA5 files in data/era5_pacific")
+    years = list(PROJECT_YEARS if years is None else years)
+    missing = missing_years(years)
+    if missing:
+        raise FileNotFoundError(
+            f"ERA5 files missing in data/era5_pacific for {', '.join(map(str, missing))}. "
+            "The node set depends on the years, so the masks need all of them (see README.md)."
+        )
     frac, lat, lon, steps = valid_fraction(years)
     category = np.full(frac.shape, NODE, np.int8)
     water = frac > 0
@@ -242,9 +263,70 @@ def build_masks(years=None, min_valid=MIN_VALID):
     )
 
 
-def load_masks():
-    """Load the masks written by `pipeline/02_build_masks.py`."""
+def node_table(masks):
+    """List the nodes as a table: node id, latitude, longitude and region.
+
+    The rows are ordered by node id. This is the table in
+    `results/02_nodes.csv`, which lets every group member check that they
+    have the same nodes with the same ids.
+    """
+    node = masks.node.values == 1
+    LAT, LON = np.meshgrid(masks.latitude.values, masks.longitude.values, indexing="ij")
+    table = pd.DataFrame({
+        "node_id": masks.node_id.values[node],
+        "latitude": LAT[node],
+        "longitude": LON[node],
+        "region": masks.region.values[node],
+    })
+    return table.sort_values("node_id", ignore_index=True)
+
+
+def same_nodes(first, second):
+    """True when two node tables list the same cells with the same ids and regions."""
+    columns = ["node_id", "latitude", "longitude", "region"]
+    return first.shape == second.shape and all(
+        np.allclose(first[c].to_numpy(float), second[c].to_numpy(float)) for c in columns
+    )
+
+
+def check_masks(masks, nodes_file=NODES_FILE):
+    """Stop if the masks are not the project's node set.
+
+    Two checks, both about reproducibility:
+    - the masks must come from all years of `PROJECT_YEARS`, because the
+      sea-ice test and with it the node ids depend on the years;
+    - the node table must equal the committed `results/02_nodes.csv`, so that
+      node ids mean the same cell on every laptop.
+    The second check is skipped when the file does not exist yet, that is
+    before step 2 has run for the first time.
+    """
+    expected = ",".join(str(y) for y in PROJECT_YEARS)
+    if masks.attrs.get("years") != expected:
+        raise ValueError(
+            f"The masks were built from the years {masks.attrs.get('years')}, not from "
+            f"{PROJECT_YEARS[0]} to {PROJECT_YEARS[-1]}. Rerun pipeline/02_build_masks.py with all years on disk."
+        )
+    if nodes_file.exists():
+        committed = pd.read_csv(nodes_file)
+        local = node_table(masks)
+        if not same_nodes(committed, local):
+            raise ValueError(
+                f"The local masks give {len(local)} nodes, but {nodes_file.name} lists {len(committed)} "
+                "or numbers them differently. Check that your data matches the shared copy, then rerun "
+                "pipeline/02_build_masks.py."
+            )
+
+
+def load_masks(check=True):
+    """Load the masks written by `pipeline/02_build_masks.py`.
+
+    With `check`, `check_masks` makes sure that they are the project's node
+    set. Every later step should load the masks this way.
+    """
     if not MASK_FILE.exists():
         raise FileNotFoundError(f"{MASK_FILE.name} is missing. Run pipeline/02_build_masks.py first.")
     with xr.open_dataset(MASK_FILE) as ds:
-        return ds.load()
+        masks = ds.load()
+    if check:
+        check_masks(masks)
+    return masks

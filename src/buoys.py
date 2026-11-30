@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from .era5 import DATA, PROCESSED
+from .era5 import DATA, FIRST_YEAR, LAST_YEAR, PROCESSED
 
 BUOY_DIR = DATA / "buoys"
 BUOY_FILE = PROCESSED / "buoys_hourly.nc"
@@ -30,7 +30,6 @@ STATIONS = (
     "46042", "46047",
     "51001", "51101", "51000", "51004",
 )
-FIRST_YEAR, LAST_YEAR = 2005, 2025
 
 # ---- cleaning rules ---------------------------------------------------------
 # NDBC writes 99.00 for a missing wave height or period.

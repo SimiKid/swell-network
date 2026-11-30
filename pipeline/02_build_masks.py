@@ -4,15 +4,18 @@ Step 2: masks for land, sea ice and non-Pacific cells.
 
 Classifies every cell of the ERA5 box, numbers the cells that become nodes of
 the network and labels each water cell as open Pacific, marginal sea or Indian
-Ocean sector. The method is explained in `src/masks.py`. The step uses all
-yearly files that exist in `data/era5_pacific`. Run it again when more years
-are downloaded, because the sea-ice mask depends on the period.
+Ocean sector. The method is explained in `src/masks.py`. The step needs all
+yearly files from 2005 to 2025 in `data/era5_pacific` and stops if one is
+missing, because the sea-ice mask and with it the node ids depend on the
+period.
 
 Usage, from the repository root:
   python pipeline/02_build_masks.py
 
 Writes:
   data/processed/masks.nc        categories, node flag, node ids and region labels on the grid
+  results/02_nodes.csv           node id, latitude, longitude and region of every node (committed,
+                                 so that every group member can check they have the same nodes)
   results/02_mask_summary.md     cell counts per category and region
   results/02_masks.png           map of the nodes by region and of the masked cells
 """
@@ -23,13 +26,15 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.era5 import PROCESSED, RESULTS  # noqa: E402
 from src.masks import (CATEGORIES, INDIAN_SECTOR, ISOLATED, LAND, MARGINAL_SEA, MASK_FILE, NODE,  # noqa: E402
-                       NON_PACIFIC, OPEN_PACIFIC, REGIONS, SEA_ICE, build_masks)
+                       NODES_FILE, NON_PACIFIC, OPEN_PACIFIC, REGIONS, SEA_ICE, build_masks, node_table,
+                       same_nodes)
 
 # One colour per class of the map: the nodes by region, then the masked cells.
 MAP_CLASSES = (
@@ -43,18 +48,30 @@ MAP_CLASSES = (
 )
 
 
+def latitude_span(lats, hemisphere):
+    """Describe a set of absolute latitudes as 'at 60 S' or 'between 46 and 60 N'."""
+    if lats.min() == lats.max():
+        return f"at {lats.min():.0f} {hemisphere}"
+    return f"between {lats.min():.0f} and {lats.max():.0f} {hemisphere}"
+
+
 def main():
     PROCESSED.mkdir(parents=True, exist_ok=True)
     RESULTS.mkdir(parents=True, exist_ok=True)
     masks = build_masks()
     masks.to_netcdf(MASK_FILE)
+    nodes = node_table(masks)
+    if NODES_FILE.exists() and not same_nodes(pd.read_csv(NODES_FILE), nodes):
+        print(f"Note: the node list differs from the committed {NODES_FILE.name}. "
+              "Check with `git diff` before you commit it, because every later step uses these ids.")
+    nodes.to_csv(NODES_FILE, index=False)
 
     category = masks.category.values
     lat, lon = masks.latitude.values, masks.longitude.values
     years = masks.attrs["years"].split(",")
     counts = [int((category == k).sum()) for k in range(len(CATEGORIES))]
     LAT = np.broadcast_to(lat[:, None], category.shape)
-    ice_lat = np.abs(LAT[category == SEA_ICE])
+    ice_lat = LAT[category == SEA_ICE]
     gaps = (category == NODE) & (masks.valid_fraction.values < 1)
 
     lines = [
@@ -78,8 +95,13 @@ def main():
                    for k in (OPEN_PACIFIC, MARGINAL_SEA, INDIAN_SECTOR)]
     region_lines = ["", "| Region | Nodes | Sea-ice cells |", "|---|---|---|"]
     region_lines += [f"| {name} | {n} | {ice} |" for name, n, ice in region_rows]
-    if len(ice_lat):
-        lines.append(f"- Sea-ice cells lie between {ice_lat.min():.0f} and {ice_lat.max():.0f} degrees of latitude.")
+    north, south = ice_lat[ice_lat > 0], -ice_lat[ice_lat < 0]
+    if len(north):
+        lines.append(f"- Sea-ice cells in the north: {len(north)}, {latitude_span(north, 'N')} "
+                     "(Bering Sea, Sea of Okhotsk and nearby coasts).")
+    if len(south):
+        lines.append(f"- Sea-ice cells in the south: {len(south)}, {latitude_span(south, 'S')}, "
+                     "where the Antarctic sea ice reaches the southern edge of the box in some winters.")
     text = "\n".join(lines + region_lines) + "\n"
     (RESULTS / "02_mask_summary.md").write_text(text)
     print(text)
@@ -105,7 +127,7 @@ def main():
     fig.tight_layout()
     fig.savefig(RESULTS / "02_masks.png", dpi=150)
     plt.close(fig)
-    print(f"Written: {MASK_FILE.relative_to(PROCESSED.parent.parent)}, results/02_mask_summary.md, results/02_masks.png")
+    print(f"Written: {MASK_FILE}, results/02_nodes.csv, results/02_mask_summary.md, results/02_masks.png")
 
 
 if __name__ == "__main__":
