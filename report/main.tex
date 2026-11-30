@@ -1,0 +1,317 @@
+\documentclass{Resources/netsci-project}
+
+
+% :::~ This is the configuration for the bibliography. DO NOT CHANGE
+\usepackage[authoryear]{natbib}
+
+% Marks text that is still missing. Search for \pending before submission.
+\newcommand{\pending}[1]{\textit{[Pending. #1]}}
+
+% STATUS OF THIS DRAFT, 30 November 2026
+% - Written after Milestone 2 (masks and cleaned buoys). Milestones 3 to 16 are open.
+% - Every number comes from results/02_mask_summary.md, results/03_buoy_summary.md,
+%   results/03_buoy_stations.csv or feasibility/README.md. Rerun the steps and update
+%   the numbers if the code changes.
+% - Target length of the final report is 7,000 to 8,500 words. This draft is far shorter.
+% - Open before submission: matriculation numbers, author contributions of all four members,
+%   related work with citations, and a check of the course rules on declaring AI tools.
+
+\subjectarea{Network Science}
+
+\begin{document}
+\firstpage{1}
+
+\title{Where Do the Waves Come From? A Network of Swell Propagation Across the Pacific}
+\author[Martinecz, Bregnard, Aeberhard, Elborady]{Simone Martinecz (Matriculation Number), Titouan Bregnard (Matriculation Number), Elia Aeberhard (Matriculation Number), Ali Elborady (Matriculation Number)}
+\course{NetworksScience 22MI0019 26HS}
+\school{Faculty of Business, Economics and Informatics}
+\date{Draft of 30 November 2026}
+
+\maketitle
+
+\begin{abstract}
+We ask which ocean regions generate the swell that reaches a given coast, and whether a network of synchronised swell events can recover these source regions and travel times. The network is built from ERA5 reanalysis fields of the Pacific from 2005 to 2025. Nodes are ocean grid cells of 2 degrees. A directed edge runs from cell A to cell B when large-swell events at A are followed by large-swell events at B within 14 days more often than chance allows. This draft reports the state after the data step. Of the 5,246 cells in the data box, 4,136 are nodes. The records of 13 buoys are cleaned and give 1,737,668 usable station hours for the later comparison with ERA5. \pending{Events, links, the network, its analysis and the validation follow in Milestones 3 to 11. Replace this abstract when the results exist.}
+\end{abstract}
+
+
+\section{Introduction}
+
+Swell is the part of the sea state that has left the storm that generated it. It crosses whole ocean basins and arrives at coasts days later. A surfer in Hawaii and a harbour in Chile both depend on storms that are thousands of kilometres away. The research question of this project has two parts. Which ocean regions generate the swell that reaches a given coast? Can a network of synchronised swell events recover these source regions and the travel times?
+
+We do not track individual waves. We build a network from the timing of large-swell events. Nodes are ocean grid cells in the Pacific. A directed edge runs from A to B when large-swell events at A are significantly often followed by large-swell events at B within a few days. An edge therefore states that two cells have large swell in a fixed order with a fixed delay, more often than chance allows. It does not state that a wave was observed on its way.
+
+On this network we analyse communities, which we read as swell basins, and hubs, which we read as storm source regions. The answer to the research question is a set of source maps. For a few coasts they show which cells feed the coast and after how many days. The result is validated against swell theory, against buoy measurements and against published source regions.
+
+\pending{Related work on climate networks and event synchronisation, with citations. Contribution of this project relative to that work.}
+
+The data is public. The innovation lies in the construction of the network and in its analysis with the methods of the course.
+
+\section{Data Collection \& Data Description}
+
+The project uses two public sources. ERA5 builds the network. The buoys check ERA5 against measurements and are not used to build the network.
+
+\subsection{ERA5 reanalysis}
+
+ERA5 is the global reanalysis of the European Centre for Medium-Range Weather Forecasts \citep{Hersbach2020}. A reanalysis is a weather model that is fitted to observations, so every grid cell has a value at every time step. We download the wave fields from the Copernicus Climate Data Store \citep{C3S2023} with the script \texttt{pipeline/01\_download\_data.py}. The licence is CC-BY-4.0.
+
+\begin{itemize}
+\item Area. 60 N to 60 S and 120 E to 70 W. The grid has 61 by 86 cells of 2 degrees, which is 5,246 cells.
+\item Period. 2005 to 2025, one value every 6 hours. This gives 30,680 time steps in 21 yearly files.
+\item Variables for the network. Significant height of total swell in m, mean period of total swell in s, mean direction of total swell in degrees.
+\item Variables for the comparison with the buoys. Significant height of combined wind waves and swell in m, and peak wave period in s. The file for 2025 does not hold these two variables.
+\item Missing values. Land and sea ice have no value.
+\end{itemize}
+
+\subsection{NOAA buoys}
+
+The National Data Buoy Center publishes hourly records of moored buoys \citep{NDBC}. We use 13 stations in the North Pacific. Three lie on the storm track near Alaska, six off the west coast of the United States and four around Hawaii. The records hold the significant wave height and the dominant wave period of the total sea state. There are 246 files, one per station and year, with 5,146,792 rows. Some station years do not exist.
+
+The buoys cover the North Pacific only. The comparison with measurements can therefore say nothing about the South Pacific.
+
+\subsection{Access and reproducibility}
+
+The data is not part of the repository. The group shares one copy, and the download script is the instruction to obtain it. Every script resolves its paths from its own location and runs from a clean clone once the data is in place. Package versions are pinned in \texttt{requirements-lock.txt}. The code has 47 automated tests for the distance function, the masks, the check of the node set and the buoy reader.
+
+\section{Methodology}
+
+The pipeline has five steps. They are data, events, links, filters and network. This section describes the data step as implemented. It describes the other steps as planned. The planned method was tested in a feasibility study on the North Pacific for 2016 to 2019.
+
+\subsection{Nodes: masks for land, sea ice and non-Pacific cells}
+
+Step \texttt{pipeline/02\_build\_masks.py} gives every cell exactly one category. The tests run in the order of Table~\ref{tab:categories}, and the first test that applies decides.
+
+A time step of a cell is valid when swell height, period and direction all have a value. A cell is a node when at least 99\% of its time steps are valid, when it lies on the Pacific side of the line described below, and when it is connected to the main body of nodes. The limit of 99\% is taken from the feasibility study.
+
+The data box is a rectangle. It also holds the Gulf of Mexico, the Caribbean, a strip of the Atlantic, Hudson Bay and the Great Lakes. Swell cannot cross the continent, so these cells would add nodes and links that are not part of the Pacific. A line drawn by hand over land removes them. It runs down North America at 260 E from 60 N to 20 N, then to 268 E at 16 N, then to 277 E at 9 N. North of 9 N a cell at or east of the line is not Pacific. A search for connected water cannot replace the line. The land bridge at Panama is narrower than one cell of 2 degrees, so the Pacific and the Caribbean touch on the grid.
+
+Sea ice is seasonal. A cell that is frozen in winter has valid values only for part of the year. The count of valid time steps depends on the years that are read. The periods 2005 to 2014 and 2015 to 2025 give different node sets. The masks are therefore always built from all 21 years, and the step stops if a year is missing. Nodes are numbered from 0 in row order, from north to south and from west to east. The node list is committed to the repository as \texttt{results/02\_nodes.csv}. Loading the masks fails if the local node set differs from this list. Every later step refers to a cell by its node id, so this check makes the network identical for all group members.
+
+Every node also carries a region label. A cell belongs to a region when its centre lies inside an outline drawn by hand along island chains and coasts.
+
+\begin{itemize}
+\item Indian Ocean sector. The water south of Australia up to 147 E and the water north-west of Australia outside the line from Roti to Cape Londonderry. These limits follow the \citet{IHO1953}.
+\item Marginal sea. Bering Sea, Sea of Okhotsk, Sea of Japan, Yellow Sea and East China Sea, South China Sea with the Indonesian seas and the Gulf of Carpentaria, and the Gulf of California.
+\item Open Pacific. Every other cell, including the Coral Sea and the Tasman Sea.
+\end{itemize}
+
+The label does not decide what is a node. The western edge and the marginal seas stay in the network, because swell from south of Australia travels on into the Pacific. The label makes it possible to test whether a result depends on these cells.
+
+\subsection{Buoy cleaning}
+
+Step \texttt{pipeline/03\_clean\_buoys.py} reads all buoy files. The files come in two header formats, and wave height and period are read by column name. Rows are removed only for reasons that the buoy data shows by itself. ERA5 plays no part, so the later comparison of ERA5 with the buoys stays independent. Each row is counted under the first rule that removes it.
+
+\begin{itemize}
+\item No wave height. The value is the code 99.00. Most of these rows are weather records at 10-minute intervals that carry no wave measurement.
+\item Wave height 0.00. The buoys float in the open ocean, where the sea is never flat.
+\item Wave height above 0 and below 0.2 m. This is a sensor fault for the same reason. Station 46059 reports 0.01 m without a period for seven months of 2010.
+\item Failing sensor at station 46035 from 6 August to 1 September 2012. The height falls to 0.01 m repeatedly between two gaps. The whole segment is dropped. The dates were set by hand.
+\end{itemize}
+
+The kept rows are assigned to the nearest full hour and averaged per hour. This handles the reporting minute, which changed several times between 2005 and 2025. The result is one hourly grid of 13 stations by 184,080 hours. For each buoy the nearest node is stored.
+
+\subsection{Quality flag for two neighbouring buoys}
+
+Stations 51001 and 51101 lie 15 km apart north-west of Hawaii and map to the same node. They should measure the same waves. In some periods they disagree. For each day $d$ we compute the relative difference
+\begin{equation} \label{eq:reldiff}
+r_d = \frac{\sqrt{\frac{1}{|H_d|}\sum_{h \in H_d} \left(a_h - b_h\right)^2}}{\frac{1}{|H_d|}\sum_{h \in H_d} \frac{a_h + b_h}{2}},
+\end{equation}
+where $a_h$ and $b_h$ are the hourly wave heights of the two buoys and $H_d$ is the set of hours of day $d$ in which both are valid. A day is used only if $H_d$ holds at least 12 hours. A day is suspect when the median of $r$ over a window of 31 days around it is above 0.12. The window needs at least 16 usable days. A day that cannot be judged because one buoy has a gap takes the verdict of the nearest judged day before it and after it. It is suspect if either of the two is suspect. A suspect period therefore runs across a gap until the buoys are seen to agree again.
+
+The four values 12, 31, 16 and 0.12 were chosen by hand after inspection of the difference over the whole record. They are not derived from a formal test.
+
+The flag shows that the two buoys disagree. It does not show which one is right. The difference of two series cannot tell that. ERA5 must not decide it either, because both buoys are later compared with ERA5, and a buoy that was chosen by its agreement with ERA5 would make the validation circular. The flag is therefore set at both stations. Flagged hours stay in the file and are marked. The comparison with ERA5 uses one station per node and ignores flagged hours. At the shared node this station is 51101.
+
+\subsection{Events (planned, Milestone 3)}
+
+\pending{Not implemented in the pipeline yet. The rule below is the one from the feasibility study.}
+
+A swell event at a cell is a time step at which the swell height is above the cell's own 95th percentile for that calendar month and the swell period is 10 s or more. Consecutive time steps above the threshold count as one event at the peak. The threshold per calendar month removes the seasonal cycle, so that winter does not produce all events.
+
+\subsection{Links and significance (planned, Milestone 4)}
+
+\pending{Not implemented in the pipeline yet.}
+
+Let $E_i(t) \in \{0, 1\}$ mark an event at cell $i$ and time step $t$, and let $n_i$ be the number of events at cell $i$. For each ordered pair of cells and each delay $\tau$ from 0 to 14 days we count the events at $j$ that follow events at $i$,
+\begin{equation} \label{eq:count}
+C_{ij}(\tau) = \sum_t E_i(t)\, E_j(t + \tau).
+\end{equation}
+The link measure sums the count over the delay and its two neighbours and divides by the geometric mean of the two event numbers,
+\begin{equation} \label{eq:link}
+q_{ij}(\tau) = \frac{C_{ij}(\tau - 1) + C_{ij}(\tau) + C_{ij}(\tau + 1)}{\sqrt{n_i\, n_j}}.
+\end{equation}
+The delay with the largest $q_{ij}$ is the travel time of the pair. A link is significant when $q_{ij}$ is above the 99.9th percentile of the same measure on copies of the event series that are shifted in time. Every random seed is fixed, so that each group member gets the identical network.
+
+\subsection{Filters and network (planned, Milestone 5)}
+
+\pending{Not implemented in the pipeline yet.}
+
+Two filters keep only links that can be travelling swell. The first compares distance and delay. In deep water a wave group of period $T$ travels with the group velocity
+\begin{equation} \label{eq:speed}
+c_g = \frac{g\,T}{4\pi},
+\end{equation}
+which is 810 km per day for 12 s and 1,350 km per day for 20 s. \pending{Citation for linear wave theory.} A link passes when its great-circle distance and its delay imply a speed in the swell range. The second filter uses the swell direction at the target cell, which must point back to the source. The direction convention of the ERA5 variable has to be checked in the ERA5 documentation before this filter is built.
+
+The result is a directed, weighted network with a travel time on every edge.
+
+\subsection{Analysis (planned, Milestones 6 to 11)}
+
+\pending{Not started. The list states the plan.}
+
+\begin{itemize}
+\item Statistical properties. In and out degree, strength, link length, reciprocity and clustering, weighted by the area of a cell, which shrinks with latitude.
+\item Centrality. Sources by out-strength and by PageRank on the reversed graph, sinks, and corridors by betweenness.
+\item Random graphs. Erd\H{o}s--R\'enyi and directed configuration model as null models. A null model that preserves distance is planned as an extension, because nearby cells link trivially.
+\item Communities. Swell basins, tested against the null models and across thresholds.
+\item Scale-free property. A test for heavy tails in the degree distribution.
+\item Percolation and robustness. Removal of cells at random and as an attack on the strongest sources, compared with the Molloy--Reed prediction.
+\item Epidemic spreading. An SI process seeded at a storm region that spreads along the edges with their travel times.
+\item Social networks. The k-shell of every cell and its spreading ability, and a homophily measure for links within a hemisphere.
+\item Seasonal layers. Separate networks for northern winter and northern summer.
+\end{itemize}
+
+\subsection{Validation (planned, Milestone 10)}
+
+\pending{Not started.}
+
+The validation follows the three steps from the course. Face validation compares the network with swell theory. Empirical input validation compares ERA5 with the buoys. Empirical output validation compares the source maps with published source regions. The code is verified with test cases, such as simulated data with a known swell speed.
+
+The buoys measure the total sea state. The comparison with ERA5 therefore uses the total wave height and the peak period, and it covers 2005 to 2024, because the file for 2025 does not hold these variables. \pending{Decision of the group on these variables, and on whether station 51001 is kept with the flag or dropped.}
+
+\section{Results}
+
+Results exist for the data step. \pending{Results of Milestones 3 to 11.}
+
+\subsection{Node set}
+
+The masks use 21 yearly files with 30,680 time steps. Table~\ref{tab:categories} gives the number of cells per category, and Fig.~\ref{fig:masks} shows them on the map.
+
+\begin{table}[!ht]
+\centering
+\caption{Categories of the 5,246 cells, in the order in which the tests run.}
+\label{tab:categories}
+\begin{tabular}{llr}
+\hline
+Category & Test & Cells \\
+\hline
+Land & The wave model never gives a value & 868 \\
+Non-Pacific & Water at or east of the line & 166 \\
+Sea ice & Water with fewer than 99\% valid time steps & 76 \\
+Isolated & Water not connected to the main body of nodes & 0 \\
+Node & Every other cell & 4,136 \\
+\hline
+\end{tabular}
+\end{table}
+
+Of the 76 sea-ice cells, 64 lie between 46 N and 60 N in the Bering Sea, the Sea of Okhotsk and on nearby coasts. The other 12 lie at 60 S, where the Antarctic sea ice reaches the southern edge of the box in some winters. Of the nodes, 42 have some missing time steps. By region, 3,733 nodes are open Pacific, 206 are marginal sea and 197 are Indian Ocean sector.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.85\linewidth]{../results/02_masks}
+    \caption{Nodes by region and masked cells of the ERA5 box, 2005 to 2025.}
+    \label{fig:masks}
+\end{figure}
+
+\subsection{Cleaned buoy records}
+
+Table~\ref{tab:rows} gives the number of rows per cleaning rule.
+
+\begin{table}[!ht]
+\centering
+\caption{Buoy rows per cleaning rule, for 246 files of 13 stations.}
+\label{tab:rows}
+\begin{tabular}{lr}
+\hline
+Rule & Rows \\
+\hline
+Rows read & 5,146,792 \\
+Removed, wrong number of columns & 0 \\
+Removed, no wave height (code 99.00) & 3,153,635 \\
+Removed, wave height 0.00 & 136 \\
+Removed, wave height above 0 and below 0.2 m & 4,809 \\
+Removed, failing sensor at station 46035 & 373 \\
+Rows kept & 1,987,839 \\
+\hline
+\end{tabular}
+\end{table}
+
+Of the 4,809 rows below 0.2 m, 4,590 come from station 46059. After the assignment to full hours, 1,752,590 of the 2,393,040 station hours have a wave height. Of these, 14,922 carry the quality flag, which leaves 1,737,668 usable hours. Coverage, the share of usable hours from 2005 to 2025, lies between 59.0\% at station 46006 and 88.4\% at station 46001 (Fig.~\ref{fig:coverage}). The nearest node lies between 12 km and 112 km from the buoy.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.85\linewidth]{../results/03_buoy_coverage}
+    \caption{Share of usable hours of wave height per station and year.}
+    \label{fig:coverage}
+\end{figure}
+
+The quality flag marks three periods in which stations 51001 and 51101 disagree (Table~\ref{tab:flag}). In total 6,710 hours of station 51001 and 8,212 hours of station 51101 are flagged.
+
+\begin{table}[!ht]
+\centering
+\caption{Flagged periods of stations 51001 and 51101, with the hours that have data.}
+\label{tab:flag}
+\begin{tabular}{llrrr}
+\hline
+First day & Last day & 51001 & 51101 & Both \\
+\hline
+2016-03-19 & 2016-04-19 & 765 & 766 & 763 \\
+2016-04-22 & 2016-10-19 & 2,382 & 4,313 & 2,363 \\
+2017-12-21 & 2018-09-18 & 3,563 & 3,133 & 3,129 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Feasibility study}
+
+The planned method was tested on 15 November 2026 on the North Pacific. These numbers come from \texttt{feasibility/README.md} and belong to the test, not to the final network.
+
+\begin{itemize}
+\item Simulated swell fields with a known speed of 1,000 km per day. The analysis recovers a median speed of 1,110 km per day and locates the simulated storm zone.
+\item ERA5 for January 2016. 71 cells follow the cell at 44 N, 170 E with a median implied speed of 1,155 km per day. Two other test cells show no followers in this month.
+\item ERA5 against buoys for January 2016. The median correlation between buoy wave height and ERA5 swell height at the nearest cell is 0.89 over 12 stations.
+\end{itemize}
+
+\section{Discussion \& Conclusion}
+
+\pending{Discussion of the network and the answer to the research question, once the results exist. The remarks below concern the data step and have to appear in the final text.}
+
+\subsection{Choices made by judgement}
+
+Several parts of the data step rest on a choice and not on a derivation. Each is a constant or a short block in the code, so it can be changed and the pipeline rerun.
+
+\begin{itemize}
+\item The limit of 99\% valid time steps for a node. A stricter limit would remove the 42 nodes with some missing time steps.
+\item The course of the non-Pacific line. Any line over land gives the same result, except at Panama and at the coast of southern Mexico, where it decides single cells.
+\item The region outlines. They are only as exact as the grid of 2 degrees needs. Single cells at the Aleutians, the Kurils and the Philippines could be labelled either way.
+\item The minimum wave height of 0.2 m and the dropped period at station 46035.
+\item The four values of the quality flag.
+\item The choice of station 51101 for the node that it shares with station 51001. Station 51001 has no files from 2010 to 2014, and station 51101 has none from 2005 to 2007.
+\end{itemize}
+
+\subsection{Limitations}
+
+\begin{itemize}
+\item The grid of 2 degrees does not resolve narrow land. This is the reason for the hand-drawn line at Panama. It also places coastal buoys up to 112 km from their node.
+\item The buoys lie in the North Pacific only. The validation against measurements does not cover the Southern Ocean, which is a main source region.
+\item Only one pair of buoys can be checked against each other. The other 11 stations have no close neighbour, so a slow drift of a sensor at one of them would not be found.
+\item Buoy positions come from the current station table. A station that was moved during the 21 years has only its current position.
+\item The node set depends on the period through the sea-ice test. It is fixed to 2005 to 2025 and must be rebuilt if the period changes.
+\item ERA5 is a model product. The comparison with the buoys tests the total sea state at 13 points. It does not test the split of the sea state into swell and wind sea.
+\item A storm between two cells reaches both at almost the same time. This creates links that are not propagation from one cell to the other. The simulated test shows this effect. The distance and direction filters are meant to remove such pairs, and their effect has to be reported.
+\item A spatial network is probably not scale-free. The test for heavy tails may therefore give a negative result, which is a result too.
+\end{itemize}
+
+\subsection{Conclusion}
+
+\pending{Conclusion.}
+
+
+\section*{Author Contributions}
+% Each member is graded on their own part. Replace this draft with the final statement.
+Simone Martinecz implemented the masks, the buoy cleaning and the quality flag. Titouan Bregnard fixed the node set to the full period, added the check against the committed node list, the automated tests and the pinned package versions. \pending{Contributions of Elia Aeberhard and Ali Elborady. Contributions of all members to the later milestones, the report and the video.}
+
+
+
+\bibliographystyle{plainnat}  % or another style you like
+\bibliography{thesis}
+
+\end{document}
