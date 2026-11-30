@@ -34,15 +34,17 @@ The ERA5 request covers 60 N to 60 S and 120 E to 70 W. This box also contains t
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements-lock.txt
 .venv/bin/python pipeline/01_download_data.py --full
 ```
+
+`requirements-lock.txt` pins the exact version of every package, so that every group member gets the same results. `requirements.txt` lists only the direct dependencies. After adding a dependency there, install it and refresh the lock file with `.venv/bin/pip freeze`.
 
 The script fetches the buoys first. It then sends one ERA5 request per year. Copernicus rejects requests that are sent in parallel, so the requests run one after another. The script stops when a request is rejected. It skips files that exist and can be restarted.
 
 ## Pipeline
 
-Run the steps in order from the repository root, after the data is in `data/`.
+Run the steps in order from the repository root, after the data is in `data/`. To read the data from another folder, for example a shared copy, set the environment variable `SWELL_DATA` to that folder. It needs the same layout as `data/`, and the derived files go to its `processed/` folder.
 
 ```bash
 .venv/bin/python pipeline/02_build_masks.py
@@ -51,10 +53,20 @@ Run the steps in order from the repository root, after the data is in `data/`.
 
 | Step | Content | Output |
 |---|---|---|
-| `02_build_masks.py` | Classifies every cell of the ERA5 box as node, land, non-Pacific, sea ice or isolated, numbers the nodes and labels each water cell as open Pacific, marginal sea or Indian Ocean sector. Uses all yearly files in `data/era5_pacific`. Run it again when more years are downloaded | `data/processed/masks.nc`, `results/02_mask_summary.md`, `results/02_masks.png` |
+| `02_build_masks.py` | Classifies every cell of the ERA5 box as node, land, non-Pacific, sea ice or isolated, numbers the nodes and labels each water cell as open Pacific, marginal sea or Indian Ocean sector. Needs all yearly files from 2005 to 2025 and stops if one is missing, because the sea-ice mask and with it the node ids depend on the years | `data/processed/masks.nc`, `results/02_nodes.csv`, `results/02_mask_summary.md`, `results/02_masks.png` |
 | `03_clean_buoys.py` | Removes missing-value codes and sensor faults from the buoy records, puts them on one hourly grid from 2005 to 2025 and finds the nearest node for each buoy. Flags the hours in which the neighbouring stations 51001 and 51101 disagree, at both stations. Needs step 2 | `data/processed/buoys_hourly.nc`, `results/03_buoy_summary.md`, `results/03_buoy_stations.csv`, `results/03_buoy_files.csv`, `results/03_buoy_coverage.png` |
 
+`results/02_nodes.csv` lists every node with its id, position and region, and it is committed. Later steps load the masks with `src.masks.load_masks`, which stops if the local masks were not built from 2005 to 2025 or do not match this file. So a node id means the same cell on every laptop. If step 2 reports that the node list changed, check your data before you commit the new file.
+
 Later steps read the cleaned buoys with `src.buoys.load_buoys`. It hides the flagged hours by default. The comparison with ERA5 uses `load_buoys(validation_only=True)`, which returns one station per node: 51101 and not 51001 at the node that both share. In the flagged periods neither of the two is used, because the flag shows that they disagree and not which one is right.
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest
+```
+
+The tests in `tests/` check the great-circle distance, the non-Pacific line and the region outlines on known places, the node-set checks, both buoy header formats, the cleaning rules and the binning of the buoys onto the six-hourly ERA5 steps. They need no downloaded data.
 
 ## Layout
 
@@ -63,7 +75,8 @@ Later steps read the cleaned buoys with `src.buoys.load_buoys`. It hides the fla
 | `data/` | Downloaded data, ignored by Git. The pipeline writes derived data to `data/processed/` |
 | `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `geo.py` distances |
 | `pipeline/` | Numbered steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/`. The other steps are listed under Pipeline |
-| `results/` | Figures and tables for the report |
+| `tests/` | Tests of the shared code, run with pytest |
+| `results/` | Figures and tables for the report, and the node list `02_nodes.csv` |
 | `report/` | Report, slides and recording |
 | `docs/` | Project plan |
 | `feasibility/` | Feasibility test of 15 November 2026 on the North Pacific, 2016 to 2019 |
