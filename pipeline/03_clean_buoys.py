@@ -222,7 +222,7 @@ def main():
     plt.close(fig)
 
     print(text)
-    print("Written: data/processed/buoys_hourly.nc, results/03_buoy_summary.md, results/03_buoy_stations.csv, "
+    print(f"Written: {B.BUOY_FILE}, results/03_buoy_summary.md, results/03_buoy_stations.csv, "
           "results/03_buoy_files.csv, results/03_buoy_coverage.png")
 
 
