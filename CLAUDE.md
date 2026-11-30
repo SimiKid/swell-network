@@ -26,7 +26,7 @@ Work through the milestones in `docs/PLAN.md` in order. Ask before starting an e
 
 ## Environment
 
-- Python environment: `.venv`, set up as described in the README. On Simone's machine it is `~/swell-venv/bin/python`.
+- Python environment: `.venv`, set up as described in the README from `requirements-lock.txt`. Refresh the lock file with `pip freeze` after adding a dependency to `requirements.txt`. Run the tests with `.venv/bin/python -m pytest`. On Simone's machine it is `~/swell-venv/bin/python`.
 - Run scripts from the repository root.
 
 ## Data facts
@@ -39,11 +39,15 @@ Work through the milestones in `docs/PLAN.md` in order. Ask before starting an e
 - Structure: Dimensions are `valid_time`, `latitude`, `longitude`. Six-hourly, 2 degree grid, float32.
 - Full grid: 61 x 86 cells, latitude 60 to -60, longitude 120 to 290 in degrees east.
 - Check the direction convention of `mdts` in the ERA5 documentation before using it in the direction filter.
-- NaN marks land and sea ice. Sea ice is seasonal (Bering Sea, Sea of Okhotsk), so some cells are missing only in winter.
+- NaN marks land and sea ice. Sea ice is seasonal (Bering Sea, Sea of Okhotsk, and 12 cells of the row at 60 S where the Antarctic sea ice reaches the box), so some cells are missing only in winter.
 - The full box holds about 4,300 ocean cells. This count includes the Gulf of Mexico, the Caribbean and a strip of the Atlantic. These cells are not Pacific and need a mask.
 - Buoys: `data/buoys/{station}h{year}.txt.gz`, NOAA NDBC standard meteorological format, 13 North Pacific stations, 2005 to 2025. Wave height is `WVHT`, dominant period is `DPD`. Missing values are coded as 99.00. Some station years do not exist.
 - Buoy files come in two header formats. Files from 2005 and 2006 have one header line that starts with `YYYY`. Later files have two header lines that start with `#YY` and `#yr`. The cleaning step has to read both. Read the columns `WVHT` and `DPD` by name, not by position.
 - Rows with `WVHT` 0.00 and `DPD` 0.00 are invalid records, not calm sea. Treat them as missing. They occur in six files from 2005 to 2007.
 - Buoy coverage over 2005 to 2025 is between 59% and 88% of hours per station. The stations with the best coverage are 46001, 46047, 46042 and 51004.
+- Derived data: `data/processed/masks.nc` from `pipeline/02_build_masks.py` and `data/processed/buoys_hourly.nc` from `pipeline/03_clean_buoys.py`. Step 2 needs all 21 years, because the sea-ice mask and the node ids depend on the years. The node set from 2005 to 2025 is 4,136 nodes, listed in the committed `results/02_nodes.csv`. Load the masks with `src.masks.load_masks`, which checks them against that file.
+- `masks.nc` holds `node`, `node_id`, `category` and `region` per cell. The western edge and the marginal seas are nodes. `region` labels them: 1 open Pacific, 2 marginal sea, 3 Indian Ocean sector.
+- Read the buoys with `src.buoys.load_buoys`. The variable `suspect` flags the hours in which 51001 and 51101 disagree. It is set at both stations, because it shows that they disagree and not which one is right. The flag is defined from the two buoys only, and ERA5 never decides which buoy is right. The validation uses `load_buoys(validation_only=True)`: flagged hours of both stations are ignored, and outside them 51101 represents the node that it shares with 51001.
+- Buoy cleaning rules and their row counts are in `results/03_buoy_summary.md`. The constants are in `src/buoys.py`.
 - The group shares a copy of `data/` in the OneDrive folder `swell-network-data`. Do not write to OneDrive unless asked.
 - Size of the full problem: about 4,300 cells and about 30,700 time steps. Keep the link scan vectorised.

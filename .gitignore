@@ -9,7 +9,12 @@ edges.csv.gz
 # Python and system files
 __pycache__/
 *.pyc
+.pytest_cache/
 .venv/
 venv/
 .ipynb_checkpoints/
 .DS_Store
+
+# editor settings
+.idea/
+.vscode/
