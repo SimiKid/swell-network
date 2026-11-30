@@ -1,4 +1,5 @@
-"""Tests for reading, cleaning and binning the buoy records in `src/buoys.py`.
+"""
+Tests for reading, cleaning and binning the buoy records in `src/buoys.py`.
 
 The files below are small hand-written copies of the two NDBC header formats.
 The rows use the real column layout of station 46001, so the reader is tested

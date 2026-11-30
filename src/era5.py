@@ -34,7 +34,8 @@ SWELL_VARS = ("shts", "mpts", "mdts")
 
 
 def available_years():
-    """Return the sorted list of years with a complete yearly file.
+    """
+    Return the sorted list of years with a complete yearly file.
 
     The download writes to `*.part` first and renames at the end, so every
     file that matches `era5_swell_YYYY.nc` is complete.
@@ -54,7 +55,8 @@ def missing_years(years=PROJECT_YEARS):
 
 
 def open_year(year, variables=SWELL_VARS):
-    """Open one yearly file and keep only the named variables.
+    """
+    Open one yearly file and keep only the named variables.
 
     The result has the dimensions `valid_time`, `latitude` (60 to -60) and
     `longitude` (120 to 290 degrees east). The scalar coordinates `number` and

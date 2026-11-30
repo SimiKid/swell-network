@@ -5,7 +5,8 @@ EARTH_RADIUS_KM = 6371.0
 
 
 def gc_km(lat1, lon1, lat2, lon2):
-    """Great-circle distance in km between points given in degrees.
+    """
+    Great-circle distance in km between points given in degrees.
 
     Swell travels along great circles, so this is the distance that the
     travel-time filter compares with the delay of a link. The haversine

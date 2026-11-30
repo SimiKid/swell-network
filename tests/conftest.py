@@ -1,4 +1,5 @@
-"""Make the repository root importable, so that the tests can import `src`.
+"""
+Make the repository root importable, so that the tests can import `src`.
 
 The pipeline scripts do the same with `sys.path`. Run the tests from the
 repository root with `.venv/bin/python -m pytest`.

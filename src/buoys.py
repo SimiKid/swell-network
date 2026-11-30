@@ -78,7 +78,8 @@ FALLBACK_POS = {
 
 
 def station_positions():
-    """Return {station: (latitude, longitude)} with longitude in -180 to 180.
+    """
+    Return {station: (latitude, longitude)} with longitude in -180 to 180.
 
     The positions come from the NOAA station table that the download step
     saves next to the buoy files. The table gives one current position per
@@ -99,7 +100,8 @@ def station_positions():
 
 
 def read_buoy_file(path):
-    """Read one station year and return the cleaned records and the counts.
+    """
+    Read one station year and return the cleaned records and the counts.
 
     Reading
     - Files from 2005 and 2006 have one header line that starts with `YYYY`.
@@ -166,7 +168,8 @@ def hourly_index():
 
 
 def clean_station(station):
-    """Clean all files of one station and put them on a regular hourly grid.
+    """
+    Clean all files of one station and put them on a regular hourly grid.
 
     The reporting schedule changed over the years: on the hour until 2007, at
     minute 50 from 2008, later at minute 40, and in recent files every 10
@@ -206,7 +209,8 @@ def clean_station(station):
 
 
 def suspect_hours(first, second):
-    """Flag the hours in which two neighbouring buoys disagree.
+    """
+    Flag the hours in which two neighbouring buoys disagree.
 
     `first` and `second` are hourly wave heights of two buoys that are moored
     close together, so they should agree. The flag is built from their
@@ -257,7 +261,8 @@ def flag_periods(flag, time):
 
 
 def validation_stations(stations, node_ids, coverage):
-    """Choose one station per node for the comparison with ERA5.
+    """
+    Choose one station per node for the comparison with ERA5.
 
     Two buoys in the same grid cell would count that cell twice. A station
     listed in `PREFERRED_AT_SHARED_NODE` wins its node. Without a listed
@@ -273,7 +278,8 @@ def validation_stations(stations, node_ids, coverage):
 
 
 def load_buoys(drop_suspect=True, validation_only=False):
-    """Load the cleaned buoys written by `pipeline/03_clean_buoys.py`.
+    """
+    Load the cleaned buoys written by `pipeline/03_clean_buoys.py`.
 
     With `drop_suspect`, wave height and period are set to NaN in the hours
     that carry the quality flag. This is the default, so that no analysis
@@ -297,7 +303,8 @@ def load_buoys(drop_suspect=True, validation_only=False):
 
 
 def to_six_hourly(hourly, times):
-    """Average an hourly buoy table onto the six-hourly ERA5 time steps.
+    """
+    Average an hourly buoy table onto the six-hourly ERA5 time steps.
 
     Each ERA5 step (00, 06, 12, 18 UTC) gets the mean of the buoy hours from
     3 hours before to 2 hours after it, so every hour is used exactly once. A

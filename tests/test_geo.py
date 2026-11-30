@@ -1,4 +1,5 @@
-"""Tests for the great-circle distance in `src/geo.py`.
+"""
+Tests for the great-circle distance in `src/geo.py`.
 
 The expected values come from the geometry of a sphere with the radius
 `EARTH_RADIUS_KM`, so they do not depend on the code under test.

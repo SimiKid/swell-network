@@ -102,7 +102,8 @@ MARGINAL_SEA_OUTLINES = {
 
 
 def valid_fraction(years):
-    """Share of time steps, per cell, at which all three swell variables exist.
+    """
+    Share of time steps, per cell, at which all three swell variables exist.
 
     ERA5 marks land and sea ice with NaN. Counting the valid steps per cell
     separates land (never valid), open ocean (always valid) and seasonal sea
@@ -126,7 +127,8 @@ def valid_fraction(years):
 
 
 def non_pacific(lat, lon):
-    """Mark the cells east of the Americas and inland of them.
+    """
+    Mark the cells east of the Americas and inland of them.
 
     The ERA5 box is a rectangle, so it also holds the Gulf of Mexico, the
     Caribbean, a strip of the Atlantic, Hudson Bay and the Great Lakes. Swell
@@ -147,7 +149,8 @@ def non_pacific(lat, lon):
 
 
 def region_labels(lat, lon):
-    """Label every cell of the grid as open Pacific, marginal sea or Indian sector.
+    """
+    Label every cell of the grid as open Pacific, marginal sea or Indian sector.
 
     The western edge of the box is not open Pacific. It holds the marginal
     seas of Asia and a part of the Indian Ocean south and north-west of
@@ -175,7 +178,8 @@ def region_labels(lat, lon):
 
 
 def largest_component(mask):
-    """Keep only the largest group of connected cells in a boolean grid.
+    """
+    Keep only the largest group of connected cells in a boolean grid.
 
     Two cells are connected when they touch at a side or a corner. A flood
     fill labels every group. Cells outside the largest group are lakes or
@@ -208,7 +212,8 @@ def largest_component(mask):
 
 
 def build_masks(years=None, min_valid=MIN_VALID):
-    """Classify every cell of the box and return the result as a dataset.
+    """
+    Classify every cell of the box and return the result as a dataset.
 
     The tests run in a fixed order, and the first one that applies sets the
     category: land, then non-Pacific, then sea ice, then isolated. The rest
@@ -264,7 +269,8 @@ def build_masks(years=None, min_valid=MIN_VALID):
 
 
 def node_table(masks):
-    """List the nodes as a table: node id, latitude, longitude and region.
+    """
+    List the nodes as a table: node id, latitude, longitude and region.
 
     The rows are ordered by node id. This is the table in
     `results/02_nodes.csv`, which lets every group member check that they
@@ -290,7 +296,8 @@ def same_nodes(first, second):
 
 
 def check_masks(masks, nodes_file=NODES_FILE):
-    """Stop if the masks are not the project's node set.
+    """
+    Stop if the masks are not the project's node set.
 
     Two checks, both about reproducibility:
     - the masks must come from all years of `PROJECT_YEARS`, because the
@@ -318,7 +325,8 @@ def check_masks(masks, nodes_file=NODES_FILE):
 
 
 def load_masks(check=True):
-    """Load the masks written by `pipeline/02_build_masks.py`.
+    """
+    Load the masks written by `pipeline/02_build_masks.py`.
 
     With `check`, `check_masks` makes sure that they are the project's node
     set. Every later step should load the masks this way.

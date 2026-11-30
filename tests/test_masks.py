@@ -1,4 +1,5 @@
-"""Tests for the cell categories in `src/masks.py`.
+"""
+Tests for the cell categories in `src/masks.py`.
 
 The non-Pacific line and the region outlines are drawn by hand, so the tests
 check them on places whose answer is known from a map. The node-set checks
