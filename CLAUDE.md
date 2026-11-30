@@ -22,6 +22,7 @@ Work through the milestones in `docs/PLAN.md` in order. Ask before starting an e
 - Keep `README.md` correct when commands or the layout change.
 - Explain each method in its docstring in plain terms: what it computes and why. Every group member has to explain the methods to the instructors.
 - Write report text and figures from the actual result files, so that the numbers match the analysis.
+- Keep the report current. The report is `report/main.tex` in the course template. Whenever a pipeline step, a method, a result or a decision of the group is added or changed, update the matching section of the report in the same piece of work: describe the method, take the numbers from `results/`, add the choices and limitations to the discussion, and remove the `\pending{...}` marker that the new text replaces. Leave a `\pending{...}` marker for everything that is still missing.
 - Commits carry the author's name only, without a co-author line.
 
 ## Environment
