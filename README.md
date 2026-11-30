@@ -77,6 +77,6 @@ The tests in `tests/` check the great-circle distance, the non-Pacific line and 
 | `pipeline/` | Numbered steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/`. The other steps are listed under Pipeline |
 | `tests/` | Tests of the shared code, run with pytest |
 | `results/` | Figures and tables for the report, and the node list `02_nodes.csv` |
-| `report/` | Report, slides and recording |
+| `report/` | Report, slides and recording. `report/main.tex` is the report in the course template (`report/Resources/`). Compile it inside `report/` with `latexmk -pdf main.tex`, or upload the folders `report/` and `results/` to Overleaf. The figures are read from `results/` |
 | `docs/` | Project plan |
 | `feasibility/` | Feasibility test of 15 November 2026 on the North Pacific, 2016 to 2019 |
