@@ -1,0 +1,94 @@
+# Swell events
+
+Years: 2005 to 2025, 30680 time steps of 6 h, 4136 nodes.
+
+## Rule
+
+- Threshold: 95th percentile of the swell height `shts`, per node and calendar month, over all years.
+- Exceedance: swell height above the threshold of its month and mean swell period `mpts` of at least 10 s.
+- Episode: exceedances with at most 4 time steps (24 h) without exceedance between them.
+- Event: the time step with the largest swell height in each episode.
+
+## Counts
+
+- Events: 1,422,891.
+- Events per node and year: median 15.3, middle half 11.4 to 21.3, min 0.0, max 35.9.
+- Nodes without any event: 66.
+- Nodes with fewer than 2 events per year: 168.
+- Episode length: median 18 h, 90th percentile 48 h, longest 468 h.
+- Episodes of a single exceeding time step: 26%.
+- At the event peak: swell height median 4.44 m, mean swell period median 12.2 s.
+
+| Region | Nodes | Events per node and year (median) | Without events | Fewer than 2 per year |
+|---|---|---|---|---|
+| open Pacific | 3733 | 15.2 | 8 | 64 |
+| marginal sea | 206 | 2.4 | 56 | 99 |
+| Indian Ocean sector | 197 | 29.8 | 2 | 5 |
+
+| Latitude band | Nodes | Events per node and year (median) | Fewer than 2 per year |
+|---|---|---|---|
+| 20 N to 60 N | 1042 | 15.2 | 22 |
+| 20 S to 20 N | 1538 | 11.1 | 141 |
+| 60 S to 20 S | 1556 | 23.3 | 5 |
+
+## Events per calendar month
+
+Share of the events of each hemisphere. An even spread would be 8.3% per month.
+
+| Month | Northern nodes | Southern nodes |
+|---|---|---|
+| 1 | 12.7% | 7.9% |
+| 2 | 10.9% | 7.5% |
+| 3 | 11.1% | 8.6% |
+| 4 | 9.2% | 8.6% |
+| 5 | 6.1% | 8.9% |
+| 6 | 4.2% | 8.5% |
+| 7 | 3.2% | 8.7% |
+| 8 | 4.1% | 8.5% |
+| 9 | 6.9% | 8.3% |
+| 10 | 9.5% | 8.7% |
+| 11 | 10.3% | 7.9% |
+| 12 | 11.8% | 7.7% |
+
+## Events per year
+
+| Year | Events |
+|---|---|
+| 2005 | 64,783 |
+| 2006 | 71,220 |
+| 2007 | 61,246 |
+| 2008 | 66,277 |
+| 2009 | 69,116 |
+| 2010 | 79,145 |
+| 2011 | 75,629 |
+| 2012 | 64,797 |
+| 2013 | 63,006 |
+| 2014 | 66,258 |
+| 2015 | 78,633 |
+| 2016 | 84,000 |
+| 2017 | 69,151 |
+| 2018 | 71,224 |
+| 2019 | 74,101 |
+| 2020 | 61,278 |
+| 2021 | 63,846 |
+| 2022 | 63,118 |
+| 2023 | 64,698 |
+| 2024 | 56,400 |
+| 2025 | 54,965 |
+
+## Sensitivity to the constants
+
+The row in bold is the rule used. Fewer than 2 per year means fewer than 42 events in 21 years. Single step is the share of episodes that last one time step.
+
+| Percentile | Period (s) | Gap bridged (h) | Events | Per node and year (median) | Nodes without events | Nodes with fewer than 2 per year | Single step |
+|---|---|---|---|---|---|---|---|
+| 90 | 8 | 24 | 2,570,296 | 27.6 | 20 | 72 | 20% |
+| 90 | 10 | 24 | 2,124,125 | 23.4 | 66 | 154 | 20% |
+| 90 | 12 | 24 | 1,213,239 | 12.3 | 107 | 573 | 23% |
+| 95 | 8 | 24 | 1,675,402 | 17.5 | 22 | 79 | 27% |
+| **95** | **10** | **24** | **1,422,891** | **15.3** | **66** | **168** | **26%** |
+| 95 | 10 | 0 | 1,706,756 | 18.0 | 66 | 155 | 35% |
+| 95 | 12 | 24 | 891,363 | 9.0 | 109 | 617 | 28% |
+| 97.5 | 8 | 24 | 1,030,813 | 10.6 | 23 | 87 | 33% |
+| 97.5 | 10 | 24 | 895,704 | 9.4 | 68 | 212 | 33% |
+| 97.5 | 12 | 24 | 609,789 | 6.1 | 114 | 725 | 34% |
