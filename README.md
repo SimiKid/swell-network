@@ -51,6 +51,7 @@ Run the steps in order from the repository root, after the data is in `data/`. T
 .venv/bin/python pipeline/03_clean_buoys.py
 .venv/bin/python pipeline/04_build_events.py
 .venv/bin/python pipeline/05_build_links.py
+.venv/bin/python pipeline/06_filter_network.py
 ```
 
 | Step | Content | Output |
@@ -59,6 +60,7 @@ Run the steps in order from the repository root, after the data is in `data/`. T
 | `03_clean_buoys.py` | Removes missing-value codes and sensor faults from the buoy records, puts them on one hourly grid from 2005 to 2025 and finds the nearest node for each buoy. Flags the hours in which the neighbouring stations 51001 and 51101 disagree, at both stations. Needs step 2 | `data/processed/buoys_hourly.nc`, `results/03_buoy_summary.md`, `results/03_buoy_stations.csv`, `results/03_buoy_files.csv`, `results/03_buoy_coverage.png` |
 | `04_build_events.py` | Milestone 3. Finds the swell events of every node: swell height above the node's own 95th percentile for the calendar month and mean swell period of at least 10 s. Exceedances less than 24 hours apart form one episode, and each episode gives one event at its peak. Also counts the events for other values of these constants. Needs step 2 and all yearly files, takes about one minute | `data/processed/events.nc`, `results/04_event_summary.md`, `results/04_events_per_node.png`, `results/04_event_example.png`, `results/04_events_per_month.png` |
 | `05_build_links.py` | Milestone 4. For every ordered pair of nodes with at least 42 events, counts how often events at the target follow events at the source after 6 hours to 14 days, and keeps the delay where this happens most often as travel time. Tests the result against the same scan with the events shifted by 1 to 20 whole years, which keeps the season. A link is significant above the 99.9th percentile of these chance values, with one threshold per group of pairs with similar event numbers. Needs step 4, takes about 11 minutes and a few GB of memory | `data/processed/links.nc`, `results/05_link_summary.md`, `results/05_distance_vs_delay.png`, `results/05_links_per_node.png`, `results/05_links_example.png`, `results/05_chance_distribution.png` |
+| `06_filter_network.py` | Milestone 5. Keeps the significant links that can be travelling swell: speed between the group speeds of 10 s and 25 s swell (674 to 1,686 km per day), at most 200 km of the great-circle path over land, and swell direction at the target within 45 degrees of the bearing to the source. Checks on the data that the ERA5 direction is the direction the swell comes from, and counts the edges for other filter values. Needs steps 2, 4 and 5, takes about 20 seconds | `data/processed/network.nc`, `results/06_network_summary.md`, `results/06_filter_steps.png`, `results/06_direction_check.png`, `results/06_edges_per_node.png`, `results/06_coast_sources.png` |
 
 `results/02_nodes.csv` lists every node with its id, position and region, and it is committed. Later steps load the masks with `src.masks.load_masks`, which stops if the local masks were not built from 2005 to 2025 or do not match this file. So a node id means the same cell on every laptop. If step 2 reports that the node list changed, check your data before you commit the new file.
 
@@ -68,7 +70,9 @@ Later steps read the events with `src.events.load_events`, which returns one row
 
 Later steps read the links with `src.links.load_links`, which returns one row per significant link (source and target node id, link measure `q`, travel time in steps and hours, group and threshold) and the ids of the tested nodes.
 
-The pipeline steps and the milestones of `docs/PLAN.md` are numbered differently. Step 04 is Milestone 3, step 05 is Milestone 4.
+Later steps read the network with `src.network.load_network`. It returns the edge table and the node table, or with `as_graph=True` a networkx `DiGraph` with all 4,136 nodes and every edge weighted by the link measure `q`, with the travel time `lag_h`, the distance and the speed as further edge attributes.
+
+The pipeline steps and the milestones of `docs/PLAN.md` are numbered differently. Step 04 is Milestone 3, step 05 is Milestone 4, step 06 is Milestone 5.
 
 ## Tests
 
@@ -83,7 +87,7 @@ The tests in `tests/` check the great-circle distance, the non-Pacific line and 
 | Path | Content |
 |---|---|
 | `data/` | Downloaded data, ignored by Git. The pipeline writes derived data to `data/processed/` |
-| `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `events.py` swell events, `links.py` link scan and significance, `geo.py` distances |
+| `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `events.py` swell events, `links.py` link scan and significance, `network.py` filters and network, `geo.py` distances |
 | `pipeline/` | Numbered steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/`. The other steps are listed under Pipeline |
 | `tests/` | Tests of the shared code, run with pytest |
 | `results/` | Figures and tables for the report, and the node list `02_nodes.csv` |
