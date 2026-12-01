@@ -7,10 +7,10 @@
 % Marks text that is still missing. Search for \pending before submission.
 \newcommand{\pending}[1]{\textit{[Pending. #1]}}
 
-% STATUS OF THIS DRAFT, 30 November 2026
-% - Written after Milestone 2 (masks and cleaned buoys). Milestones 3 to 16 are open.
+% STATUS OF THIS DRAFT, 1 December 2026
+% - Written after Milestone 3 (swell events). Milestones 4 to 16 are open.
 % - Every number comes from results/02_mask_summary.md, results/03_buoy_summary.md,
-%   results/03_buoy_stations.csv or feasibility/README.md. Rerun the steps and update
+%   results/03_buoy_stations.csv, results/04_event_summary.md or feasibility/README.md. Rerun the steps and update
 %   the numbers if the code changes.
 % - Target length of the final report is 7,000 to 8,500 words. This draft is far shorter.
 % - Open before submission: matriculation numbers, author contributions of all four members,
@@ -30,7 +30,7 @@
 \maketitle
 
 \begin{abstract}
-We ask which ocean regions generate the swell that reaches a given coast, and whether a network of synchronised swell events can recover these source regions and travel times. The network is built from ERA5 reanalysis fields of the Pacific from 2005 to 2025. Nodes are ocean grid cells of 2 degrees. A directed edge runs from cell A to cell B when large-swell events at A are followed by large-swell events at B within 14 days more often than chance allows. This draft reports the state after the data step. Of the 5,246 cells in the data box, 4,136 are nodes. The records of 13 buoys are cleaned and give 1,737,668 usable station hours for the later comparison with ERA5. \pending{Events, links, the network, its analysis and the validation follow in Milestones 3 to 11. Replace this abstract when the results exist.}
+We ask which ocean regions generate the swell that reaches a given coast, and whether a network of synchronised swell events can recover these source regions and travel times. The network is built from ERA5 reanalysis fields of the Pacific from 2005 to 2025. Nodes are ocean grid cells of 2 degrees. A directed edge runs from cell A to cell B when large-swell events at A are followed by large-swell events at B within 14 days more often than chance allows. This draft reports the state after the event step. Of the 5,246 cells in the data box, 4,136 are nodes. The records of 13 buoys are cleaned and give 1,737,668 usable station hours for the later comparison with ERA5. The nodes have 1,422,891 swell events, a median of 15.3 per node and year. \pending{Links, the network, its analysis and the validation follow in Milestones 4 to 11. Replace this abstract when the results exist.}
 \end{abstract}
 
 
@@ -74,7 +74,7 @@ The data is not part of the repository. The group shares one copy, and the downl
 
 \section{Methodology}
 
-The pipeline has five steps. They are data, events, links, filters and network. This section describes the data step as implemented. It describes the other steps as planned. The planned method was tested in a feasibility study on the North Pacific for 2016 to 2019.
+The pipeline has five steps. They are data, events, links, filters and network. This section describes the data step and the event step as implemented. It describes the other steps as planned. The planned method was tested in a feasibility study on the North Pacific for 2016 to 2019.
 
 \subsection{Nodes: masks for land, sea ice and non-Pacific cells}
 
@@ -121,11 +121,21 @@ The four values 12, 31, 16 and 0.12 were chosen by hand after inspection of the 
 
 The flag shows that the two buoys disagree. It does not show which one is right. The difference of two series cannot tell that. ERA5 must not decide it either, because both buoys are later compared with ERA5, and a buoy that was chosen by its agreement with ERA5 would make the validation circular. The flag is therefore set at both stations. Flagged hours stay in the file and are marked. The comparison with ERA5 uses one station per node and ignores flagged hours. At the shared node this station is 51101.
 
-\subsection{Events (planned, Milestone 3)}
+\subsection{Events}
 
-\pending{Not implemented in the pipeline yet. The rule below is the one from the feasibility study.}
+The network is not built on the full swell series of a node. It is built on events, the rare times at which a strong swell train passes the node. A storm sends such a train across the ocean, so an event at one node should be followed by events at the nodes downstream. Reducing each series to its events follows the method of event synchronisation \citep{Quiroga2002}, which networks of extreme rainfall use in the same way \citep{Boers2019}. Step \texttt{pipeline/04\_build\_events.py} applies the rule in three parts to all 4,136 nodes and all 30,680 time steps.
 
-A swell event at a cell is a time step at which the swell height is above the cell's own 95th percentile for that calendar month and the swell period is 10 s or more. Consecutive time steps above the threshold count as one event at the peak. The threshold per calendar month removes the seasonal cycle, so that winter does not produce all events.
+\paragraph{Threshold.} Let $h_i(t)$ be the swell height at node $i$ and time step $t$, and $m(t)$ the calendar month of $t$. The threshold $\theta_{i,m}$ is the 95th percentile of $h_i$ over all time steps of month $m$ in 2005 to 2025. Missing values are ignored. A threshold per node makes the rule local. A swell height of 4 m is ordinary in the Southern Ocean and rare in the tropics, and both regions should have events. A threshold per month is meant to remove the seasonal cycle. With one threshold per node, almost all events would fall into the local winter, and all nodes of a hemisphere would appear linked through the season alone.
+
+\paragraph{Exceedance.} A time step exceeds when
+\begin{equation} \label{eq:exceed}
+h_i(t) > \theta_{i,m(t)} \quad \text{and} \quad T_i(t) \ge 10~\text{s},
+\end{equation}
+where $T_i(t)$ is the mean swell period. Short-period swell is the remnant of local wind sea. It loses its energy on the way and does not cross an ocean basin. Long-period swell travels thousands of kilometres. In deep water its energy moves with the group speed $g T / (4\pi)$, which is about 670 km per day at 10 s.
+
+\paragraph{Episodes and events.} Exceeding time steps of a node form one episode when at most four non-exceeding time steps, that is 24 hours, lie between them. Each episode gives one event at the time step with the largest swell height. Without the bridging, one swell train whose height or period dips below the limits for a moment would count twice. The event keeps the swell height, period and direction at its peak and the length of its episode.
+
+The three numbers 95, 10 s and 24 hours are chosen by judgement. The feasibility study used 95 and 10 s without bridging. The summary of the step counts the events for 90, 95 and 97.5, for 8, 10 and 12 s, and with and without bridging (Section~\ref{sec:res-events}). The events are stored in \texttt{data/processed/events.nc} with the thresholds and the time axis. The tests of the rule use artificial series whose events are known.
 
 \subsection{Links and significance (planned, Milestone 4)}
 
@@ -179,7 +189,7 @@ The buoys measure the total sea state. The comparison with ERA5 therefore uses t
 
 \section{Results}
 
-Results exist for the data step. \pending{Results of Milestones 3 to 11.}
+Results exist for the data step and the event step. \pending{Results of Milestones 4 to 11.}
 
 \subsection{Node set}
 
@@ -260,6 +270,59 @@ First day & Last day & 51001 & 51101 & Both \\
 \end{tabular}
 \end{table}
 
+\subsection{Swell events} \label{sec:res-events}
+
+The rule gives 1,422,891 events at the 4,136 nodes. A node has a median of 15.3 events per year, and the middle half of the nodes has 11.4 to 21.3. At the peak of an event the median swell height is 4.44 m and the median mean swell period 12.2 s. An episode lasts 18 hours in the median, and 26\% of the episodes consist of a single exceeding time step. Fig.~\ref{fig:event-example} shows the rule at the node at 38 N, 190 E in January 2016. The storm of 26 January gives the largest event of the window, with 7.6 m.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.85\linewidth]{../results/04_event_example}
+    \caption{The event rule at node 450 (38 N, 190 E) from 5 January to 14 February 2016. Top: swell height, threshold of the month and events. Bottom: mean swell period and the limit of 10 s.}
+    \label{fig:event-example}
+\end{figure}
+
+The number of events varies strongly in space (Fig.~\ref{fig:events-map}). The Southern Ocean has the most, with a median of 23.3 per node and year south of 20 S and up to 35.9. The tropics between 20 S and 20 N have 11.1. The marginal seas have 2.4. Of the 66 nodes without any event, 56 lie in marginal seas, mostly in the Indonesian seas and the South China Sea, where the swell period rarely reaches 10 s. 168 nodes have fewer than two events per year, 141 of them between 20 S and 20 N.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.85\linewidth]{../results/04_events_per_node}
+    \caption{Events per node and year, 2005 to 2025. The red line encloses nodes with fewer than two events per year.}
+    \label{fig:events-map}
+\end{figure}
+
+The threshold per month does not remove the seasonal cycle in the north (Fig.~\ref{fig:events-month}). Northern nodes have 12.7\% of their events in January and 3.2\% in July, against 8.3\% for an even spread. Southern nodes lie between 7.5\% and 8.9\% in every month. The cause is the period limit. In the northern summer the largest swell at a node often has a period below 10 s, so the exceedances of the height threshold are removed. The threshold per month still matters: it keeps the southern events even across the year.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.7\linewidth]{../results/04_events_per_month}
+    \caption{Share of events per calendar month for northern and southern nodes.}
+    \label{fig:events-month}
+\end{figure}
+
+Table~\ref{tab:event-sensitivity} shows how the counts depend on the three constants. Bridging gaps of up to 24 hours reduces the events by 17\%, from 1,706,756 to 1,422,891, and the share of single-step episodes from 35\% to 26\%. The period limit decides how many nodes are left with few events. At 12 s, 617 nodes have fewer than two per year, against 168 at 10 s and 79 at 8 s. The percentile changes the number of events but much less the number of weak nodes.
+
+\begin{table}[!ht]
+\centering
+\caption{Events for other values of the three constants. The row in bold is the rule used. Weak nodes have fewer than two events per year.}
+\label{tab:event-sensitivity}
+\begin{tabular}{rrrrrrr}
+\hline
+Percentile & Period (s) & Gap (h) & Events & Per node and year & No events & Weak nodes \\
+\hline
+90 & 8 & 24 & 2,570,296 & 27.6 & 20 & 72 \\
+90 & 10 & 24 & 2,124,125 & 23.4 & 66 & 154 \\
+90 & 12 & 24 & 1,213,239 & 12.3 & 107 & 573 \\
+95 & 8 & 24 & 1,675,402 & 17.5 & 22 & 79 \\
+\textbf{95} & \textbf{10} & \textbf{24} & \textbf{1,422,891} & \textbf{15.3} & \textbf{66} & \textbf{168} \\
+95 & 10 & 0 & 1,706,756 & 18.0 & 66 & 155 \\
+95 & 12 & 24 & 891,363 & 9.0 & 109 & 617 \\
+97.5 & 8 & 24 & 1,030,813 & 10.6 & 23 & 87 \\
+97.5 & 10 & 24 & 895,704 & 9.4 & 68 & 212 \\
+97.5 & 12 & 24 & 609,789 & 6.1 & 114 & 725 \\
+\hline
+\end{tabular}
+\end{table}
+
 \subsection{Feasibility study}
 
 The planned method was tested on 15 November 2026 on the North Pacific. These numbers come from \texttt{feasibility/README.md} and belong to the test, not to the final network.
@@ -285,6 +348,7 @@ Several parts of the data step rest on a choice and not on a derivation. Each is
 \item The minimum wave height of 0.2 m and the dropped period at station 46035.
 \item The four values of the quality flag.
 \item The choice of station 51101 for the node that it shares with station 51001. Station 51001 has no files from 2010 to 2014, and station 51101 has none from 2005 to 2007.
+\item The three constants of the event rule: the 95th percentile, the period limit of 10 s and the bridging of gaps up to 24 hours. Table~\ref{tab:event-sensitivity} shows their effect on the events. \pending{Effect of the constants on the network, once the links exist.}
 \end{itemize}
 
 \subsection{Limitations}
@@ -297,6 +361,9 @@ Several parts of the data step rest on a choice and not on a derivation. Each is
 \item The node set depends on the period through the sea-ice test. It is fixed to 2005 to 2025 and must be rebuilt if the period changes.
 \item ERA5 is a model product. The comparison with the buoys tests the total sea state at 13 points. It does not test the split of the sea state into swell and wind sea.
 \item A storm between two cells reaches both at almost the same time. This creates links that are not propagation from one cell to the other. The simulated test shows this effect. The distance and direction filters are meant to remove such pairs, and their effect has to be reported.
+\item 66 nodes have no event and 168 have fewer than two per year, most of them in the marginal seas and the western tropical Pacific. They can hardly receive a significant link. Their empty rows in the network reflect the rule and the lack of long-period swell there, and must not be read as proof that no swell arrives.
+\item Northern events cluster in winter despite the threshold per month (Section~\ref{sec:res-events}). Two northern nodes therefore share events in winter more often than two random series would. The significance test of the links has to keep this seasonal clustering in its surrogates, or it will accept links that only reflect the season.
+\item The period limit uses the mean swell period of ERA5, a mean over the swell part of the wave spectrum. A swell train with a long peak period can have a mean period below 10 s when shorter swell is present at the same time.
 \item A spatial network is probably not scale-free. The test for heavy tails may therefore give a negative result, which is a result too.
 \end{itemize}
 
@@ -307,7 +374,7 @@ Several parts of the data step rest on a choice and not on a derivation. Each is
 
 \section*{Author Contributions}
 % Each member is graded on their own part. Replace this draft with the final statement.
-Simone Martinecz implemented the masks, the buoy cleaning and the quality flag. Titouan Bregnard fixed the node set to the full period, added the check against the committed node list, the automated tests and the pinned package versions. \pending{Contributions of Elia Aeberhard and Ali Elborady. Contributions of all members to the later milestones, the report and the video.}
+Simone Martinecz implemented the masks, the buoy cleaning and the quality flag. Titouan Bregnard fixed the node set to the full period, added the check against the committed node list, the automated tests and the pinned package versions. Elia Aeberhard implemented the swell events (Milestone 3): the event rule with gap bridging, its tests and the sensitivity of the event counts to the three constants. \pending{Contributions of Ali Elborady. Contributions of all members to the later milestones, the report and the video.}
 
 
 
