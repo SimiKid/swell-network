@@ -50,6 +50,7 @@ Run the steps in order from the repository root, after the data is in `data/`. T
 .venv/bin/python pipeline/02_build_masks.py
 .venv/bin/python pipeline/03_clean_buoys.py
 .venv/bin/python pipeline/04_build_events.py
+.venv/bin/python pipeline/05_build_links.py
 ```
 
 | Step | Content | Output |
@@ -57,6 +58,7 @@ Run the steps in order from the repository root, after the data is in `data/`. T
 | `02_build_masks.py` | Classifies every cell of the ERA5 box as node, land, non-Pacific, sea ice or isolated, numbers the nodes and labels each water cell as open Pacific, marginal sea or Indian Ocean sector. Needs all yearly files from 2005 to 2025 and stops if one is missing, because the sea-ice mask and with it the node ids depend on the years | `data/processed/masks.nc`, `results/02_nodes.csv`, `results/02_mask_summary.md`, `results/02_masks.png` |
 | `03_clean_buoys.py` | Removes missing-value codes and sensor faults from the buoy records, puts them on one hourly grid from 2005 to 2025 and finds the nearest node for each buoy. Flags the hours in which the neighbouring stations 51001 and 51101 disagree, at both stations. Needs step 2 | `data/processed/buoys_hourly.nc`, `results/03_buoy_summary.md`, `results/03_buoy_stations.csv`, `results/03_buoy_files.csv`, `results/03_buoy_coverage.png` |
 | `04_build_events.py` | Milestone 3. Finds the swell events of every node: swell height above the node's own 95th percentile for the calendar month and mean swell period of at least 10 s. Exceedances less than 24 hours apart form one episode, and each episode gives one event at its peak. Also counts the events for other values of these constants. Needs step 2 and all yearly files, takes about one minute | `data/processed/events.nc`, `results/04_event_summary.md`, `results/04_events_per_node.png`, `results/04_event_example.png`, `results/04_events_per_month.png` |
+| `05_build_links.py` | Milestone 4. For every ordered pair of nodes with at least 42 events, counts how often events at the target follow events at the source after 6 hours to 14 days, and keeps the delay where this happens most often as travel time. Tests the result against the same scan with the events shifted by 1 to 20 whole years, which keeps the season. A link is significant above the 99.9th percentile of these chance values, with one threshold per group of pairs with similar event numbers. Needs step 4, takes about 11 minutes and up to about 4 GB of memory | `data/processed/links.nc`, `results/05_link_summary.md`, `results/05_distance_vs_delay.png`, `results/05_links_per_node.png`, `results/05_links_example.png`, `results/05_chance_distribution.png` |
 
 `results/02_nodes.csv` lists every node with its id, position and region, and it is committed. Later steps load the masks with `src.masks.load_masks`, which stops if the local masks were not built from 2005 to 2025 or do not match this file. So a node id means the same cell on every laptop. If step 2 reports that the node list changed, check your data before you commit the new file.
 
@@ -64,7 +66,9 @@ Later steps read the cleaned buoys with `src.buoys.load_buoys`. It hides the fla
 
 Later steps read the events with `src.events.load_events`, which returns one row per event (node id, time and step of the peak, swell height, period and direction, length of the episode), the thresholds and the time axis. `src.events.event_matrix` turns the rows into a table of time steps x nodes with True at every event, the input of the link step.
 
-The pipeline steps and the milestones of `docs/PLAN.md` are numbered differently. Step 04 is Milestone 3.
+Later steps read the links with `src.links.load_links`, which returns one row per significant link (source and target node id, link measure `q`, travel time in steps and hours, group and threshold) and the ids of the tested nodes.
+
+The pipeline steps and the milestones of `docs/PLAN.md` are numbered differently. Step 04 is Milestone 3, step 05 is Milestone 4.
 
 ## Tests
 
@@ -79,7 +83,7 @@ The tests in `tests/` check the great-circle distance, the non-Pacific line and 
 | Path | Content |
 |---|---|
 | `data/` | Downloaded data, ignored by Git. The pipeline writes derived data to `data/processed/` |
-| `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `events.py` swell events, `geo.py` distances |
+| `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `events.py` swell events, `links.py` link scan and significance, `geo.py` distances |
 | `pipeline/` | Numbered steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/`. The other steps are listed under Pipeline |
 | `tests/` | Tests of the shared code, run with pytest |
 | `results/` | Figures and tables for the report, and the node list `02_nodes.csv` |
