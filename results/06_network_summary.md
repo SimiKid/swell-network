@@ -18,12 +18,12 @@
 
 ## Direction convention of ERA5
 
-Median difference between the mean swell direction at the target and the bearing from the target to the source, for the 1,616,876 links that pass speed and land:
+Difference between the mean swell direction `mdts` at the target and the bearing from the target to the source, for the 1,616,876 links that pass speed and land, with `mdts` read as the direction the swell comes from:
 
-- if `mdts` is the direction the swell comes from: 22 degrees,
-- if `mdts` is the direction the swell travels to: 158 degrees.
+- median 22 degrees,
+- within 45 degrees: 78% of the links, 135 degrees or more: 1%.
 
-Random directions would give 90 degrees. The data therefore confirm "coming from", which the filter uses.
+If `mdts` were the direction the swell travels to, the differences would cluster near 180 degrees. Random directions would spread evenly, with a median of 90 degrees. The data therefore confirm "coming from", which the filter uses.
 
 ## Sensitivity to the filter constants
 

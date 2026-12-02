@@ -90,7 +90,6 @@ def main():
     print(f"Directions of {len(cand):,} links: {time.time() - start:.0f} s")
     expected = W.bearing_deg(lat[tgt], lon[tgt], lat[src], lon[src])     # from the target towards the source
     diff_from = W.angle_diff_deg(mean_dir, expected)
-    diff_to = W.angle_diff_deg(mean_dir, (expected + 180) % 360)
 
     def keep(speed_range=W.SPEED_RANGE, land_tol=W.LAND_TOL_KM, dir_tol=W.DIRECTION_TOL_DEG):
         s = W.speed_ok(dist, lag, speed_range)
@@ -118,7 +117,9 @@ def main():
 
     # ---- convention check -----------------------------------------------------------------------
     sl = ok_land & (n_matched > 0)
-    conv_from, conv_to = np.nanmedian(diff_from[sl]), np.nanmedian(diff_to[sl])
+    conv_median = np.nanmedian(diff_from[sl])
+    near_share = 100 * np.nanmean(diff_from[sl] <= 45)      # swell from the source
+    far_share = 100 * np.nanmean(diff_from[sl] >= 135)      # swell from the opposite side
 
     # ---- summary --------------------------------------------------------------------------------
     n0 = len(links)
@@ -157,15 +158,17 @@ def main():
         "",
         "## Direction convention of ERA5",
         "",
-        "Median difference between the mean swell direction at the target and the bearing from the target to the "
-        f"source, for the {int(sl.sum()):,} links that pass speed and land:",
+        "Difference between the mean swell direction `mdts` at the target and the bearing from the target to the "
+        f"source, for the {int(sl.sum()):,} links that pass speed and land, with `mdts` read as the direction the "
+        "swell comes from:",
         "",
-        f"- if `mdts` is the direction the swell comes from: {conv_from:.0f} degrees,",
-        f"- if `mdts` is the direction the swell travels to: {conv_to:.0f} degrees.",
+        f"- median {conv_median:.0f} degrees,",
+        f"- within 45 degrees: {near_share:.0f}% of the links, 135 degrees or more: {far_share:.0f}%.",
         "",
-        "Random directions would give 90 degrees. The data therefore confirm \"coming from\", "
-        "which the filter uses." if conv_from < conv_to else
-        "Random directions would give 90 degrees. WARNING: the data favour \"travelling to\". Check the filter.",
+        "If `mdts` were the direction the swell travels to, the differences would cluster near 180 degrees. "
+        "Random directions would spread evenly, with a median of 90 degrees. "
+        + ("The data therefore confirm \"coming from\", which the filter uses." if near_share > far_share else
+           "WARNING: the data favour \"travelling to\". Check the filter."),
         "",
         "## Sensitivity to the filter constants",
         "",
@@ -241,10 +244,8 @@ def main():
     # ---- direction check ------------------------------------------------------------------------
     fig, ax = plt.subplots(figsize=(8, 4))
     bins = np.arange(0, 181, 5)
-    ax.hist(diff_from[sl], bins=bins, histtype="step", lw=1.6, color="#1f77b4",
-            label="mdts read as \"coming from\" (used)")
-    ax.hist(diff_to[sl], bins=bins, histtype="step", lw=1.6, color="#7f7f7f",
-            label="mdts read as \"travelling to\"")
+    ax.hist(diff_from[sl], bins=bins, histtype="step", lw=1.6, color="#1f77b4", label="links")
+    ax.axhline(sl.sum() * 5 / 180, color="#7f7f7f", ls=":", lw=1.2, label="random directions (even spread)")
     ax.axvspan(0, W.DIRECTION_TOL_DEG, color="#2ca02c", alpha=0.12, label=f"kept (within {W.DIRECTION_TOL_DEG:g} degrees)")
     ax.set_xlabel("difference between swell direction at the target and bearing to the source (degrees)")
     ax.set_ylabel("links")

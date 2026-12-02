@@ -415,12 +415,12 @@ Direction & 1,262,298 & 354,578 & 58.8\% \\
 \end{tabular}
 \end{table}
 
-The data settle the direction convention of ERA5 (Fig.~\ref{fig:direction}). For the 1,616,876 links that pass speed and land, the mean swell direction at the target differs from the bearing to the source by a median of 22 degrees if the variable is read as the direction the swell comes from, and by 158 degrees if it is read as the direction the swell travels to. Random directions would give 90 degrees. The variable is therefore the direction the swell comes from.
+The data settle the direction convention of ERA5 (Fig.~\ref{fig:direction}). The variable is read as the direction the swell comes from. For the 1,616,876 links that pass speed and land, the mean swell direction at the target then differs from the bearing to the source by a median of 22 degrees. 78\% of the links lie within 45 degrees, and 1\% differ by 135 degrees or more. If the variable were the direction the swell travels to, the differences would cluster near 180 degrees, and random directions would spread evenly with a median of 90 degrees. The variable is therefore the direction the swell comes from.
 
 \begin{figure}
     \centering
     \includegraphics[width=0.75\linewidth]{../results/06_direction_check}
-    \caption{Difference between the mean swell direction at the matched target events and the bearing from the target to the source, for the links that pass speed and land, under both readings of the ERA5 direction. The shaded band is kept.}
+    \caption{Difference between the mean swell direction at the matched target events and the bearing from the target to the source, for the links that pass speed and land, with the ERA5 direction read as the direction the swell comes from. The dotted line is the even spread of random directions. The shaded band is kept.}
     \label{fig:direction}
 \end{figure}
 
