@@ -2,7 +2,7 @@
 """
 Step 6: filters for speed, land and direction, and the swell network (Milestone 5).
 
-Keeps only the significant links of step 5 that can be travelling swell:
+Finds the significant links of step 5 that can be travelling swell:
 - speed: distance over travel time between the group speeds of 10 s and 25 s swell,
 - land: no more than 200 km of the great-circle path over land,
 - direction: the swell at the target comes from the source (within 45 degrees).
@@ -10,11 +10,16 @@ The filters are explained in `src/network.py`. The step also checks on the
 data that ERA5 gives the swell direction as "coming from", and counts the
 edges for other values of the filter constants.
 
+No link is deleted. Every significant link is stored with the value that each
+filter looked at and one flag per filter. The network is the set of links
+that pass all three filters; `load_network` returns it by default and other
+combinations on request.
+
 Usage, from the repository root:
   python pipeline/06_filter_network.py
 
 Writes:
-  data/processed/network.nc          edges with weight, travel time, distance, speed, direction; all nodes
+  data/processed/network.nc          all significant links with filter values and pass flags; all nodes
   results/06_network_summary.md      links removed by each filter, convention check, sensitivity, network counts
   results/06_filter_steps.png        distance against delay before and after the filters
   results/06_direction_check.png     swell direction at the target against the bearing to the source
@@ -22,6 +27,8 @@ Writes:
   results/06_coast_sources.png       sources of four coasts, coloured by travel time
 
 Read the result with `src.network.load_network` (add `as_graph=True` for a networkx DiGraph).
+
+Runs for about 1 minute and needs about 6 GB of memory.
 """
 import sys
 import time
@@ -68,54 +75,67 @@ def main():
     src, tgt = links.source.to_numpy(), links.target.to_numpy()
     lag = links.lag_steps.to_numpy().astype(int)
     dist = gc_km(lat[src], lon[src], lat[tgt], lon[tgt])
-    print(f"{len(links):,} significant links of step 5.")
-
-    # Land and direction are computed for every link that passes the widest speed range,
-    # so that all variants of the sensitivity table come from the same numbers.
-    widest = (min(r[0] for r in [W.SPEED_RANGE, *SPEED_VARIANTS.values()]),
-              max(r[1] for r in [W.SPEED_RANGE, *SPEED_VARIANTS.values()]))
-    cand = np.flatnonzero(W.speed_ok(dist, lag, widest))
-    start = time.time()
-    land_km = np.full(len(links), np.nan)
-    leaves = np.zeros(len(links), bool)
-    land_km[cand], leaves[cand] = W.land_on_paths_chunked(lat[src[cand]], lon[src[cand]], lat[tgt[cand]],
-                                                          lon[tgt[cand]], masks.category.values,
-                                                          masks.latitude.values, masks.longitude.values)
-    print(f"Land along {len(cand):,} paths: {time.time() - start:.0f} s")
-    start = time.time()
-    mean_dir = np.full(len(links), np.nan)
-    dir_len = np.full(len(links), np.nan)
-    n_matched = np.zeros(len(links), np.int64)
     window = links.window_steps.to_numpy().astype(int)
-    mean_dir[cand], dir_len[cand], n_matched[cand] = W.matched_directions(events, src[cand], tgt[cand],
-                                                                         window[cand], n_steps=len(times))
-    print(f"Directions of {len(cand):,} links: {time.time() - start:.0f} s")
+    n0 = len(links)
+    print(f"{n0:,} significant links of step 5.")
+
+    # The value of each filter is computed for every significant link, also for the links that
+    # another filter removes. So the flags are independent, every combination of filters can be
+    # read from the file, and all variants of the sensitivity table come from the same numbers.
+    start = time.time()
+    land_km, leaves = W.land_on_paths_chunked(lat[src], lon[src], lat[tgt], lon[tgt], masks.category.values,
+                                              masks.latitude.values, masks.longitude.values)
+    print(f"Land along {n0:,} paths: {time.time() - start:.0f} s")
+    start = time.time()
+    mean_dir, dir_len, n_matched = W.matched_directions(events, src, tgt, window, n_steps=len(times))
+    print(f"Directions of {n0:,} links: {time.time() - start:.0f} s")
     expected = W.bearing_deg(lat[tgt], lon[tgt], lat[src], lon[src])     # from the target towards the source
     diff_from = W.angle_diff_deg(mean_dir, expected)
 
-    def keep(speed_range=W.SPEED_RANGE, land_tol=W.LAND_TOL_KM, dir_tol=W.DIRECTION_TOL_DEG):
-        s = W.speed_ok(dist, lag, speed_range)
+    def passes(speed_range=W.SPEED_RANGE, speed_tol=W.TOLERANCE_STEPS, land_tol=W.LAND_TOL_KM,
+               dir_tol=W.DIRECTION_TOL_DEG):
+        """The three flags for one choice of the filter constants, each on its own."""
         with np.errstate(invalid="ignore"):
-            l_ok = s & (land_km <= land_tol)
-            d_ok = l_ok & ((diff_from <= dir_tol) | (np.isinf(dir_tol) & (n_matched > 0)))
-        return s, l_ok, d_ok
+            return (W.speed_ok(dist, lag, speed_range, speed_tol),
+                    land_km <= land_tol,
+                    (diff_from <= dir_tol) | (np.isinf(dir_tol) & (n_matched > 0)))
 
+    def keep(**constants):
+        """Links left after speed, after speed and land, and after all three filters."""
+        speed, land, direction = passes(**constants)
+        return speed, speed & land, speed & land & direction
+
+    pass_speed, pass_land, pass_direction = passes()
     ok_speed, ok_land, ok_dir = keep()
     final = ok_dir
     lag_days = lag / W.STEPS_PER_DAY
-    edges = pd.DataFrame({
-        "source": src[final], "target": tgt[final], "q": links.q.to_numpy()[final],
-        "lag_steps": lag[final], "lag_h": links.lag_h.to_numpy()[final],
-        "distance_km": dist[final], "speed_km_day": dist[final] / lag_days[final],
-        "direction_deg": mean_dir[final], "bearing_to_source_deg": expected[final],
-        "direction_diff_deg": diff_from[final], "direction_spread": 1 - dir_len[final],
-        "matched_events": n_matched[final], "land_km": land_km[final],
+    short_lag = lag <= W.SHORT_LAG_STEPS
+    table = pd.DataFrame({
+        "source": src, "target": tgt, "q": links.q.to_numpy(),
+        "lag_steps": lag, "lag_h": links.lag_h.to_numpy(), "window_steps": window,
+        "distance_km": dist, "speed_km_day": dist / lag_days,
+        "direction_deg": mean_dir, "bearing_to_source_deg": expected,
+        "direction_diff_deg": diff_from, "direction_spread": 1 - dir_len,
+        "matched_events": n_matched, "land_km": land_km, "leaves_box": leaves, "short_lag": short_lag,
+        "pass_speed": pass_speed, "pass_land": pass_land, "pass_direction": pass_direction,
     })
+    edges = table[final].reset_index(drop=True)           # the network
     is_tested = np.zeros(len(nodes), bool)
     is_tested[tested] = True
     node_out = pd.DataFrame({"node_id": nodes.node_id, "latitude": lat, "longitude": lon,
                              "region": nodes.region, "events": n_events, "tested": is_tested})
-    W.write_network(edges, node_out)
+    W.write_network(table, node_out)
+
+    # ---- paths that leave the data box ----------------------------------------------------------
+    # Counted by the side on which they leave. Only the few links that leave are traced again.
+    out = np.flatnonzero(leaves)
+    p_lat, p_lon, p_path, _ = W.path_points(lat[src[out]], lon[src[out]], lat[tgt[out]], lon[tgt[out]])
+    half = abs(float(masks.latitude.values[0] - masks.latitude.values[1])) / 2
+    south = np.zeros(n0, bool)
+    north = np.zeros(n0, bool)
+    south[out] = np.bincount(p_path, weights=p_lat < masks.latitude.values.min() - half, minlength=len(out)) > 0
+    north[out] = np.bincount(p_path, weights=p_lat > masks.latitude.values.max() + half, minlength=len(out)) > 0
+    sideways = leaves & ~south & ~north
 
     # ---- convention check -----------------------------------------------------------------------
     sl = ok_land & (n_matched > 0)
@@ -125,7 +145,6 @@ def main():
     far_share = 100 * np.nanmean(diff_from[sl] >= opposite)                 # swell from the opposite side
 
     # ---- summary --------------------------------------------------------------------------------
-    n0 = len(links)
     out_deg = np.bincount(edges.source, minlength=len(nodes))[tested]
     in_deg = np.bincount(edges.target, minlength=len(nodes))[tested]
     def reciprocal_pairs(mask):
@@ -138,6 +157,7 @@ def main():
     cross = band[edges.source] + band[edges.target] == 2      # north <-> south
     cross &= band[edges.source] != 1
     too_fast = edges.speed_km_day > W.SPEED_RANGE[1]
+    first_step = edges.lag_steps == W.MIN_LAG_STEPS
     region_name = {k: REGIONS[k] for k in range(1, len(REGIONS))}
     lines = [
         "# Swell network",
@@ -163,8 +183,12 @@ def main():
         prev = k
     lines += [
         "",
-        f"- Paths that leave the data box (not known there, not counted as land): "
-        f"{100 * leaves[ok_speed].mean():.1f}% of the links that pass the speed filter.",
+        f"- Paths that leave the data box (not known there, not counted as land): {int(leaves.sum()):,} of the "
+        f"significant links ({100 * leaves.mean():.2f}%) and {int(leaves[final].sum()):,} edges of the network "
+        f"({100 * leaves[final].mean():.2f}%). They leave to the south {int(south.sum()):,}, to the north "
+        f"{int(north.sum()):,}, to the east or west {int(sideways.sum()):,}. South of the box lie open water and, "
+        "farther south, the sea ice and the coast of Antarctica, so these paths are not checked for land. The flag "
+        "`leaves_box` marks them.",
         f"- Links that pass speed and land but have no matched event: {int((ok_land & (n_matched == 0)).sum()):,}.",
         "",
         "## Direction convention of ERA5",
@@ -198,6 +222,12 @@ def main():
     for tol in DIRECTION_VARIANTS:
         lines.append(f"| direction tolerance {fmt_tol(tol, 'degrees')} | {int(keep(dir_tol=tol)[2].sum()):,} |")
     lines += [
+        f"| speed filter without the tolerance of {W.TOLERANCE_STEPS * STEP_HOURS} h on the travel time | "
+        f"{int(keep(speed_tol=0)[2].sum()):,} |",
+        f"| without the edges with a travel time of {W.SHORT_LAG_STEPS * STEP_HOURS} h or less | "
+        f"{int((final & ~short_lag).sum()):,} |",
+    ]
+    lines += [
         "",
         "## Network",
         "",
@@ -227,6 +257,15 @@ def main():
         f"- Edges whose distance over travel time exceeds the group speed of {W.MAX_PERIOD_S:g} s swell "
         f"({W.SPEED_RANGE[1]:,.0f} km/day): {100 * too_fast.mean():.1f}%. They pass only through the tolerance of one "
         "time step on short travel times.",
+        f"- Short travel times (flag `short_lag`): {int(first_step.sum()):,} edges "
+        f"({100 * first_step.mean():.1f}%) at {W.MIN_LAG_STEPS * STEP_HOURS} h and {int(edges.short_lag.sum()):,} "
+        f"({100 * edges.short_lag.mean():.1f}%) at {W.SHORT_LAG_STEPS * STEP_HOURS} h or less. At "
+        f"{W.MIN_LAG_STEPS * STEP_HOURS} h the tolerance is as long as the travel time, so the speed filter sets no "
+        f"lower limit on the distance: these edges span {edges.distance_km[first_step].quantile(0.05):,.0f} to "
+        f"{edges.distance_km[first_step].quantile(0.95):,.0f} km (5th to 95th percentile), a nominal speed of "
+        f"{edges.speed_km_day[first_step].median():,.0f} km per day in the median. A storm that covers both nodes "
+        "within a few hours gives the same pattern as swell that travels between them, so these edges are the "
+        "least certain ones.",
         f"- Spread of the matched directions (1 - mean resultant length): median "
         f"{edges.direction_spread.median():.2f}, 90th percentile {edges.direction_spread.quantile(0.9):.2f}.",
         f"- Pairs with edges in both directions after each filter: significant {reciprocal_pairs(np.ones(n0, bool)):,}, "

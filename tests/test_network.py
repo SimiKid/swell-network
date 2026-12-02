@@ -33,6 +33,28 @@ def test_speed_filter(distance, lag_steps, expected):
     assert bool(W.speed_ok(distance, lag_steps)) is expected
 
 
+@pytest.mark.parametrize("distance, lag_steps, expected", [
+    # 6 h: the tolerance is as long as the travel time, so there is no lower limit at all
+    (0, 1, True),
+    (843, 1, True),       # up to 1,686 km/day x 12 h
+    (844, 1, False),
+    # 12 h: from 674 km/day x 6 h = 169 km to 1,686 km/day x 18 h = 1,265 km
+    (168, 2, False),
+    (170, 2, True),
+    (1264, 2, True),
+    (1266, 2, False),
+])
+def test_speed_filter_at_the_shortest_travel_times(distance, lag_steps, expected):
+    assert bool(W.speed_ok(distance, lag_steps)) is expected
+    assert lag_steps <= W.SHORT_LAG_STEPS                # these are the travel times flagged as short
+
+
+def test_speed_filter_without_tolerance_is_the_plain_speed_range():
+    lo, hi = W.SPEED_RANGE
+    ok = W.speed_ok(np.array([lo * 0.99, lo * 1.01, hi * 0.99, hi * 1.01]), 4, tol=0)      # one day
+    assert ok.tolist() == [False, True, True, False]
+
+
 # ---- geometry ----------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("lat2, lon2, expected", [
@@ -204,16 +226,65 @@ def test_direction_filter_tolerance():
 
 # ---- storage -----------------------------------------------------------------------------------
 
+def link_table():
+    """Four links: one passes all filters, the others fail one filter each."""
+    return pd.DataFrame({
+        "source": [0, 1, 2, 0], "target": [1, 2, 0, 2], "q": [0.3, 0.2, 0.5, 0.1], "lag_h": [24, 48, 6, 72],
+        "distance_km": [1000.0, 2000.0, 300.0, 3000.0], "speed_km_day": [1000.0, 1000.0, 1200.0, 1000.0],
+        "land_km": [0.0, 0.0, 450.0, 0.0], "short_lag": [False, False, True, False],
+        "pass_speed": [True, False, True, True], "pass_land": [True, True, False, True],
+        "pass_direction": [True, True, True, False],
+    })
+
+
+def node_list():
+    return pd.DataFrame({"node_id": [0, 1, 2], "latitude": [0.0, 2.0, 4.0], "longitude": [180.0, 182.0, 184.0],
+                         "tested": [True, True, False]})
+
+
 def test_write_and_load_network(tmp_path):
-    edges = pd.DataFrame({"source": [0, 1], "target": [1, 2], "q": [0.3, 0.2], "lag_h": [24, 48],
-                          "distance_km": [1000.0, 2000.0], "speed_km_day": [1000.0, 1000.0]})
-    nodes = pd.DataFrame({"node_id": [0, 1, 2], "latitude": [0.0, 2.0, 4.0], "longitude": [180.0, 182.0, 184.0],
-                          "tested": [True, True, False]})
+    links, nodes = link_table(), node_list()
     path = tmp_path / "network.nc"
-    W.write_network(edges, nodes, path=path)
+    W.write_network(links, nodes, path=path)
     e, n = W.load_network(path)
-    pd.testing.assert_frame_equal(edges, e[edges.columns], check_dtype=False)
+    assert len(e) == 1 and (e.source[0], e.target[0]) == (0, 1)       # only the link that passes all filters
+    assert e.q[0] == pytest.approx(0.3) and e.lag_h[0] == 24
+    assert n.node_id.tolist() == [0, 1, 2]
     graph = W.load_network(path, as_graph=True)
-    assert graph.number_of_nodes() == 3 and graph.number_of_edges() == 2
-    assert graph[0][1]["weight"] == pytest.approx(0.3) and graph[1][2]["lag_h"] == 48
+    assert graph.number_of_nodes() == 3 and graph.number_of_edges() == 1
+    assert graph[0][1]["weight"] == pytest.approx(0.3) and graph[0][1]["lag_h"] == 24
     assert graph.nodes[2]["tested"] in (False, 0)
+
+
+def test_no_link_is_deleted_and_filters_can_be_chosen(tmp_path):
+    links, nodes = link_table(), node_list()
+    path = tmp_path / "network.nc"
+    W.write_network(links, nodes, path=path)
+    everything, _ = W.load_network(path, filters=())
+    pd.testing.assert_frame_equal(links, everything[links.columns], check_dtype=False)
+    assert everything.pass_speed.dtype == bool and everything.short_lag.dtype == bool
+    # the file is compact, the table in memory is not: small integers would overflow in later arithmetic
+    assert everything.source.dtype == np.int64 and everything.lag_h.dtype == np.int64
+    assert everything.q.dtype == np.float64
+    assert (everything.lag_h * 3_600_000).max() == 72 * 3_600_000
+    before_direction, _ = W.load_network(path, filters=("speed", "land"))
+    assert list(zip(before_direction.source, before_direction.target)) == [(0, 1), (0, 2)]
+    speed_only, _ = W.load_network(path, filters=("speed",))
+    assert len(speed_only) == 3
+    assert W.load_network(path, as_graph=True, filters=()).number_of_edges() == 4
+    with pytest.raises(ValueError):
+        W.load_network(path, filters=("speed", "wind"))
+
+
+def test_network_needs_the_three_flags(tmp_path):
+    with pytest.raises(ValueError):
+        W.write_network(link_table().drop(columns="pass_land"), node_list(), path=tmp_path / "network.nc")
+
+
+def test_file_of_an_older_version_is_refused(tmp_path):
+    import xarray as xr
+    path = tmp_path / "network.nc"
+    xr.Dataset({"edge_source": ("edge", [0]), "edge_target": ("edge", [1]), "node_node_id": ("node", [0, 1])}
+               ).to_netcdf(path)
+    with pytest.raises(ValueError, match="older version"):
+        W.load_network(path)

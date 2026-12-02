@@ -31,7 +31,8 @@ of Milestone 4 (`src/links.py`) and the events of Milestone 3 (`src/events.py`).
    keeps links along a coast, whose path may clip the corner of a land cell
    because the grid is coarse. Islands smaller than a grid cell do not
    appear as land and do not block swell here. Parts of a path outside the
-   data box are not known and do not block either.
+   data box are not known and do not block either; the link carries the flag
+   `leaves_box` for them.
 
 3. Direction. The swell at the target must come from the source. ERA5 gives
    the mean swell direction `mdts` as the direction the swell comes from, in
@@ -45,11 +46,20 @@ of Milestone 4 (`src/links.py`) and the events of Milestone 3 (`src/events.py`).
    counted events must lie within 45 degrees of the bearing from the target
    to the source.
 
+The filters delete nothing. `network.nc` holds every significant link of
+step 5 with the value that each filter looked at and one flag per filter
+(`pass_speed`, `pass_land`, `pass_direction`). The network is the set of
+links that pass all three, and `load_network` returns it by default. Other
+choices of filters, or other limits on the stored values, need no new run.
+
 The network is directed and weighted. An edge i -> j means that swell from
 node i reaches node j. Its weight is the link measure q, and it carries the
 travel time, the distance and the speed. The speed is the distance divided by
 the travel time without tolerance, so for travel times of a few time steps it
 can lie outside the speed range that the filter allows with its tolerance.
+The flag `short_lag` marks the links with a travel time of 12 h or less,
+where the tolerance is as long as the travel time or half of it and the
+speed filter says little.
 """
 import numpy as np
 import pandas as pd
@@ -70,6 +80,11 @@ MAX_LAG_STEPS = max_lag_steps()     # longest delay of the link scan (src/links.
 PATH_STEP_KM = 50.0         # spacing of the points on the great-circle path
 LAND_TOL_KM = 200.0         # path length over land that a link may have
 DIRECTION_TOL_DEG = 45.0    # largest difference between swell direction and bearing to the source
+# Travel times up to this many steps (12 h) are at most twice the tolerance of the speed filter.
+# The filter hardly limits them: at 6 h it sets no lower limit on the distance at all.
+SHORT_LAG_STEPS = 2
+
+FILTERS = ("speed", "land", "direction")    # the three filters, in the order of the summary
 
 NETWORK_FILE = PROCESSED / "network.nc"
 
@@ -268,15 +283,47 @@ def direction_ok(mean_dir, expected, tol_deg=DIRECTION_TOL_DEG):
 
 # ---- storage -----------------------------------------------------------------------------------
 
-def write_network(edges, nodes, path=NETWORK_FILE, attrs=None):
-    """
-    Save the network: one row per edge and one row per node, in one NetCDF file.
+def _compact(values):
+    """Smaller number types for the file: float32 and int32. Seven digits are enough for every column."""
+    values = np.asarray(values)
+    if values.dtype.kind == "f":
+        return values.astype(np.float32)
+    if values.dtype.kind in "iu" and values.size and np.abs(values).max() <= np.iinfo(np.int32).max:
+        return values.astype(np.int32)
+    return values
 
-    `nodes` lists all 4,136 nodes with their position, region, event count and
-    whether they were tested for links.
+
+def _full_size(values):
     """
+    Back to float64 and int64 after loading.
+
+    Small integer types overflow without a warning: a travel time in hours
+    times 3,600 does not fit into 16 bits. The tables in memory therefore use
+    the full-size types, whatever the file holds.
+    """
+    if values.dtype.kind == "f":
+        return values.astype(np.float64)
+    if values.dtype.kind in "iu":
+        return values.astype(np.int64)
+    return values
+
+
+def write_network(links, nodes, path=NETWORK_FILE, attrs=None):
+    """
+    Save the filtered links and the nodes in one NetCDF file.
+
+    `links` has one row per significant link of step 5, with the values that
+    the filters looked at and the flags `pass_speed`, `pass_land` and
+    `pass_direction`. No link is left out, so every combination of filters
+    can be read back (see `load_network`). `nodes` lists all 4,136 nodes with
+    their position, region, event count and whether they were tested for
+    links. The link table is stored in small number types and compressed.
+    """
+    missing = [f"pass_{name}" for name in FILTERS if f"pass_{name}" not in links.columns]
+    if missing:
+        raise ValueError(f"The link table has no column {', '.join(missing)}.")
     path.parent.mkdir(parents=True, exist_ok=True)
-    ds = xr.Dataset({f"edge_{c}": ("edge", edges[c].to_numpy()) for c in edges.columns})
+    ds = xr.Dataset({f"link_{c}": ("link", _compact(links[c].to_numpy())) for c in links.columns})
     for c in nodes.columns:
         ds[f"node_{c}"] = ("node", nodes[c].to_numpy())
     ds.attrs.update({
@@ -284,15 +331,24 @@ def write_network(edges, nodes, path=NETWORK_FILE, attrs=None):
         "speed_min_km_day": SPEED_RANGE[0], "speed_max_km_day": SPEED_RANGE[1],
         "tolerance_steps": TOLERANCE_STEPS, "path_step_km": PATH_STEP_KM, "land_tol_km": LAND_TOL_KM,
         "direction_tol_deg": DIRECTION_TOL_DEG, "direction_convention": "coming from, clockwise from north",
+        "short_lag_steps": SHORT_LAG_STEPS,
+        "network": "the links with pass_speed, pass_land and pass_direction",
         "weight": "link measure q",
     })
     ds.attrs.update(attrs or {})
-    ds.to_netcdf(path)
+    ds.to_netcdf(path, encoding={f"link_{c}": {"zlib": True, "complevel": 4} for c in links.columns})
 
 
-def load_network(path=NETWORK_FILE, as_graph=False):
+def load_network(path=NETWORK_FILE, as_graph=False, filters=FILTERS):
     """
     Load the network written by `pipeline/06_filter_network.py`.
+
+    With the default arguments this is the swell network: the links that pass
+    all three filters. `filters` names the filters a link must pass, out of
+    "speed", "land" and "direction". `filters=()` gives every significant
+    link of step 5, and `filters=("speed", "land")` the links before the
+    direction filter. All columns come with the links, so other limits can be
+    set by hand, for example `edges[~edges.short_lag]`.
 
     Returns the edge table and the node table (pandas). With `as_graph`, it
     returns a networkx DiGraph instead: every node with its attributes, every
@@ -301,10 +357,20 @@ def load_network(path=NETWORK_FILE, as_graph=False):
     """
     if not path.exists():
         raise FileNotFoundError(f"{path.name} is missing. Run pipeline/06_filter_network.py first.")
+    unknown = [name for name in filters if name not in FILTERS]
+    if unknown:
+        raise ValueError(f"Unknown filter: {', '.join(unknown)}. Choose from {', '.join(FILTERS)}.")
     with xr.open_dataset(path) as ds:
         ds = ds.load()
-    edges = pd.DataFrame({n[5:]: ds[n].values for n in ds.data_vars if n.startswith("edge_")})
+    if "link_source" not in ds:
+        raise ValueError(f"{path.name} was written by an older version of step 6. "
+                         "Run pipeline/06_filter_network.py again.")
+    links = pd.DataFrame({n[5:]: _full_size(ds[n].values) for n in ds.data_vars if n.startswith("link_")})
     nodes = pd.DataFrame({n[5:]: ds[n].values for n in ds.data_vars if n.startswith("node_")})
+    keep = np.ones(len(links), bool)
+    for name in filters:
+        keep &= links[f"pass_{name}"].to_numpy(bool)
+    edges = links[keep].reset_index(drop=True)
     if not as_graph:
         return edges, nodes
     import networkx as nx
