@@ -28,9 +28,9 @@ The rule, in three steps:
 3. Events. Exceeding time steps that follow each other form one episode. Gaps
    of up to 24 hours (four time steps) inside an episode are bridged, so that
    one swell train whose height or period dips below the limits for a moment
-   counts once and not twice. Each episode gives one event at the time step
-   with the largest swell height. The event carries the height, period and
-   direction at that step and the length of the episode.
+   counts once and not twice. Each episode gives one event at the exceeding
+   time step with the largest swell height. The event carries the height,
+   period and direction at that step and the length of the episode.
 
 The constants below hold the three numbers of the rule. They were chosen by
 judgement (see `report/main.tex`). The feasibility study used 95 and 10 and
@@ -177,8 +177,9 @@ def find_episodes(exceed, height, max_gap=MAX_GAP_STEPS):
     Group the exceedances of every node into episodes and find their peaks.
 
     Two exceeding time steps belong to the same episode when at most `max_gap`
-    non-exceeding steps lie between them. The peak is the step with the largest
-    height inside the episode.
+    non-exceeding steps lie between them. The peak is the exceeding step with the
+    largest height inside the episode; the bridged steps between exceedances
+    are never the peak, because they fail the threshold or the period limit.
 
     Returns four integer arrays of equal length, one entry per episode: node
     (column), first step, last step and peak step. The episodes are sorted by
@@ -192,8 +193,10 @@ def find_episodes(exceed, height, max_gap=MAX_GAP_STEPS):
         breaks = np.flatnonzero(np.diff(steps) > max_gap + 1)
         first = np.concatenate(([steps[0]], steps[breaks + 1]))
         last = np.concatenate((steps[breaks], [steps[-1]]))
-        column = height[:, k]
-        peak = [s + int(np.nanargmax(column[s:e + 1])) for s, e in zip(first, last)]
+        # the peak is searched among the exceeding steps only: a bridged gap step
+        # can be higher but fail the period limit, and must not become the event
+        column = np.where(exceed[:, k], height[:, k], -np.inf)
+        peak = [s + int(np.argmax(column[s:e + 1])) for s, e in zip(first, last)]
         nodes.append(np.full(first.size, k))
         firsts.append(first)
         lasts.append(last)

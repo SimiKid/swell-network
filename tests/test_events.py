@@ -123,6 +123,14 @@ def test_gaps_up_to_24_hours_are_bridged(gap_steps, expected_events):
         assert peak.tolist() == [2 + gap_steps]    # the higher of the two peaks
 
 
+def test_peak_is_never_a_bridged_step():
+    # step 3 is the highest, but it lies in a bridged gap (period too short): the event is at step 1 or 5
+    height = np.array([[1], [7], [1], [9], [1], [8], [1]], np.float32)
+    exceed = np.array([[0], [1], [0], [0], [0], [1], [0]], bool)
+    _, _, _, peak = E.find_episodes(exceed, height, max_gap=4)
+    assert peak.tolist() == [5]
+
+
 def test_episodes_are_found_per_node():
     height = np.array([[8, 1], [1, 1], [1, 9], [1, 1]], np.float32)
     node, _, _, peak = E.find_episodes(height > 5, height, max_gap=0)
