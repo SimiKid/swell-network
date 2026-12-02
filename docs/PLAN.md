@@ -15,7 +15,7 @@ Build a directed network of swell propagation across the Pacific from ERA5 data 
 
 - **Shared folder:** one member downloads the data with the script from the README and shares it in the OneDrive folder `swell-network-data`. The others copy it into `data/`.
 - **Not on Git:** `data/` is ignored. The README and the script are the instructions to access the data.
-- **Same network for all:** fixed random seeds in the link step, so every laptop produces the identical network.
+- **Same network for all:** the link step uses no random numbers (its chance values come from whole-year shifts), so every laptop produces the identical network. Any later step that uses random numbers must fix its seed.
 
 ## Pipeline
 
@@ -70,4 +70,18 @@ The research question is answered with source maps: for a few surf coasts, which
 - **Development data:** start on the 2016 to 2019 sample and do not wait for the download.
 - **Target coasts:** three or four, for example Hawaii, California, Chile and eastern Australia.
 - **Fallback:** if the download stalls, a shorter period such as 2010 to 2025.
-- **Moving storms:** a storm that moves from node i to node j gives an edge i -> j that is not travelling swell. Storms move at the speed of swell, so the speed filter cannot remove these edges and the direction filter removes only part. Open check, for example in Milestone 6 or 10: are edges along the mean storm track (west to east in mid-latitudes) more frequent than edges of the same length in other directions? If yes, report how much this affects the results. The limitation is already in the report.
+- **Moving storms:** a storm that moves from node i to node j gives an edge i -> j that is not travelling swell. Storms move at the speed of swell, so the speed filter cannot remove these edges and the direction filter removes only part. A count of west-to-east edges cannot separate the two, because real swell also travels mostly east and towards the equator. Open check, for example in Milestone 6 or 10: swell obeys the dispersion relation, so for an edge of real swell the speed (distance over travel time) should match the group speed of the period of the matched events, c_g = g T / (4 pi). A moving storm has no such relation. Compare speed and c_g(T) per edge and report the share of edges that fit. The limitation is already in the report.
+
+## Notes for the analysis (independent review of 2 December 2026)
+
+These points come from a review of Milestones 3 to 5. They change how the network should be used in Milestones 6 to 11.
+
+- **No paths as travel times.** Swell is not re-emitted at the cells it passes, so chaining edges is not propagation. Because short edges pass the speed filter with a tolerance of 6 hours, a chain of short edges often arrives earlier than the direct edge. Use direct edges for source maps and arrival times. Shortest paths, betweenness and spreading simulations on travel times measure this artefact and must not be read physically. If betweenness is used as a structural measure, use a distance such as 1/q or -log q, never q itself, and sample (`k=` in networkx).
+- **"Source" means upstream, not storm centre.** Under an active storm ERA5 puts most of the energy into wind sea, so the swell height there is low. An event marks swell passing a cell. The sources of a coast are the cells upstream of it. Call them upstream regions or source areas, and name storm-generation areas only with separate evidence.
+- **q falls with distance.** Strength and PageRank weighted by q favour near neighbours. Compare with a distance-matched expectation or report the measures together with distance.
+- **Null models.** The network is dense and spatial. Erdős–Rényi and the configuration model are rejected trivially. The distance-preserving null model is therefore needed for every claim about structure, not only as an extension.
+- **Robustness and percolation** on the full network never come near a breakdown. Use a thinned backbone (for example the strongest k edges per node or a disparity filter) and show how the result depends on the thinning.
+- **Edges of the data box and grid density.** Nodes near 60 S and 120 E lose sources outside the box, and cells shrink towards the poles. Weight by area where counts are compared, and mention the box edges.
+- **Far sources.** Southern Ocean swell at Hawaii is rare as an event (11 events from June to August in 21 years). Seasonal networks (Milestone 11) are unlikely to recover it. The real fix would be events from the separate ERA5 swell partitions, which is an extension.
+- **PageRank in networkx needs scipy**, which is not yet in `requirements.txt`.
+
