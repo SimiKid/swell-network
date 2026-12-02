@@ -302,6 +302,32 @@ def test_no_link_is_deleted_and_filters_can_be_chosen(tmp_path):
         W.load_network(path, filters=("speed", "wind"))
 
 
+def test_graph_carries_a_strength_and_a_length(tmp_path):
+    path = tmp_path / "network.nc"
+    W.write_network(link_table(), node_list(), path=path)
+    graph = W.load_network(path, as_graph=True, filters=())
+    edge = graph[0][1]
+    assert edge["weight"] == pytest.approx(0.3) and edge["cost"] == pytest.approx(-np.log(0.3))
+    assert edge["distance_km"] == 1000.0 and edge["short_lag"] is False and edge["land_km"] == 0.0
+    assert type(edge["weight"]) is float and type(edge["lag_h"]) is int        # plain Python values
+    few = W.load_network(path, as_graph=True, filters=(), attributes=("lag_h",))
+    assert set(few[0][1]) == {"weight", "cost", "lag_h"}
+
+
+def test_shortest_paths_need_the_cost_and_not_the_weight(tmp_path):
+    import networkx as nx
+    # two ways from 0 to 2: the direct link is weak (q = 0.1), the way over node 1 is strong (0.9 and 0.8)
+    links = pd.DataFrame({"source": [0, 0, 1], "target": [2, 1, 2], "q": [0.1, 0.9, 0.8], "lag_h": [24, 12, 12],
+                          "pass_speed": True, "pass_land": True, "pass_direction": True})
+    path = tmp_path / "network.nc"
+    W.write_network(links, node_list(), path=path)
+    graph = W.load_network(path, as_graph=True)
+    assert nx.shortest_path(graph, 0, 2, weight="cost") == [0, 1, 2]          # the strong chain: 0.72 > 0.1
+    assert nx.shortest_path_length(graph, 0, 2, weight="cost") == pytest.approx(-np.log(0.9 * 0.8))
+    assert nx.shortest_path(graph, 0, 2, weight="weight") == [0, 2]           # the trap: q read as a distance
+    assert graph.out_degree(0, weight="weight") == pytest.approx(1.0)         # strength: q is the right weight
+
+
 def test_network_needs_the_three_flags(tmp_path):
     with pytest.raises(ValueError):
         W.write_network(link_table().drop(columns="pass_land"), node_list(), path=tmp_path / "network.nc")

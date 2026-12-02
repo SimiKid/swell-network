@@ -94,6 +94,9 @@ DIRECTION_TOL_DEG = 45.0    # largest difference between swell direction and bea
 SHORT_LAG_STEPS = 2
 
 FILTERS = ("speed", "land", "direction")    # the three filters, in the order of the summary
+# Edge attributes of the networkx graph, besides `weight` and `cost`.
+GRAPH_ATTRIBUTES = ("lag_h", "distance_km", "speed_km_day", "peak_period_s", "speed_ratio", "short_lag",
+                    "direction_diff_deg", "direction_spread", "matched_events", "land_km")
 
 NETWORK_FILE = PROCESSED / "network.nc"
 
@@ -359,13 +362,13 @@ def write_network(links, nodes, path=NETWORK_FILE, attrs=None):
         "direction_tol_deg": DIRECTION_TOL_DEG, "direction_convention": "coming from, clockwise from north",
         "short_lag_steps": SHORT_LAG_STEPS,
         "network": "the links with pass_speed, pass_land and pass_direction",
-        "weight": "link measure q",
+        "weight": "link measure q, a strength", "cost": "-ln(q), a length for shortest paths",
     })
     ds.attrs.update(attrs or {})
     ds.to_netcdf(path, encoding={f"link_{c}": {"zlib": True, "complevel": 4} for c in links.columns})
 
 
-def load_network(path=NETWORK_FILE, as_graph=False, filters=FILTERS):
+def load_network(path=NETWORK_FILE, as_graph=False, filters=FILTERS, attributes=GRAPH_ATTRIBUTES):
     """
     Load the network written by `pipeline/06_filter_network.py`.
 
@@ -377,9 +380,24 @@ def load_network(path=NETWORK_FILE, as_graph=False, filters=FILTERS):
     set by hand, for example `edges[~edges.short_lag]`.
 
     Returns the edge table and the node table (pandas). With `as_graph`, it
-    returns a networkx DiGraph instead: every node with its attributes, every
-    edge with `weight` (the link measure q), `lag_h`, `distance_km` and
-    `speed_km_day`. Later steps should load the network this way.
+    returns a networkx DiGraph instead: every node with its attributes, and
+    every edge with two weights and the columns named in `attributes`.
+
+    - `weight` is the link measure q, a strength: larger means a stronger
+      link. Use it where weights are added up as strengths: node strength,
+      PageRank, modularity.
+    - `cost` is -ln(q), a length: 0 for q = 1, larger for weaker links. Use
+      it where weights are added up along a path. Shortest paths,
+      betweenness and closeness read a weight as a distance, so with
+      `weight="weight"` they would prefer the weakest links. Pass
+      `weight="cost"` to them. The costs along a path add up to -ln of the
+      product of its q values, so the shortest path is the chain of links
+      with the largest product. With `weight="lag_h"` the shortest path is
+      the fastest one.
+
+    The graph of the full network takes about 3 s and 2.5 GB with all
+    attributes; name fewer in `attributes` to save memory. Later steps should
+    load the network this way.
     """
     if not path.exists():
         raise FileNotFoundError(f"{path.name} is missing. Run pipeline/06_filter_network.py first.")
@@ -403,10 +421,11 @@ def load_network(path=NETWORK_FILE, as_graph=False, filters=FILTERS):
     graph = nx.DiGraph()
     for row in nodes.itertuples(index=False):
         graph.add_node(int(row.node_id), **{k: v for k, v in row._asdict().items() if k != "node_id"})
-    graph.add_weighted_edges_from(zip(edges.source.astype(int), edges.target.astype(int), edges.q.astype(float)))
-    for name in ("lag_h", "distance_km", "speed_km_day"):
-        nx.set_edge_attributes(graph, dict(zip(zip(edges.source.astype(int), edges.target.astype(int)),
-                                               edges[name].astype(float))), name)
+    names = ["weight", "cost"] + [name for name in attributes if name in edges.columns]
+    q = edges.q.to_numpy(float)
+    columns = [q.tolist(), (-np.log(q)).tolist()] + [edges[name].tolist() for name in names[2:]]
+    graph.add_edges_from((s, t, dict(zip(names, values))) for s, t, *values in
+                         zip(edges.source.tolist(), edges.target.tolist(), *columns))
     return graph
 
 
