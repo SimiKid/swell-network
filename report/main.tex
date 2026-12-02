@@ -309,6 +309,23 @@ The number of events varies strongly in space (Fig.~\ref{fig:events-map}). The S
 
 The threshold per month does not remove the seasonal cycle in the north (Fig.~\ref{fig:events-month}). Northern nodes have 12.7\% of their events in January and 3.2\% in July, against 8.3\% for an even spread. Southern nodes lie between 7.5\% and 8.9\% in every month. The cause is the period limit. In the northern summer the largest swell at a node often has a period below 10 s, so the exceedances of the height threshold are removed. The threshold per month still matters: it keeps the southern events even across the year.
 
+Two other thresholds were tested to remove the clustering (Table~\ref{tab:threshold-variants}). Alternative B takes the 95th percentile of the long-period heights only. Alternative C chooses, per node and month, as many long-period time steps as 5\% of all time steps of the month. Neither removes the clustering. B makes it stronger, because 5\% of the few long-period values in the northern summer are even fewer events. C raises the July share from 3.2\% to 5.0\%, but January keeps 11.2\%. The reason is physical. In July, 981 of the 1,738 northern nodes have swell of 10 s or more at fewer than 5\% of the time steps, against 128 in January. The median share is 4\% in July and 55\% in January. As long as the period limit holds, no threshold can give the northern summer as many events as the winter. The rule of the feasibility study is therefore kept, and the significance test of the next step keeps the season in its chance values. Neither alternative brings out the swell from the Southern Ocean at Hawaii either: the node north of Hawaii has 11 to 19 events from June to August in 21 years, and about a fifth of them come from the south.
+
+\begin{table}[!ht]
+\centering
+\caption{The threshold used and two tested alternatives. Northern shares are of the events of northern nodes; an even spread would be 8.3\%. Weak nodes have fewer than two events per year. Hawaii is node 948; south means a swell direction between 90 and 270 degrees.}
+\label{tab:threshold-variants}
+\begin{tabular}{lrrrrrr}
+\hline
+Rule & Events & January & July & Weak nodes & Hawaii, Jun--Aug & From the south \\
+\hline
+\textbf{Used} & \textbf{1,422,891} & \textbf{12.7\%} & \textbf{3.2\%} & \textbf{168} & \textbf{11} & \textbf{18\%} \\
+B & 939,153 & 16.8\% & 2.7\% & 497 & 5 & 20\% \\
+C & 1,558,970 & 11.2\% & 5.0\% & 133 & 19 & 21\% \\
+\hline
+\end{tabular}
+\end{table}
+
 \begin{figure}
     \centering
     \includegraphics[width=0.7\linewidth]{../results/04_events_per_month}
