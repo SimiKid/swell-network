@@ -146,6 +146,26 @@ def test_several_links_of_one_source():
     assert n.tolist() == [1, 1] and mean_dir == pytest.approx([100, 200])
 
 
+def test_same_time_events_are_not_matched():
+    # window centred on 1 step: delays 0, 1, 2 -> only 1 and 2 count, as in the link step
+    events = event_table([(0, 10, 0), (0, 40, 0), (1, 10, 180), (1, 41, 300)])
+    mean_dir, _, n = W.matched_directions(events, [0], [1], [1], n_steps=100)
+    assert n[0] == 1 and mean_dir[0] == pytest.approx(300)
+
+
+def test_delays_beyond_the_longest_are_not_matched():
+    events = event_table([(0, 10, 0), (1, 10 + 57, 90), (1, 10 + 56, 270)])
+    mean_dir, _, n = W.matched_directions(events, [0], [1], [56], n_steps=200)
+    assert n[0] == 1 and mean_dir[0] == pytest.approx(270)
+
+
+def test_missing_direction_affects_only_its_own_link():
+    # node 2 has one event with a missing direction that no link of node 0 counts
+    events = event_table([(0, 10, 0), (2, 14, 90), (2, 70, np.nan)])
+    mean_dir, _, n = W.matched_directions(events, [0], [2], [4], n_steps=100)
+    assert n[0] == 1 and mean_dir[0] == pytest.approx(90)
+
+
 def test_direction_filter_tolerance():
     ok = W.direction_ok(np.array([300.0, 300.0, 300.0]), np.array([330.0, 344.0, 346.0]))
     assert ok.tolist() == [True, True, False]

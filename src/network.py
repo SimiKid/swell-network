@@ -36,13 +36,14 @@ of Milestone 4 (`src/links.py`) and the events of Milestone 3 (`src/events.py`).
 3. Direction. The swell at the target must come from the source. ERA5 gives
    the mean swell direction `mdts` as the direction the swell comes from, in
    degrees clockwise from north. The documentation does not state this
-   clearly; `pipeline/06_filter_network.py` checks it on the data (see
-   `direction_convention`). For each link, only the target events that
-   follow a source event at the travel time of the link (within one time
-   step) are used, because a node like Hawaii receives swell from the north
-   and from the south, and the mean over all its events would mix them. The
-   circular mean of their directions must lie within 45 degrees of the
-   bearing from the target to the source.
+   clearly; `pipeline/06_filter_network.py` checks it on the data and
+   reports the check in its summary. For each link, only the target events
+   that the link counted are used: those that follow a source event within
+   the best window of the link, never at delay 0. A node like Hawaii
+   receives swell from the north and from the south, and the mean over all
+   its events would mix them. The circular mean of the directions of the
+   counted events must lie within 45 degrees of the bearing from the target
+   to the source.
 
 The network is directed and weighted. An edge i -> j means that swell from
 node i reaches node j. Its weight is the link measure q, and it carries the
@@ -63,6 +64,8 @@ MIN_PERIOD_S = 10.0         # the period limit of the events
 MAX_PERIOD_S = 25.0         # longest swell period that occurs in practice
 STEPS_PER_DAY = 4
 TOLERANCE_STEPS = 1         # the travel time is known to one time step
+MIN_LAG_STEPS = 1           # as in src/links.py: delay 0 is never counted
+MAX_LAG_STEPS = 56          # as in src/links.py: 14 days
 PATH_STEP_KM = 50.0         # spacing of the points on the great-circle path
 LAND_TOL_KM = 200.0         # path length over land that a link may have
 DIRECTION_TOL_DEG = 45.0    # largest difference between swell direction and bearing to the source
@@ -186,21 +189,25 @@ def land_on_paths_chunked(lat1, lon1, lat2, lon2, category, grid_lat, grid_lon, 
 
 # ---- 3. direction ------------------------------------------------------------------------------
 
-def matched_directions(events, sources, targets, lags, n_steps, tol=TOLERANCE_STEPS):
+def matched_directions(events, sources, targets, windows, n_steps, tol=TOLERANCE_STEPS,
+                       min_lag=MIN_LAG_STEPS, max_lag=MAX_LAG_STEPS):
     """
-    Swell direction at the target, from the target events that follow a source event.
+    Swell direction at the target, from the target events that the link counted.
 
-    For a link i -> j with travel time tau, a target event at step t is
-    matched when node i has an event at a step between t - tau - tol and
-    t - tau + tol. These are the events that the link counted. The
-    directions of the matched events are averaged on the circle (as unit
-    vectors), so that 350 and 10 degrees give 0 and not 180.
+    For a link i -> j whose best window is centred on `windows` = w, the link
+    measure counted the target events at step t that follow an event of node
+    i after a delay d with w - tol <= d <= w + tol and min_lag <= d <= max_lag.
+    Exactly these target events are matched here. Delay 0 never counts, so
+    events of one storm over both nodes at the same time are left out, as in
+    the link step. The directions of the matched events are averaged on the
+    circle (as unit vectors), so that 350 and 10 degrees give 0 and not 180.
 
     Returns per link the mean direction in degrees, the length of the mean
     vector (1 when all matched directions agree, near 0 when they scatter)
-    and the number of matched events.
+    and the number of matched events. A missing direction affects only the
+    links whose matched events include it.
     """
-    sources, targets, lags = (np.asarray(a) for a in (sources, targets, lags))
+    sources, targets, windows = (np.asarray(a) for a in (sources, targets, windows))
     n_nodes = int(max(events.node_id.max(), sources.max(), targets.max())) + 1
     order = np.argsort(events.node_id.to_numpy(), kind="stable")
     steps_all = events.step.to_numpy()[order]
@@ -216,22 +223,23 @@ def matched_directions(events, sources, targets, lags, n_steps, tol=TOLERANCE_ST
         rows = link_order[src_bounds[i]:src_bounds[i + 1]]
         if rows.size == 0:
             continue
-        near = np.zeros(n_steps + 2 * tol + 1, bool)            # source events, widened by tol
-        own = steps_all[bounds[i]:bounds[i + 1]]
-        for d in range(-tol, tol + 1):
-            near[own + d + tol] = True
+        has_event = np.zeros(n_steps, bool)
+        has_event[steps_all[bounds[i]:bounds[i + 1]]] = True
         tgt = targets[rows]
         counts = bounds[tgt + 1] - bounds[tgt]
         link = np.repeat(np.arange(rows.size), counts)
         idx = np.concatenate([np.arange(bounds[j], bounds[j + 1]) for j in tgt])
-        t = steps_all[idx] - lags[rows][link]
-        ok = (t >= -tol) & (t <= n_steps - 1 + tol)
-        hit = np.zeros(t.shape, bool)
-        hit[ok] = near[t[ok] + tol]
-        w = hit.astype(float)
-        sin_sum[rows] = np.bincount(link, weights=w * np.sin(rad_all[idx]), minlength=rows.size)
-        cos_sum[rows] = np.bincount(link, weights=w * np.cos(rad_all[idx]), minlength=rows.size)
-        n_matched[rows] = np.bincount(link, weights=w, minlength=rows.size).astype(np.int64)
+        centre = windows[rows][link]
+        hit = np.zeros(idx.shape, bool)
+        for offset in range(-tol, tol + 1):
+            delay = centre + offset
+            t = steps_all[idx] - delay
+            ok = (delay >= min_lag) & (delay <= max_lag) & (t >= 0)
+            hit[ok] |= has_event[t[ok]]
+        h_link, h_idx = link[hit], idx[hit]
+        sin_sum[rows] = np.bincount(h_link, weights=np.sin(rad_all[h_idx]), minlength=rows.size)
+        cos_sum[rows] = np.bincount(h_link, weights=np.cos(rad_all[h_idx]), minlength=rows.size)
+        n_matched[rows] = np.bincount(h_link, minlength=rows.size)
     with np.errstate(invalid="ignore", divide="ignore"):
         mean_dir = np.degrees(np.arctan2(sin_sum, cos_sum)) % 360
         length = np.hypot(sin_sum, cos_sum) / n_matched
