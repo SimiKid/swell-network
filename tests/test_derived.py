@@ -59,3 +59,21 @@ def test_compare_tells_identical_same_content_different_and_missing():
                           "sha256_file": ["a", "x", "y"], "sha256_content": ["A", "B", "Z"]})
     assert D.compare(local, manifest) == {"events.nc": D.IDENTICAL, "links.nc": D.SAME_CONTENT,
                                           "network.nc": D.DIFFERENT, "extra.nc": D.MISSING}
+
+
+def test_file_of_an_older_version_never_matches(tmp_path):
+    import xarray as xr
+
+    from src import network as W
+    links = pd.DataFrame({"source": [0, 1], "target": [1, 0], "q": [0.3, 0.2], "lag_steps": [4, 8],
+                          "pass_speed": True, "pass_land": True, "pass_direction": True, "pass_period": [True, False]})
+    nodes = pd.DataFrame({"node_id": [0, 1], "latitude": [0.0, 2.0], "longitude": [180.0, 182.0]})
+    W.write_network(links, nodes, path=tmp_path / "network.nc")
+    new = D.describe(tmp_path)
+    assert new.file.tolist() == ["network.nc"] and len(new.sha256_content[0]) == 64
+    with xr.open_dataset(tmp_path / "network.nc") as ds:
+        older = ds.load().drop_vars("link_pass_period")
+    older.to_netcdf(tmp_path / "network.nc")                         # as step 6 wrote it before the period check
+    old = D.describe(tmp_path)
+    assert old.sha256_content[0] == ""
+    assert D.compare(old, new) == {"network.nc": D.DIFFERENT}

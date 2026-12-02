@@ -14,8 +14,9 @@ each file:
 - of its content: the whole numbers that define the result. For the events
   these are the node and the time step of every event, for the links the two
   nodes, the delay and the window of every link, and for the network the two
-  nodes, the delay and the three filter flags of every link. Whole numbers
-  are stored exactly, so this fingerprint is the same on every system. The
+  nodes, the delay and the four flags of every link (the three filters and
+  the period check). Whole numbers are stored exactly, so this fingerprint
+  is the same on every system. The
   bytes of a file can differ between systems although the content is the
   same, because another version of a library compresses differently or
   rounds the last digit of a sine differently.
@@ -37,7 +38,7 @@ MANIFEST = RESULTS / "derived_files.csv"
 CONTENT = {
     "events.nc": ("node_id", "step"),
     "links.nc": ("source", "target", "lag_steps", "window_steps"),
-    "network.nc": ("source", "target", "lag_steps", "pass_speed", "pass_land", "pass_direction"),
+    "network.nc": ("source", "target", "lag_steps", "pass_speed", "pass_land", "pass_direction", "pass_period"),
 }
 
 IDENTICAL = "identical"
@@ -86,14 +87,21 @@ def load_table(name, folder=PROCESSED):
 
 
 def describe(folder=PROCESSED):
-    """One row per derived file that exists in `folder`: rows, fingerprint of the file and of its content."""
+    """
+    One row per derived file that exists in `folder`: rows, fingerprint of the file and of its content.
+
+    A file that lacks one of its content columns was written by an older
+    version of its step. Its content fingerprint is left empty, so it never
+    matches the manifest.
+    """
     rows = []
     for name, columns in CONTENT.items():
         if not (folder / name).exists():
             continue
         table = load_table(name, folder)
+        complete = all(column in table.columns for column in columns)
         rows.append({"file": name, "rows": len(table), "sha256_file": file_fingerprint(folder / name),
-                     "sha256_content": content_fingerprint(table, columns)})
+                     "sha256_content": content_fingerprint(table, columns) if complete else ""})
     return pd.DataFrame(rows, columns=["file", "rows", "sha256_file", "sha256_content"])
 
 

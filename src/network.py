@@ -10,8 +10,9 @@ One kind of false link survives in part. A storm that moves from node i to
 node j relates their events too, but the event at j then comes from the storm
 itself, not from swell that travelled from i. Storms move at about 700 to
 1,400 km per day, which is the speed of swell, so the speed filter cannot
-remove such links, and the direction filter removes only part of them. See
-the limitations in `report/main.tex`.
+remove such links, and the direction filter removes only part of them. The
+period check below marks the links that are too fast for the swell that was
+measured at their target. See the limitations in `report/main.tex`.
 
 This is Milestone 5, pipeline step `06_filter_network.py`. It reads the links
 of Milestone 4 (`src/links.py`) and the events of Milestone 3 (`src/events.py`).
@@ -57,6 +58,25 @@ step 5 with the value that each filter looked at and one flag per filter
 links that pass all three, and `load_network` returns it by default. Other
 choices of filters, or other limits on the stored values, need no new run.
 
+The period check is a fourth test. It is stored as the flag `pass_period`
+and is not a filter of the network: the group decided to keep the links that
+fail it and to mark them. The delay of a link must be long enough for the
+swell that was measured at the target. Each link carries the peak wave period
+of the target events that it counted, and swell of that period travels with
+its group speed c_g. A link fails when it is too fast for that swell:
+distance > 1.2 c_g (delay + 6 h). The 6 h are the tolerance on the travel
+time, as in the speed filter. The factor 1.2 is a margin of 20%, and it is a
+choice. Edges from the mid-latitudes to the tropics, where no storm track
+connects the two nodes, are 13% faster than their swell in the median, and
+edges between two mid-latitude nodes 32%. The margin lies between the two;
+step 6 counts the edges for 10% and 30% as well. The check has one side. A
+link that is too fast is what a moving storm gives. A link that is slower
+than its swell is left to the lower limit of the speed filter. A link whose
+counted events have no peak period (the variable is missing in 2025) cannot
+be tested and passes. `load_network(strict=True)` returns the strict
+network: the edges that pass the check as well. Results that rest on travel
+times, such as source maps and arrival times, should be checked on it.
+
 The network is directed and weighted. An edge i -> j means that swell from
 node i reaches node j. Its weight is the link measure q, and it carries the
 travel time, the distance and the speed. The speed is the distance divided by
@@ -72,8 +92,11 @@ speed of that period. A ratio of 1 means that the delay is the travel time of
 the swell that was measured at the target. The speed filter cannot show
 this. It only asks whether some swell between 10 s and 25 s could have made
 the trip, and every link that is left passes that test by construction. The
-mean swell period of the same events is kept as `mean_period_s`; it is
-shorter than the peak period and is not the period that sets the speed.
+period check uses the same two numbers with its tolerance of 6 h, so it is
+not a plain limit on `speed_ratio`: at short delays a link with a ratio above
+1.2 can pass. The mean swell period of the same events is kept as
+`mean_period_s`; it is shorter than the peak period and is not the period
+that sets the speed.
 """
 from collections import deque
 
@@ -98,14 +121,16 @@ LAND_TOL_KM = 200.0         # path length over land cells that a link may have
 BARRIER_MIN_CELLS = 3       # a land mass of at least this many connected cells is a barrier
 BARRIER_TOL_KM = 100.0      # path length over barriers that a link may have
 DIRECTION_TOL_DEG = 45.0    # largest difference between swell direction and bearing to the source
+PERIOD_MARGIN = 0.2         # period check: a link may be this much faster than swell of its peak period
 # Travel times up to this many steps (12 h) are at most twice the tolerance of the speed filter.
 # The filter hardly limits them: at 6 h it sets no lower limit on the distance at all.
 SHORT_LAG_STEPS = 2
 
 FILTERS = ("speed", "land", "direction")    # the three filters, in the order of the summary
+CHECKS = ("period",)        # stored as a flag like the filters, applied only in the strict network
 # Edge attributes of the networkx graph, besides `weight` and `cost`.
-GRAPH_ATTRIBUTES = ("lag_h", "distance_km", "speed_km_day", "peak_period_s", "speed_ratio", "short_lag",
-                    "direction_diff_deg", "direction_spread", "matched_events", "land_km")
+GRAPH_ATTRIBUTES = ("lag_h", "distance_km", "speed_km_day", "peak_period_s", "speed_ratio", "pass_period",
+                    "short_lag", "direction_diff_deg", "direction_spread", "matched_events", "land_km")
 
 NETWORK_FILE = PROCESSED / "network.nc"
 
@@ -413,6 +438,27 @@ def direction_ok(mean_dir, expected, tol_deg=DIRECTION_TOL_DEG):
         return angle_diff_deg(mean_dir, expected) <= tol_deg
 
 
+# ---- period check ------------------------------------------------------------------------------
+
+def period_ok(distance_km, lag_steps, peak_period_s, margin=PERIOD_MARGIN, tol=TOLERANCE_STEPS):
+    """
+    True when the link is not too fast for the swell that was measured at its target.
+
+    Swell with the peak period T travels with the group speed c_g(T). The
+    travel time may be off by `tol` time steps, and the link may be faster
+    than the swell by the share `margin`. The link passes when
+    distance <= (1 + margin) * c_g(T) * (lag + tol).
+
+    Only links that are too fast fail, which is what a storm gives that moves
+    from the source to the target. A link without a peak period (NaN) cannot
+    be tested and passes.
+    """
+    days = (np.asarray(lag_steps, float) + tol) / STEPS_PER_DAY
+    limit = (1 + margin) * group_speed_km_day(peak_period_s) * days
+    with np.errstate(invalid="ignore"):
+        return ~(np.asarray(distance_km, float) > limit)
+
+
 # ---- storage -----------------------------------------------------------------------------------
 
 def _compact(values):
@@ -445,13 +491,14 @@ def write_network(links, nodes, path=NETWORK_FILE, attrs=None):
     Save the filtered links and the nodes in one NetCDF file.
 
     `links` has one row per significant link of step 5, with the values that
-    the filters looked at and the flags `pass_speed`, `pass_land` and
-    `pass_direction`. No link is left out, so every combination of filters
-    can be read back (see `load_network`). `nodes` lists all 4,136 nodes with
-    their position, region, event count and whether they were tested for
-    links. The link table is stored in small number types and compressed.
+    the filters looked at and the flags `pass_speed`, `pass_land`,
+    `pass_direction` and `pass_period`. No link is left out, so every
+    combination of filters can be read back (see `load_network`). `nodes`
+    lists all 4,136 nodes with their position, region, event count and
+    whether they were tested for links. The link table is stored in small
+    number types and compressed.
     """
-    missing = [f"pass_{name}" for name in FILTERS if f"pass_{name}" not in links.columns]
+    missing = [f"pass_{name}" for name in FILTERS + CHECKS if f"pass_{name}" not in links.columns]
     if missing:
         raise ValueError(f"The link table has no column {', '.join(missing)}.")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -464,24 +511,31 @@ def write_network(links, nodes, path=NETWORK_FILE, attrs=None):
         "tolerance_steps": TOLERANCE_STEPS, "path_step_km": PATH_STEP_KM, "land_tol_km": LAND_TOL_KM,
         "barrier_min_cells": BARRIER_MIN_CELLS, "barrier_tol_km": BARRIER_TOL_KM,
         "direction_tol_deg": DIRECTION_TOL_DEG, "direction_convention": "coming from, clockwise from north",
-        "short_lag_steps": SHORT_LAG_STEPS,
+        "period_margin": PERIOD_MARGIN, "short_lag_steps": SHORT_LAG_STEPS,
         "network": "the links with pass_speed, pass_land and pass_direction",
+        "strict_network": "the links of the network with pass_period",
         "weight": "link measure q, a strength", "cost": "-ln(q), a length for shortest paths",
     })
     ds.attrs.update(attrs or {})
     ds.to_netcdf(path, encoding={f"link_{c}": {"zlib": True, "complevel": 4} for c in links.columns})
 
 
-def load_network(path=NETWORK_FILE, as_graph=False, filters=FILTERS, attributes=GRAPH_ATTRIBUTES):
+def load_network(path=NETWORK_FILE, as_graph=False, filters=FILTERS, attributes=GRAPH_ATTRIBUTES, strict=False):
     """
     Load the network written by `pipeline/06_filter_network.py`.
 
     With the default arguments this is the swell network: the links that pass
-    all three filters. `filters` names the filters a link must pass, out of
-    "speed", "land" and "direction". `filters=()` gives every significant
-    link of step 5, and `filters=("speed", "land")` the links before the
-    direction filter. All columns come with the links, so other limits can be
-    set by hand, for example `edges[~edges.short_lag]`.
+    all three filters. With `strict=True` it is the strict network: the links
+    must pass the period check as well, so the edges that are too fast for
+    the swell measured at their target are left out. The edges of the default
+    network carry the flag `pass_period`, so `edges[edges.pass_period]` is
+    the same selection.
+
+    `filters` names the filters a link must pass, out of "speed", "land" and
+    "direction". `filters=()` gives every significant link of step 5, and
+    `filters=("speed", "land")` the links before the direction filter. All
+    columns come with the links, so other limits can be set by hand, for
+    example `edges[~edges.short_lag]`.
 
     Returns the edge table and the node table (pandas). With `as_graph`, it
     returns a networkx DiGraph instead: every node with its attributes, and
@@ -505,12 +559,13 @@ def load_network(path=NETWORK_FILE, as_graph=False, filters=FILTERS, attributes=
     """
     if not path.exists():
         raise FileNotFoundError(f"{path.name} is missing. Run pipeline/06_filter_network.py first.")
-    unknown = [name for name in filters if name not in FILTERS]
+    filters = tuple(filters) + tuple(name for name in CHECKS if strict and name not in filters)
+    unknown = [name for name in filters if name not in FILTERS + CHECKS]
     if unknown:
-        raise ValueError(f"Unknown filter: {', '.join(unknown)}. Choose from {', '.join(FILTERS)}.")
+        raise ValueError(f"Unknown filter: {', '.join(unknown)}. Choose from {', '.join(FILTERS + CHECKS)}.")
     with xr.open_dataset(path) as ds:
         ds = ds.load()
-    if "link_source" not in ds:
+    if "link_source" not in ds or any(f"link_pass_{name}" not in ds for name in filters):
         raise ValueError(f"{path.name} was written by an older version of step 6. "
                          "Run pipeline/06_filter_network.py again.")
     links = pd.DataFrame({n[5:]: _full_size(ds[n].values) for n in ds.data_vars if n.startswith("link_")})

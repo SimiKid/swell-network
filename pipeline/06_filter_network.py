@@ -23,6 +23,13 @@ the peak wave period that was measured at its own target events. This
 comparison is the evidence that the delays are travel times of swell, and the
 summary reports where it holds and where it does not.
 
+From the same comparison the step computes the period check: a link fails
+when it is more than 20% faster than the swell of its peak period, which is
+what a moving storm gives. The result is stored as the flag `pass_period`.
+It is not a filter. The edges that fail stay in the network, and
+`load_network(strict=True)` returns the strict network without them. The
+summary counts them by travel time and by latitude.
+
 Usage, from the repository root:
   python pipeline/06_filter_network.py
 
@@ -71,6 +78,7 @@ LAND_VARIANTS = (
 # Other sizes from which a land mass counts as a barrier (the filter uses W.BARRIER_MIN_CELLS).
 BARRIER_SIZE_VARIANTS = (2, 5)
 DIRECTION_VARIANTS = (30.0, 60.0, np.inf)
+PERIOD_MARGINS = (0.1, W.PERIOD_MARGIN, 0.3)        # margins of the period check, for the strict network
 
 # An edge counts as consistent with its swell when its speed is within this share of the group speed.
 RATIO_TOL = 0.2
@@ -170,6 +178,9 @@ def main():
     pass_speed, pass_land, pass_direction = passes()
     ok_speed, ok_land, ok_dir = keep()
     final = ok_dir
+    # the period check: a flag on every link, not a filter of the network
+    pass_period = W.period_ok(dist, lag, peak_period)
+    strict = final & pass_period
     lag_days = lag / W.STEPS_PER_DAY
     short_lag = lag <= W.SHORT_LAG_STEPS
     table = pd.DataFrame({
@@ -182,6 +193,7 @@ def main():
         "matched_events": n_matched, "land_km": land_km, "barrier_km": barrier_km, "leaves_box": leaves,
         "short_lag": short_lag,
         "pass_speed": pass_speed, "pass_land": pass_land, "pass_direction": pass_direction,
+        "pass_period": pass_period,
     })
     edges = table[final].reset_index(drop=True)           # the network
     is_tested = np.zeros(len(nodes), bool)
@@ -329,7 +341,78 @@ def main():
         "- A ratio above 1 means that the events at the target follow those at the source sooner than swell of the "
         "measured period can travel. A storm that moves towards the target, or that covers source and target one "
         "after the other, shortens the delay in this way. Edges with a ratio far above 1 are therefore candidates "
-        "for storm motion, and `speed_ratio` is the column to screen them with.",
+        "for storm motion. The period check of the next section flags them.",
+        "",
+    ]
+
+    # ---- period check: the edges that are faster than their swell -------------------------------
+    def fail_line(name, mask):
+        n, bad = int((final & mask).sum()), int((final & mask & ~pass_period).sum())
+        return f"| {name} | {n:,} | {bad:,} | {100 * bad / max(n, 1):.0f}% |"
+
+    delay_rows = (
+        *((f"{k * STEP_HOURS} h", lag == k) for k in range(W.MIN_LAG_STEPS, W.STEPS_PER_DAY)),
+        ("1 day to under 2 days", day & (lag < 2 * W.STEPS_PER_DAY)),
+        ("2 days to under 4 days", (lag >= 2 * W.STEPS_PER_DAY) & (lag < 4 * W.STEPS_PER_DAY)),
+        ("4 days or more", lag >= 4 * W.STEPS_PER_DAY),
+    )
+    band_rows = (
+        ("mid-latitudes -> tropics", ~tropics_src & tropics_tgt),
+        ("mid-latitudes -> mid-latitudes", ~tropics_src & ~tropics_tgt),
+        ("tropics -> tropics", tropics_src & tropics_tgt),
+        ("tropics -> mid-latitudes", tropics_src & ~tropics_tgt),
+    )
+    no_period = ~np.isfinite(peak_period)
+    tol_h = W.TOLERANCE_STEPS * STEP_HOURS
+    equal_period = W.MAX_PERIOD_S / (1 + W.PERIOD_MARGIN)       # here the limit equals that of the speed filter
+    strict_out = np.bincount(src[strict], minlength=len(nodes))[tested]
+    strict_in = np.bincount(tgt[strict], minlength=len(nodes))[tested]
+    period_lines = [
+        "## Period check: edges that are faster than their swell",
+        "",
+        f"A link fails the check when its distance is more than {1 + W.PERIOD_MARGIN:g} x the group speed of its peak "
+        f"period x (travel time + {tol_h} h). The margin of {100 * W.PERIOD_MARGIN:.0f}% allows a link to be that "
+        f"much faster than its swell, and the {tol_h} h are the tolerance on the travel time of the speed filter. "
+        "Only links that are too fast fail. They are what a storm gives that moves from the source to the target.",
+        "",
+        "The check is not a filter. The edges that fail stay in the network with the flag `pass_period` set to "
+        "False. `load_network(strict=True)` returns the strict network, the edges that pass.",
+        "",
+        f"- Share of the links that pass the check: {100 * pass_period.mean():.1f}% of the {n0:,} significant links "
+        f"before any filter, {100 * pass_period[ok_speed].mean():.1f}% after the speed filter, "
+        f"{100 * pass_period[final].mean():.1f}% of the edges of the network.",
+        f"- Strict network: {int(strict.sum()):,} of the {int(final.sum()):,} edges. "
+        f"{int((final & ~pass_period).sum()):,} edges fail the check ({100 * (final & ~pass_period).sum() / final.sum():.1f}%).",
+        f"- Links without a peak period cannot be tested and pass: {int(no_period.sum()):,} of the significant links, "
+        f"{int((final & no_period).sum()):,} of them edges of the network.",
+        f"- The limit of the check equals the upper limit of the speed filter at a peak period of {equal_period:.1f} s "
+        f"and is stricter below it. The longest peak period of a link is {np.nanmax(peak_period):.1f} s.",
+        f"- Median speed ratio: {np.nanmedian(speed_ratio[final]):.2f} in the network, "
+        f"{np.nanmedian(speed_ratio[strict]):.2f} in the strict network. The second number follows from the selection "
+        "and is no further evidence.",
+        f"- The strict network in numbers: travel time median {np.median(lag[strict]) / W.STEPS_PER_DAY:.2f} days, "
+        f"distance median {np.median(dist[strict]):,.0f} km, outgoing edges per tested node median "
+        f"{np.median(strict_out):.0f}, incoming {np.median(strict_in):.0f}.",
+        "",
+        "Edges of the network that fail the check:",
+        "",
+        "| Travel time | Edges | Fail | Share |",
+        "|---|---|---|---|",
+        *(fail_line(name, mask) for name, mask in delay_rows),
+        "",
+        f"| Latitude of source -> target (mid-latitudes: beyond {BAND_LIMIT_DEG:g} degrees) | Edges | Fail | Share |",
+        "|---|---|---|---|",
+        *(fail_line(name, mask) for name, mask in band_rows),
+        "",
+        "The strict network for other margins. The row in bold is the check as stored.",
+        "",
+        "| Margin | Edges of the strict network |",
+        "|---|---|",
+        *(f"| **{100 * m:.0f}%** | **{int((final & W.period_ok(dist, lag, peak_period, m)).sum()):,}** |"
+          if m == W.PERIOD_MARGIN else
+          f"| {100 * m:.0f}% | {int((final & W.period_ok(dist, lag, peak_period, m)).sum()):,} |" for m in PERIOD_MARGINS),
+        f"| {100 * W.PERIOD_MARGIN:.0f}%, without the tolerance of {tol_h} h | "
+        f"{int((final & W.period_ok(dist, lag, peak_period, tol=0)).sum()):,} |",
         "",
     ]
 
@@ -401,6 +484,7 @@ def main():
            "WARNING: the data favour \"travelling to\". Check the filter."),
         "",
         *speed_lines,
+        *period_lines,
         "## Sensitivity to the filter constants",
         "",
         "One constant is changed at a time. The row in bold is the network.",
@@ -487,21 +571,23 @@ def main():
         "",
         "## Sources of the four coasts",
         "",
-        "The coasts of `06_coast_sources.png`. The sources of a coast are the nodes with an edge to its node.",
+        "The coasts of `06_coast_sources.png`. The sources of a coast are the nodes with an edge to its node. The "
+        "strict network holds the sources whose edge passes the period check.",
         "",
-        "| Coast | Node | Position | Sources | Within 4 days | Longest travel time | Farthest source | "
-        "South of the equator |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Coast | Node | Position | Sources | In the strict network | Within 4 days | Longest travel time | "
+        "Farthest source | South of the equator |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for name, la, lo in COASTS:
         k = int(tested[np.argmin(gc_km(lat[tested], lon[tested], la, lo))])
         mine = edges[edges.target == k]
         if mine.empty:
-            lines.append(f"| {name} | {k} | {position(lat[k], lon[k])} | 0 | | | | |")
+            lines.append(f"| {name} | {k} | {position(lat[k], lon[k])} | 0 | 0 | | | | |")
             continue
         far = mine.loc[mine.distance_km.idxmax()]
         lines.append(
-            f"| {name} | {k} | {position(lat[k], lon[k])} | {len(mine):,} | {int((mine.lag_h <= 96).sum()):,} | "
+            f"| {name} | {k} | {position(lat[k], lon[k])} | {len(mine):,} | {int(mine.pass_period.sum()):,} | "
+            f"{int((mine.lag_h <= 96).sum()):,} | "
             f"{mine.lag_h.max() / 24:.2f} days | {far.distance_km:,.0f} km at "
             f"{position(lat[int(far.source)], lon[int(far.source)])} | {int((lat[mine.source.to_numpy()] < 0).sum())} |")
     text = "\n".join(lines) + "\n"

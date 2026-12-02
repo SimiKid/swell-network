@@ -380,16 +380,61 @@ def test_direction_filter_tolerance():
     assert ok.tolist() == [True, True, False]
 
 
+# ---- period check ------------------------------------------------------------------------------
+
+# 15 s swell covers 1,012 km per day. With the margin of 20% and the tolerance of 6 h a link may
+# cover 1.2 x 1,012 km per day x (travel time + 6 h).
+@pytest.mark.parametrize("distance, lag_steps, expected", [
+    (1500, 4, True),      # 1 day: up to 1.2 x 1,012 x 1.25 = 1,518 km
+    (1530, 4, False),
+    (600, 1, True),       # 6 h: up to 1.2 x 1,012 x 0.5 = 607 km
+    (615, 1, False),
+    (10000, 32, True),    # 8 days: up to 1.2 x 1,012 x 8.25 = 10,018 km
+    (10100, 32, False),
+    (100, 32, True),      # far slower than its swell: not what this check is for
+])
+def test_period_check_fails_only_links_that_are_too_fast_for_their_swell(distance, lag_steps, expected):
+    assert bool(W.period_ok(distance, lag_steps, 15.0)) is expected
+
+
+def test_period_check_follows_the_measured_period():
+    # 2,000 km in one day is too fast for 15 s swell and possible for 20 s swell (1,349 km per day)
+    assert W.period_ok(np.array([2000.0, 2000.0]), 4, np.array([15.0, 20.0])).tolist() == [False, True]
+
+
+def test_period_check_without_margin_and_tolerance_is_the_group_speed():
+    speed = W.group_speed_km_day(15.0)
+    ok = W.period_ok(np.array([0.99, 1.01]) * 2 * speed, 8, 15.0, margin=0, tol=0)       # two days
+    assert ok.tolist() == [True, False]
+    assert W.period_ok(1.25 * 2 * speed, 8, 15.0, margin=0.3, tol=0)                     # a wider margin
+
+
+def test_link_without_a_peak_period_passes_the_period_check():
+    assert W.period_ok(np.array([9000.0]), 1, np.array([np.nan])).tolist() == [True]
+
+
+def test_period_check_is_stricter_than_the_upper_limit_of_the_speed_filter():
+    # the two limits are equal at 25 s / 1.2 = 20.8 s; no link has a peak period that long
+    lags = np.arange(1, 57)
+    for period in (12.0, 15.0, 18.0, 20.0):
+        limit = (1 + W.PERIOD_MARGIN) * W.group_speed_km_day(period) * (lags + 1) / 4
+        assert W.period_ok(limit - 1, lags, period).all() and not W.period_ok(limit + 1, lags, period).any()
+        assert np.all(limit < W.SPEED_RANGE[1] * (lags + 1) / 4)
+    assert W.MAX_PERIOD_S / (1 + W.PERIOD_MARGIN) == pytest.approx(20.83, abs=0.01)
+
+
 # ---- storage -----------------------------------------------------------------------------------
 
 def link_table():
-    """Four links: one passes all filters, the others fail one filter each."""
+    """Five links: two pass the three filters, one of them fails the period check; the others fail one filter each."""
     return pd.DataFrame({
-        "source": [0, 1, 2, 0], "target": [1, 2, 0, 2], "q": [0.3, 0.2, 0.5, 0.1], "lag_h": [24, 48, 6, 72],
-        "distance_km": [1000.0, 2000.0, 300.0, 3000.0], "speed_km_day": [1000.0, 1000.0, 1200.0, 1000.0],
-        "land_km": [0.0, 0.0, 450.0, 0.0], "short_lag": [False, False, True, False],
-        "pass_speed": [True, False, True, True], "pass_land": [True, True, False, True],
-        "pass_direction": [True, True, True, False],
+        "source": [0, 1, 2, 0, 1], "target": [1, 2, 0, 2, 0], "q": [0.3, 0.2, 0.5, 0.1, 0.4],
+        "lag_h": [24, 48, 6, 72, 12],
+        "distance_km": [1000.0, 2000.0, 300.0, 3000.0, 1200.0],
+        "speed_km_day": [1000.0, 1000.0, 1200.0, 1000.0, 2400.0],
+        "land_km": [0.0, 0.0, 450.0, 0.0, 0.0], "short_lag": [False, False, True, False, True],
+        "pass_speed": [True, False, True, True, True], "pass_land": [True, True, False, True, True],
+        "pass_direction": [True, True, True, False, True], "pass_period": [True, True, True, True, False],
     })
 
 
@@ -403,13 +448,30 @@ def test_write_and_load_network(tmp_path):
     path = tmp_path / "network.nc"
     W.write_network(links, nodes, path=path)
     e, n = W.load_network(path)
-    assert len(e) == 1 and (e.source[0], e.target[0]) == (0, 1)       # only the link that passes all filters
+    assert list(zip(e.source, e.target)) == [(0, 1), (1, 0)]          # the links that pass the three filters
     assert e.q[0] == pytest.approx(0.3) and e.lag_h[0] == 24
     assert n.node_id.tolist() == [0, 1, 2]
     graph = W.load_network(path, as_graph=True)
-    assert graph.number_of_nodes() == 3 and graph.number_of_edges() == 1
+    assert graph.number_of_nodes() == 3 and graph.number_of_edges() == 2
     assert graph[0][1]["weight"] == pytest.approx(0.3) and graph[0][1]["lag_h"] == 24
     assert graph.nodes[2]["tested"] in (False, 0)
+
+
+def test_period_check_is_a_flag_and_the_strict_network_applies_it(tmp_path):
+    path = tmp_path / "network.nc"
+    W.write_network(link_table(), node_list(), path=path)
+    edges, _ = W.load_network(path)
+    assert edges.pass_period.tolist() == [True, False]                # the fast edge stays in the network
+    strict, _ = W.load_network(path, strict=True)
+    assert list(zip(strict.source, strict.target)) == [(0, 1)]
+    pd.testing.assert_frame_equal(strict, edges[edges.pass_period].reset_index(drop=True))
+    by_name, _ = W.load_network(path, filters=("speed", "land", "direction", "period"))
+    pd.testing.assert_frame_equal(by_name, strict)
+    graph = W.load_network(path, as_graph=True)
+    assert graph[0][1]["pass_period"] is True and graph[1][0]["pass_period"] is False
+    assert W.load_network(path, as_graph=True, strict=True).number_of_edges() == 1
+    # the check alone, on all significant links
+    assert len(W.load_network(path, filters=(), strict=True)[0]) == 4
 
 
 def test_no_link_is_deleted_and_filters_can_be_chosen(tmp_path):
@@ -424,10 +486,10 @@ def test_no_link_is_deleted_and_filters_can_be_chosen(tmp_path):
     assert everything.q.dtype == np.float64
     assert (everything.lag_h * 3_600_000).max() == 72 * 3_600_000
     before_direction, _ = W.load_network(path, filters=("speed", "land"))
-    assert list(zip(before_direction.source, before_direction.target)) == [(0, 1), (0, 2)]
+    assert list(zip(before_direction.source, before_direction.target)) == [(0, 1), (0, 2), (1, 0)]
     speed_only, _ = W.load_network(path, filters=("speed",))
-    assert len(speed_only) == 3
-    assert W.load_network(path, as_graph=True, filters=()).number_of_edges() == 4
+    assert len(speed_only) == 4
+    assert W.load_network(path, as_graph=True, filters=()).number_of_edges() == 5
     with pytest.raises(ValueError):
         W.load_network(path, filters=("speed", "wind"))
 
@@ -448,7 +510,7 @@ def test_shortest_paths_need_the_cost_and_not_the_weight(tmp_path):
     import networkx as nx
     # two ways from 0 to 2: the direct link is weak (q = 0.1), the way over node 1 is strong (0.9 and 0.8)
     links = pd.DataFrame({"source": [0, 0, 1], "target": [2, 1, 2], "q": [0.1, 0.9, 0.8], "lag_h": [24, 12, 12],
-                          "pass_speed": True, "pass_land": True, "pass_direction": True})
+                          "pass_speed": True, "pass_land": True, "pass_direction": True, "pass_period": True})
     path = tmp_path / "network.nc"
     W.write_network(links, node_list(), path=path)
     graph = W.load_network(path, as_graph=True)
@@ -458,9 +520,10 @@ def test_shortest_paths_need_the_cost_and_not_the_weight(tmp_path):
     assert graph.out_degree(0, weight="weight") == pytest.approx(1.0)         # strength: q is the right weight
 
 
-def test_network_needs_the_three_flags(tmp_path):
+@pytest.mark.parametrize("flag", ["pass_speed", "pass_land", "pass_direction", "pass_period"])
+def test_network_needs_every_flag(tmp_path, flag):
     with pytest.raises(ValueError):
-        W.write_network(link_table().drop(columns="pass_land"), node_list(), path=tmp_path / "network.nc")
+        W.write_network(link_table().drop(columns=flag), node_list(), path=tmp_path / "network.nc")
 
 
 def test_file_of_an_older_version_is_refused(tmp_path):
@@ -470,3 +533,15 @@ def test_file_of_an_older_version_is_refused(tmp_path):
                ).to_netcdf(path)
     with pytest.raises(ValueError, match="older version"):
         W.load_network(path)
+
+
+def test_file_without_the_period_flag_gives_the_network_but_not_the_strict_one(tmp_path):
+    import xarray as xr
+    new, old = tmp_path / "network.nc", tmp_path / "older.nc"
+    W.write_network(link_table(), node_list(), path=new)
+    with xr.open_dataset(new) as ds:
+        ds.load().drop_vars("link_pass_period").to_netcdf(old)       # as step 6 wrote it before the check
+    edges, _ = W.load_network(old)
+    assert list(zip(edges.source, edges.target)) == [(0, 1), (1, 0)]
+    with pytest.raises(ValueError, match="older version"):
+        W.load_network(old, strict=True)
