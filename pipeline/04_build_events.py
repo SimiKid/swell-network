@@ -15,6 +15,10 @@ The summary also counts the events for other values of the three constants
 Usage, from the repository root:
   python pipeline/04_build_events.py
 
+The peak wave period `pp1d` at every event is stored with it. It takes no part
+in the rule; step 6 needs it to compare the speed of the links with the speed
+of the swell.
+
 Writes:
   data/processed/events.nc           one row per event, the thresholds per month and node, the time axis
   results/04_event_summary.md        rule, counts per node, region, month and year, sensitivity table
@@ -36,9 +40,10 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import events as E  # noqa: E402
-from src.era5 import PROJECT_YEARS, RESULTS, missing_years  # noqa: E402
+from src.era5 import PEAK_PERIOD_VAR, PROJECT_YEARS, RESULTS, missing_years  # noqa: E402
 from src.geo import gc_km  # noqa: E402
 from src.masks import MARGINAL_SEA, OPEN_PACIFIC, INDIAN_SECTOR, REGIONS, load_masks, node_table  # noqa: E402
+from src.network import group_speed_km_day  # noqa: E402
 
 # Values of the sensitivity table. The middle values are the ones used.
 SENSITIVITY_PCT = (90.0, 95.0, 97.5)
@@ -131,6 +136,31 @@ def threshold_variants(times, series, nodes, n_years):
     return pd.DataFrame(rows), k, scarce, int(north.sum())
 
 
+def peak_period_lines(events):
+    """
+    Summary lines on the peak wave period at the events.
+
+    The speed of a link is later compared with the group speed of this
+    period, so the summary states which periods occur and how far above the
+    mean swell period they lie.
+    """
+    have = events.peak_period.notna()
+    if not have.any():
+        return [f"- Peak wave period `{PEAK_PERIOD_VAR}` at the event peak: not in the files."]
+    peak, mean = events.peak_period[have], events.period[have]
+    p50, p95, p99 = np.percentile(peak, [50, 95, 99])
+    return [
+        f"- Peak wave period `{PEAK_PERIOD_VAR}` at the event peak ({100 * have.mean():.1f}% of the events; the "
+        f"file for {PROJECT_YEARS[-1]} does not have it): median {p50:.1f} s, 95th percentile {p95:.1f} s, "
+        f"99th percentile {p99:.1f} s. At 20 s or more: {100 * np.mean(peak >= 20):.2f}% of the events.",
+        f"- The mean swell period of the same events has a median of {mean.median():.1f} s and a largest value of "
+        f"{mean.max():.1f} s. The peak period is the longer one at {100 * np.mean(peak > mean):.1f}% of the events, "
+        f"by {np.median(peak / mean - 1) * 100:.0f}% in the median.",
+        f"- Group speed at the median peak period: {group_speed_km_day(p50):,.0f} km per day. At the median mean "
+        f"period: {group_speed_km_day(mean.median()):,.0f} km per day. Swell energy travels at the first.",
+    ]
+
+
 def main():
     missing = missing_years()
     if missing:
@@ -141,8 +171,8 @@ def main():
     nodes = node_table(masks)
     n_nodes, n_years = len(nodes), len(PROJECT_YEARS)
 
-    print(f"Reading swell height, period and direction at {n_nodes} nodes, {n_years} years ...")
-    times, series = E.load_node_series(masks)
+    print(f"Reading swell height, period, direction and peak period at {n_nodes} nodes, {n_years} years ...")
+    times, series = E.load_node_series(masks, optional=(PEAK_PERIOD_VAR,))
     E.check_time_steps(times)
     print("Finding events ...")
     events, thresholds = E.build_events(times, series)
@@ -183,6 +213,7 @@ def main():
         f"- Episodes of a single exceeding time step: {100 * single:.0f}%.",
         f"- At the event peak: swell height median {events.height.median():.2f} m, "
         f"mean swell period median {events.period.median():.1f} s.",
+        *peak_period_lines(events),
         "",
         "| Region | Nodes | Events per node and year (median) | Without events | Fewer than "
         f"{FEW_EVENTS_PER_YEAR} per year |",
