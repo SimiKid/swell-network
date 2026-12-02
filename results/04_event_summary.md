@@ -18,6 +18,9 @@ Years: 2005 to 2025, 30680 time steps of 6 h, 4136 nodes.
 - Episode length: median 18 h, 90th percentile 48 h, longest 468 h.
 - Episodes of a single exceeding time step: 26%.
 - At the event peak: swell height median 4.44 m, mean swell period median 12.2 s.
+- Peak wave period `pp1d` at the event peak (96.1% of the events; the file for 2025 does not have it): median 14.0 s, 95th percentile 17.1 s, 99th percentile 18.1 s. At 20 s or more: 0.03% of the events.
+- The mean swell period of the same events has a median of 12.2 s and a largest value of 18.1 s. The peak period is the longer one at 95.8% of the events, by 12% in the median.
+- Group speed at the median peak period: 942 km per day. At the median mean period: 823 km per day. Swell energy travels at the first.
 
 | Region | Nodes | Events per node and year (median) | Without events | Fewer than 2 per year |
 |---|---|---|---|---|
@@ -33,7 +36,7 @@ Years: 2005 to 2025, 30680 time steps of 6 h, 4136 nodes.
 
 ## Events per calendar month
 
-Share of the events of each hemisphere. An even spread would be 8.3% per month.
+Share of the events of each hemisphere. Northern nodes lie north of the equator, southern nodes on it or south of it. (The latitude bands of the link step are a different division, at 20 N and 20 S.) An even spread would be 8.3% per month.
 
 | Month | Northern nodes | Southern nodes |
 |---|---|---|

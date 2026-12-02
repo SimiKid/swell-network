@@ -12,11 +12,11 @@ Events of step 4, 30680 time steps. Delays from 6 h to 14 days, counted with a t
 ## Counts
 
 - Significant links: 2,194,087 of 15,741,056 ordered pairs (13.94%).
-- Expected by chance at the 99.9th percentile: about 15,741 (0.1% of the pairs, in every band combination; see the calibration below).
+- Expected by chance: about 15,818 links, 0.100% of the pairs and 0.7% of the significant links. This is the held-out rate of the calibration below; single shift years give 12,268 to 20,687.
 - Links in both directions (i -> j and j -> i): 193,231 pairs.
 - Outgoing links per tested node: median 521, max 1332, without any 0.
 - Incoming links per tested node: median 388, max 1834, without any 0.
-- Link measure q of the significant links: median 0.137.
+- Link measure q of the significant links: median 0.137, largest 0.80 (never above 1, because two events of a node are at least 36 h apart).
 
 ## Delays
 
@@ -28,7 +28,9 @@ Events of step 4, 30680 time steps. Delays from 6 h to 14 days, counted with a t
 ## Check against swell speeds (not a filter)
 
 - Share of significant links whose distance and delay fit 500 to 1700 km per day: 72%. Non-significant pairs: 55%.
-- Implied speed of links with a delay of 1 day or more: median 1,280 km per day, middle half 1,159 to 1,557. Swell of 12 to 20 s travels 810 to 1,350 km per day.
+- Implied speed of links with a delay of 1 day or more: median 1,280 km per day, middle half 1,159 to 1,557.
+- Group speed at the peak wave period of the events: 942 km per day at the median (14.0 s) and 1,221 km per day at the 99th percentile (18.1 s).
+- Swell would need a period of 19.0 s to travel at the median speed of these links. 0.30% of the events have a peak period that long. Step 6 compares every link with the peak period of its own events.
 
 ## Thresholds and links per band combination
 
@@ -46,21 +48,26 @@ Each combination has ten thresholds, one per group of sqrt(n_i n_j); the table g
 | south -> tropics | 2,270,664 | 0.067 to 0.088 | 507,562 | 22.35% |
 | south -> south | 2,404,050 | 0.079 to 0.108 | 522,200 | 21.72% |
 
-## Calibration: chance values above the threshold
+## Calibration: chance values above the threshold, held out
 
-Share of the chance values of the shifts 7, 13 years that pass the thresholds, per band combination. The nominal rate is 0.1%. The second column uses the thresholds by event number only, without the bands, as in the first version of this step.
+Each of the 20 shifts is tested against thresholds that were found without it, from the other 19 shifts. The table gives the share of its chance values above those thresholds per band combination: the mean over the 20 shifts, and the lowest and the highest single shift. The nominal rate is 0.1%. A test on the shifts that set the thresholds would give the nominal rate by construction; this one does not. The last column uses thresholds by event number only, without the bands (the first version of this step), found and tested in the same way.
 
-| Source -> target | With bands (used) | Event number only |
-|---|---|---|
-| north -> north | 0.094% | 0.663% |
-| north -> tropics | 0.119% | 0.193% |
-| north -> south | 0.097% | 0.016% |
-| tropics -> north | 0.112% | 0.173% |
-| tropics -> tropics | 0.104% | 0.071% |
-| tropics -> south | 0.118% | 0.020% |
-| south -> north | 0.093% | 0.011% |
-| south -> tropics | 0.093% | 0.014% |
-| south -> south | 0.098% | 0.076% |
+| Source -> target | Mean of the shifts (used) | Lowest shift | Highest shift | Event number only (mean) |
+|---|---|---|---|---|
+| north -> north | 0.100% | 0.074% | 0.171% | 0.703% |
+| north -> tropics | 0.101% | 0.058% | 0.191% | 0.172% |
+| north -> south | 0.101% | 0.055% | 0.151% | 0.016% |
+| tropics -> north | 0.101% | 0.064% | 0.160% | 0.159% |
+| tropics -> tropics | 0.101% | 0.055% | 0.180% | 0.072% |
+| tropics -> south | 0.100% | 0.050% | 0.140% | 0.017% |
+| south -> north | 0.100% | 0.060% | 0.129% | 0.013% |
+| south -> tropics | 0.100% | 0.062% | 0.137% | 0.016% |
+| south -> south | 0.100% | 0.081% | 0.139% | 0.085% |
+| all pairs | 0.100% | 0.078% | 0.131% | |
+
+- The mean lies between 0.100% and 0.101% in the band combinations, at the nominal rate: the thresholds hold on shifts that they were not made from.
+- Single shifts differ: by a factor of 1.7 over all pairs and by up to 3.3 within one band combination. A shift pairs each year with another year, and years differ in their storms, so one shift is a small sample of chance. The thresholds use all 20 together.
+- The check holds for the chance model of the year shift. Whether that model is the right one is a separate question: `pipeline/05b_check_null.py` repeats the scan with shifts inside the year.
 
 ## Comparison with simpler thresholds
 
