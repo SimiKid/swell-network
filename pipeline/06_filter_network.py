@@ -342,6 +342,10 @@ def main():
         return int(np.isin(code, back).sum()) // 2
 
     recip = reciprocal_pairs(final)
+    # the nodes with the most edges, and the one with the most outgoing edges north of the equator
+    north_side = lat[tested] > 0
+    top_out, top_in = int(tested[np.argmax(out_deg)]), int(tested[np.argmax(in_deg)])
+    top_out_north = int(tested[north_side][np.argmax(out_deg[north_side])])
     cross = band[edges.source] + band[edges.target] == 2      # north <-> south
     cross &= band[edges.source] != 1
     too_fast = edges.speed_km_day > W.SPEED_RANGE[1]
@@ -435,6 +439,9 @@ def main():
         f"without any {int((out_deg == 0).sum())}.",
         f"- Incoming edges per tested node: median {np.median(in_deg):.0f}, max {in_deg.max()}, "
         f"without any {int((in_deg == 0).sum())}.",
+        f"- Most outgoing edges: {out_deg.max():,} at {position(lat[top_out], lon[top_out])}. North of the equator: "
+        f"{out_deg[north_side].max():,} at {position(lat[top_out_north], lon[top_out_north])}. Most incoming edges: "
+        f"{in_deg.max():,} at {position(lat[top_in], lon[top_in])}.",
         f"- Travel time: median {edges.lag_h.median() / 24:.2f} days, middle half "
         f"{edges.lag_h.quantile(0.25) / 24:.2f} to {edges.lag_h.quantile(0.75) / 24:.2f} days, "
         f"longest {edges.lag_h.max() / 24:.2f} days. At {W.MIN_LAG_STEPS * STEP_HOURS} h: "
@@ -476,6 +483,27 @@ def main():
     for k, name in region_name.items():
         lines.append(f"| {name} | {int((region[edges.source] == k).sum()):,} | {name} | "
                      f"{int((region[edges.target] == k).sum()):,} |")
+    lines += [
+        "",
+        "## Sources of the four coasts",
+        "",
+        "The coasts of `06_coast_sources.png`. The sources of a coast are the nodes with an edge to its node.",
+        "",
+        "| Coast | Node | Position | Sources | Within 4 days | Longest travel time | Farthest source | "
+        "South of the equator |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for name, la, lo in COASTS:
+        k = int(tested[np.argmin(gc_km(lat[tested], lon[tested], la, lo))])
+        mine = edges[edges.target == k]
+        if mine.empty:
+            lines.append(f"| {name} | {k} | {position(lat[k], lon[k])} | 0 | | | | |")
+            continue
+        far = mine.loc[mine.distance_km.idxmax()]
+        lines.append(
+            f"| {name} | {k} | {position(lat[k], lon[k])} | {len(mine):,} | {int((mine.lag_h <= 96).sum()):,} | "
+            f"{mine.lag_h.max() / 24:.2f} days | {far.distance_km:,.0f} km at "
+            f"{position(lat[int(far.source)], lon[int(far.source)])} | {int((lat[mine.source.to_numpy()] < 0).sum())} |")
     text = "\n".join(lines) + "\n"
     (RESULTS / "06_network_summary.md").write_text(text)
     print(text)
