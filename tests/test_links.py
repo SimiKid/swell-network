@@ -95,7 +95,56 @@ def test_pairs_are_grouped_by_event_number():
     groups, edges = L.pair_groups([10, 10, 1000, 1000], n_groups=2)
     assert groups[0, 1] == 0 and groups[2, 3] == 1    # quiet pair and busy pair
     assert np.all(np.diag(groups) == -1)
-    assert len(edges) == 3
+    assert edges.shape == (1, 3)
+
+
+def test_pairs_are_grouped_by_latitude_band_and_event_number():
+    lat = [40, 45, -40, -45, 0, 5]                      # two northern, two southern, two tropical nodes
+    groups, edges = L.pair_groups([10, 20, 10, 20, 10, 20], latitude=lat, n_groups=1)
+    assert groups[0, 1] == 0                            # north -> north: combination 0
+    assert groups[0, 2] == 2                            # north -> south: combination 2
+    assert groups[2, 0] == 6                            # south -> north: combination 6
+    assert groups[4, 2] == 5                            # tropics -> south: combination 5
+    assert edges.shape == (9, 2)
+    assert L.latitude_band([25, 20, 0, -20, -25]).tolist() == [0, 1, 1, 1, 2]
+
+
+def test_travel_time_never_exceeds_the_longest_delay():
+    # node 1 follows node 0 after 10 steps (5 times) and after 11 steps (8 times); the scan stops at 10
+    E = np.zeros((600, 2), bool)
+    starts = np.arange(5, 560, 40)[:13]
+    E[starts, 0] = True
+    E[starts + np.array([10] * 5 + [11] * 8), 1] = True
+    q, lag, window = L.lag_scan(E, E, max_lag=10, return_window=True)
+    assert lag[0, 1] == 10 and window[0, 1] <= 10       # the count at 11 is outside the range
+    assert q[0, 1] == pytest.approx(5 / 13)
+
+
+def test_window_centre_can_differ_from_the_travel_time():
+    # counts at delays 7, 8 and 9 of 2, 5 and 6: the window around 8 wins (13), its largest count is at 9
+    E = np.zeros((2000, 2), bool)
+    starts = np.arange(10, 1900, 30)[:13]
+    E[starts, 0] = True
+    delays = [7] * 2 + [8] * 5 + [9] * 6
+    E[starts + np.array(delays), 1] = True
+    q, lag, window = L.lag_scan(E, E, max_lag=20, return_window=True)
+    assert window[0, 1] == 8 and lag[0, 1] == 9
+
+
+def test_chance_tail_with_several_groups():
+    rng = np.random.default_rng(4)
+    N = 40
+    groups = np.where(rng.random((N, N)) < 0.5, 0, 3).astype(np.int16)   # groups 1 and 2 are empty
+    np.fill_diagonal(groups, -1)
+    scans = [rng.random((N, N)).astype(np.float32) * (1 + (groups == 3)) for _ in range(4)]
+    tail = L.ChanceTail(groups, n_scans=4, pct=99.0)
+    for q in scans:
+        tail.add(q)
+    thr = tail.thresholds()
+    assert np.isinf(thr[1]) and np.isinf(thr[2])
+    for g in (0, 3):
+        pool = np.concatenate([q[groups == g] for q in scans])
+        assert np.mean(pool > thr[g]) <= 0.01 < np.mean(pool >= thr[g])
 
 
 def test_chance_tail_gives_the_exact_threshold():
