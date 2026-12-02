@@ -49,6 +49,10 @@ SENSITIVITY_PERIOD = (8.0, 10.0, 12.0)
 EXAMPLE_POSITION = (38.0, 190.0)
 EXAMPLE_WINDOW = ("2016-01-05", "2016-02-15")
 
+# Node of the threshold comparison: north shore of Hawaii, where swell from the
+# Southern Ocean arrives in the northern summer.
+HAWAII = (22.0, 202.0)
+
 # Fewer events than this per year leave little for the significance test of the link step.
 FEW_EVENTS_PER_YEAR = 2
 
@@ -86,6 +90,47 @@ def sensitivity(times, series, n_years):
     return pd.DataFrame(rows)
 
 
+def threshold_variants(times, series, nodes, n_years):
+    """
+    Compare the threshold used with the two tested alternatives (see `src/events.py`).
+
+    For each rule: number of events, share of the events of northern nodes in
+    January and July, nodes with too few events, and the summer events of the
+    node north of Hawaii with the share that comes from the south. The
+    alternatives were tested because northern events cluster in winter.
+    """
+    months = pd.DatetimeIndex(times).month.values
+    height, period, direction = series["shts"], series["mpts"], series["mdts"]
+    north = nodes.latitude.to_numpy() > 0
+    k = int(np.argmin(gc_km(nodes.latitude.to_numpy(), nodes.longitude.to_numpy(), *HAWAII)))
+    rules = (
+        ("used: 95th percentile of all heights", E.monthly_thresholds(height, months)),
+        ("B: 95th percentile of the long-period heights", E.thresholds_long_period_only(height, period, months)),
+        ("C: 5% of all time steps, chosen among long-period heights", E.thresholds_equal_share(height, period, months)),
+    )
+    rows = []
+    for name, thresholds in rules:
+        exceed = E.exceedances(height, period, thresholds, months)
+        node, _, _, peak = E.find_episodes(exceed, height)
+        month = months[peak]
+        counts = np.bincount(node, minlength=height.shape[1])
+        summer = (node == k) & np.isin(month, (6, 7, 8))
+        d = direction[peak[summer], k]
+        rows.append({
+            "rule": name, "events": len(node),
+            "north_jan": 100 * np.mean(month[north[node]] == 1), "north_jul": 100 * np.mean(month[north[node]] == 7),
+            "weak": int((counts < FEW_EVENTS_PER_YEAR * n_years).sum()),
+            "hawaii_summer": int(summer.sum()),
+            "hawaii_south": 100 * np.mean((d > 90) & (d < 270)) if summer.any() else float("nan"),
+        })
+    # why no threshold can fix it: share of time steps with long-period swell per northern node
+    scarce = {}
+    for m in (1, 7):
+        share = np.mean(period[months == m][:, north] >= E.MIN_PERIOD, axis=0)
+        scarce[m] = (int((share < (100 - E.EVENT_PCT) / 100).sum()), float(np.median(share)))
+    return pd.DataFrame(rows), k, scarce, int(north.sum())
+
+
 def main():
     missing = missing_years()
     if missing:
@@ -107,6 +152,8 @@ def main():
 
     print("Counting events for other values of the constants ...")
     table = sensitivity(times, series, n_years)
+    print("Comparing the threshold with the two tested alternatives ...")
+    variants, hawaii, scarce, n_north = threshold_variants(times, series, nodes, n_years)
 
     # ---- summary -------------------------------------------------------------------------------
     few = counts < FEW_EVENTS_PER_YEAR * n_years
@@ -180,6 +227,23 @@ def main():
         if used:
             cells = [f"**{c}**" for c in cells]
         lines.append("| " + " | ".join(cells) + " |")
+    lines += ["", "## Alternative thresholds", "",
+              "Northern events cluster in winter, because in the northern summer the largest swell at a node often "
+              f"has a period below {E.MIN_PERIOD:g} s. Two other thresholds were tested to see whether they remove "
+              "this clustering. They are not used. An even spread would be 8.3% per month. "
+              f"The Hawaii node is node {hawaii}; south means a swell direction between 90 and 270 degrees.", "",
+              "| Rule | Events | Northern events in January | Northern events in July | "
+              f"Nodes with fewer than {FEW_EVENTS_PER_YEAR} per year | Hawaii events June to August | "
+              "of these from the south |",
+              "|---|---|---|---|---|---|---|"]
+    for r in variants.itertuples():
+        lines.append(f"| {r.rule} | {r.events:,} | {r.north_jan:.1f}% | {r.north_jul:.1f}% | {r.weak} | "
+                     f"{r.hawaii_summer} | {r.hawaii_south:.0f}% |")
+    lines += ["", "Neither alternative removes the clustering. In July, "
+              f"{scarce[7][0]} of the {n_north} northern nodes have long-period swell (at least {E.MIN_PERIOD:g} s) "
+              f"at fewer than {100 - E.EVENT_PCT:g}% of the time steps, against {scarce[1][0]} in January. "
+              f"The median share is {100 * scarce[7][1]:.0f}% in July and {100 * scarce[1][1]:.0f}% in January. "
+              "So no threshold can give July as many events as January while the period limit holds."]
     text = "\n".join(lines) + "\n"
     (RESULTS / "04_event_summary.md").write_text(text)
     print(text)

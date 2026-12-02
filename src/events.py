@@ -122,6 +122,45 @@ def monthly_thresholds(height, months, pct=EVENT_PCT):
     return thresholds
 
 
+def thresholds_long_period_only(height, period, months, pct=EVENT_PCT, min_period=MIN_PERIOD):
+    """
+    Alternative B (not used): the percentile of the long-period heights only.
+
+    The threshold is the `pct` percentile of the heights at time steps with a
+    period of at least `min_period`. Kept to document a tested alternative:
+    where long-period swell is rare, as in the northern summer, 5% of few
+    values are even fewer events, so the seasonal clustering grows.
+    """
+    with np.errstate(invalid="ignore"):
+        long_height = np.where(period >= min_period, height, np.nan)
+    return monthly_thresholds(long_height, months, pct)
+
+
+def thresholds_equal_share(height, period, months, pct=EVENT_PCT, min_period=MIN_PERIOD):
+    """
+    Alternative C (not used): as many long-period exceedances as the percentile allows in every month.
+
+    Per node and month, the threshold is set among the long-period heights so
+    that the exceeding time steps are (100 - pct)% of all time steps of that
+    month, as with the height alone. Where long-period swell is present at
+    fewer time steps than that, every long-period step exceeds (threshold
+    -inf). Kept to document a tested alternative: it is the strongest attempt
+    to give every month the same number of events with the 10 s limit.
+    """
+    thresholds = np.full((12, height.shape[1]), np.nan, np.float32)
+    for month in range(1, 13):
+        rows = months == month
+        if not rows.any():
+            continue
+        with np.errstate(invalid="ignore"):
+            long_height = np.where(period[rows] >= min_period, height[rows], -np.inf)
+        long_height = np.where(np.isnan(long_height), -np.inf, long_height)
+        k = int(round(rows.sum() * (100 - pct) / 100))
+        ranked = -np.sort(-long_height, axis=0)          # largest first, -inf at the end
+        thresholds[month - 1] = ranked[min(k, ranked.shape[0] - 1)]
+    return thresholds
+
+
 def exceedances(height, period, thresholds, months, min_period=MIN_PERIOD):
     """
     True where the height is above the threshold of its month and the period is long enough.

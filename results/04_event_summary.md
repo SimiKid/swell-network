@@ -92,3 +92,15 @@ The row in bold is the rule used. Fewer than 2 per year means fewer than 42 even
 | 97.5 | 8 | 24 | 1,030,813 | 10.6 | 23 | 87 | 33% |
 | 97.5 | 10 | 24 | 895,704 | 9.4 | 68 | 212 | 33% |
 | 97.5 | 12 | 24 | 609,789 | 6.1 | 114 | 725 | 34% |
+
+## Alternative thresholds
+
+Northern events cluster in winter, because in the northern summer the largest swell at a node often has a period below 10 s. Two other thresholds were tested to see whether they remove this clustering. They are not used. An even spread would be 8.3% per month. The Hawaii node is node 948; south means a swell direction between 90 and 270 degrees.
+
+| Rule | Events | Northern events in January | Northern events in July | Nodes with fewer than 2 per year | Hawaii events June to August | of these from the south |
+|---|---|---|---|---|---|---|
+| used: 95th percentile of all heights | 1,422,891 | 12.7% | 3.2% | 168 | 11 | 18% |
+| B: 95th percentile of the long-period heights | 939,153 | 16.8% | 2.7% | 497 | 5 | 20% |
+| C: 5% of all time steps, chosen among long-period heights | 1,558,970 | 11.2% | 5.0% | 133 | 19 | 21% |
+
+Neither alternative removes the clustering. In July, 981 of the 1738 northern nodes have long-period swell (at least 10 s) at fewer than 5% of the time steps, against 128 in January. The median share is 4% in July and 55% in January. So no threshold can give July as many events as January while the period limit holds.

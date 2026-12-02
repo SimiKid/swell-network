@@ -62,6 +62,35 @@ def test_same_height_is_an_event_in_one_month_and_not_in_another():
     assert exceed[:, 0].tolist() == [False, True, False, False, False, True]
 
 
+def test_alternative_b_uses_long_period_heights_only():
+    months = np.ones(4, int)
+    height = np.array([[9], [1], [2], [3]], np.float32)
+    period = np.array([[6], [12], [12], [12]], np.float32)     # the 9 m have a short period
+    thr = E.thresholds_long_period_only(height, period, months, pct=50)
+    assert thr[0, 0] == pytest.approx(2.0)
+
+
+def test_alternative_c_gives_the_same_share_of_exceedances():
+    # 100 steps, 5% = 5 exceedances wanted; long periods at 20 steps
+    rng = np.random.default_rng(3)
+    months = np.ones(100, int)
+    height = rng.uniform(0, 5, (100, 1)).astype(np.float32)
+    period = np.full((100, 1), 8.0, np.float32)
+    period[rng.choice(100, 20, replace=False)] = 12.0
+    thr = E.thresholds_equal_share(height, period, months, pct=95)
+    assert E.exceedances(height, period, thr, months).sum() == 5
+
+
+def test_alternative_c_takes_every_long_step_when_there_are_too_few():
+    months = np.ones(100, int)
+    height = np.ones((100, 1), np.float32)
+    period = np.full((100, 1), 8.0, np.float32)
+    period[[10, 20]] = 12.0                                     # only 2 long-period steps, 5 wanted
+    thr = E.thresholds_equal_share(height, period, months, pct=95)
+    assert np.isneginf(thr[0, 0])
+    assert E.exceedances(height, period, thr, months).sum() == 2
+
+
 # ---- exceedances and episodes -----------------------------------------------------------------
 
 def test_short_period_is_not_an_exceedance():
