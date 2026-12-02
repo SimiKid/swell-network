@@ -14,7 +14,9 @@ is tested against thresholds found from the other 19. The method is explained
 in `src/links.py`. The step needs the events of step 4.
 
 The filters for swell speed and direction are Milestone 5. This step reports
-the share of links whose distance and delay fit swell speeds only as a check.
+the share of links whose distance and delay fit swell speeds only as a check,
+and compares the speed of the links with the group speed of the peak wave
+period that was measured at the events.
 
 Usage, from the repository root:
   python pipeline/05_build_links.py
@@ -28,7 +30,8 @@ inside the year.
 Writes:
   data/processed/links.nc              one row per significant link, the tested nodes, the thresholds
   results/05_link_summary.md           counts, thresholds per group, delays, speeds, comparison with one threshold
-  results/05_distance_vs_delay.png     distance against delay of the significant links, with swell speeds
+  results/05_distance_vs_delay.png     distance against delay of the significant links, with the group speeds
+                                       of the periods measured at the events
   results/05_links_per_node.png        maps of the outgoing and incoming links per node
   results/05_links_example.png         links from a storm-track node and links into Hawaii
   results/05_chance_distribution.png   link measure of the real pairs and of the shifted pairs
@@ -48,7 +51,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import links as L  # noqa: E402
 from src.era5 import RESULTS  # noqa: E402
-from src.events import STEP_HOURS, event_matrix, load_events, node_columns  # noqa: E402
+from src.events import MIN_PERIOD, STEP_HOURS, event_matrix, load_events, node_columns  # noqa: E402
 from src.geo import gc_km  # noqa: E402
 from src.masks import load_masks, node_table  # noqa: E402
 from src.network import FEASIBILITY_SPEED_RANGE, group_speed_km_day  # noqa: E402
@@ -81,6 +84,8 @@ def main():
     masks = load_masks()
     nodes = node_table(masks)
     events, thresholds_events, times = load_events()
+    if "peak_period" not in events or events.peak_period.isna().all():
+        sys.exit("events.nc holds no peak wave period. Run pipeline/04_build_events.py again.")
     n_all = np.bincount(events.node_id, minlength=len(nodes))
     tested = np.flatnonzero(n_all >= L.MIN_EVENTS)
     M = len(tested)
@@ -174,6 +179,10 @@ def main():
     fit_ref = fits_speed(gc_km(lat[ni], lon[ni], lat[nj], lon[nj]), lag[ni, nj] / L.STEPS_PER_DAY)
     far = lag_days >= 1
     speed = dist[far] / lag_days[far]
+    # The swell that was measured: the peak wave period at the events sets the speed of their energy.
+    peak = events.peak_period.dropna().to_numpy()
+    peak_median, peak_high = np.percentile(peak, [50, 99])
+    km_day_per_s = float(group_speed_km_day(1.0))            # the group speed grows in proportion to the period
     reciprocal = sig & sig.T
     out_deg, in_deg = sig.sum(1), sig.sum(0)
     south = lat < -L.BAND_LIMIT_DEG
@@ -232,8 +241,16 @@ def main():
     ]
     if far.any():
         lines.append(f"- Implied speed of links with a delay of 1 day or more: median {np.median(speed):,.0f} km per day, "
-                     f"middle half {np.percentile(speed, 25):,.0f} to {np.percentile(speed, 75):,.0f}. "
-                     "Swell of 12 to 20 s travels 810 to 1,350 km per day.")
+                     f"middle half {np.percentile(speed, 25):,.0f} to {np.percentile(speed, 75):,.0f}.")
+        needed = np.median(speed) / km_day_per_s
+        lines += [
+            f"- Group speed at the peak wave period of the events: {group_speed_km_day(peak_median):,.0f} km per day "
+            f"at the median ({peak_median:.1f} s) and {group_speed_km_day(peak_high):,.0f} km per day at the 99th "
+            f"percentile ({peak_high:.1f} s).",
+            f"- Swell would need a period of {needed:.1f} s to travel at the median speed of these links. "
+            f"{100 * np.mean(peak >= needed):.2f}% of the events have a peak period that long. Step 6 compares "
+            "every link with the peak period of its own events.",
+        ]
     lines += [
         "",
         "## Thresholds and links per band combination",
@@ -308,14 +325,17 @@ def main():
     fig, ax = plt.subplots(figsize=(8, 5.2))
     hb = ax.hexbin(lag_days, dist, gridsize=(56, 40), bins="log", cmap="viridis", mincnt=1)
     x = np.linspace(0, L.MAX_LAG_DAYS, 50)
-    for period, style in ((10, ":"), (14, "--"), (20, "-.")):
+    for period, style, name in ((MIN_PERIOD, ":", "period limit of the events"),
+                                (peak_median, "--", "median peak period of the events"),
+                                (peak_high, "-.", "99th percentile of the peak period")):
         v = group_speed_km_day(period)
-        ax.plot(x, v * x, style, color="#d62728", lw=1.2, label=f"{period} s swell ({v:,.0f} km/day)")
+        ax.plot(x, v * x, style, color="#d62728", lw=1.2, label=f"{name}, {period:.1f} s ({v:,.0f} km/day)")
     ax.set_ylim(0, np.percentile(dist, 99.5) * 1.05)
     ax.set_xlabel("delay (days)")
     ax.set_ylabel("great-circle distance (km)")
     ax.set_title("Significant links: distance against delay", loc="left")
-    ax.legend(frameon=False, fontsize=8, loc="upper left")
+    ax.legend(fontsize=8, loc="lower right", facecolor="white", framealpha=0.9, edgecolor="none",
+              title="group speed of swell", title_fontsize=8)
     fig.colorbar(hb, ax=ax, label="links")
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
