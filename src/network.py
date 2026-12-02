@@ -60,6 +60,15 @@ can lie outside the speed range that the filter allows with its tolerance.
 The flag `short_lag` marks the links with a travel time of 12 h or less,
 where the tolerance is as long as the travel time or half of it and the
 speed filter says little.
+
+Each link also carries the peak wave period of the target events that it
+counted (`peak_period_s`) and `speed_ratio`: its speed divided by the group
+speed of that period. A ratio of 1 means that the delay is the travel time of
+the swell that was measured at the target. The speed filter cannot show
+this. It only asks whether some swell between 10 s and 25 s could have made
+the trip, and every link that is left passes that test by construction. The
+mean swell period of the same events is kept as `mean_period_s`; it is
+shorter than the peak period and is not the period that sets the speed.
 """
 import numpy as np
 import pandas as pd
@@ -217,7 +226,7 @@ def land_on_paths_chunked(lat1, lon1, lat2, lon2, category, grid_lat, grid_lon, 
 # ---- 3. direction ------------------------------------------------------------------------------
 
 def matched_directions(events, sources, targets, windows, n_steps, tol=TOLERANCE_STEPS,
-                       min_lag=MIN_LAG_STEPS, max_lag=MAX_LAG_STEPS):
+                       min_lag=MIN_LAG_STEPS, max_lag=MAX_LAG_STEPS, mean_of=()):
     """
     Swell direction at the target, from the target events that the link counted.
 
@@ -233,6 +242,11 @@ def matched_directions(events, sources, targets, windows, n_steps, tol=TOLERANCE
     vector (1 when all matched directions agree, near 0 when they scatter)
     and the number of matched events. A missing direction affects only the
     links whose matched events include it.
+
+    `mean_of` names further columns of the event table, for example
+    `peak_period`. For each of them the mean over the matched events that
+    have a value is returned as well, as a dictionary in a fourth result. A
+    link whose matched events all lack the value gets NaN.
     """
     sources, targets, windows = (np.asarray(a) for a in (sources, targets, windows))
     n_nodes = int(max(events.node_id.max(), sources.max(), targets.max())) + 1
@@ -244,6 +258,9 @@ def matched_directions(events, sources, targets, windows, n_steps, tol=TOLERANCE
     sin_sum = np.zeros(len(sources))
     cos_sum = np.zeros(len(sources))
     n_matched = np.zeros(len(sources), np.int64)
+    extra = {name: events[name].to_numpy(float)[order] for name in mean_of}
+    extra_sum = {name: np.zeros(len(sources)) for name in mean_of}
+    extra_n = {name: np.zeros(len(sources)) for name in mean_of}
     link_order = np.argsort(sources, kind="stable")
     src_bounds = np.searchsorted(sources[link_order], np.arange(n_nodes + 1))
     for i in range(n_nodes):
@@ -267,12 +284,21 @@ def matched_directions(events, sources, targets, windows, n_steps, tol=TOLERANCE
         sin_sum[rows] = np.bincount(h_link, weights=np.sin(rad_all[h_idx]), minlength=rows.size)
         cos_sum[rows] = np.bincount(h_link, weights=np.cos(rad_all[h_idx]), minlength=rows.size)
         n_matched[rows] = np.bincount(h_link, minlength=rows.size)
+        for name, values in extra.items():
+            v = values[h_idx]
+            have = np.isfinite(v)
+            extra_sum[name][rows] = np.bincount(h_link[have], weights=v[have], minlength=rows.size)
+            extra_n[name][rows] = np.bincount(h_link[have], minlength=rows.size)
     with np.errstate(invalid="ignore", divide="ignore"):
         mean_dir = np.degrees(np.arctan2(sin_sum, cos_sum)) % 360
         length = np.hypot(sin_sum, cos_sum) / n_matched
     mean_dir[n_matched == 0] = np.nan
     length[n_matched == 0] = np.nan
-    return mean_dir, length, n_matched
+    if not mean_of:
+        return mean_dir, length, n_matched
+    with np.errstate(invalid="ignore", divide="ignore"):
+        means = {name: np.where(extra_n[name] > 0, extra_sum[name] / extra_n[name], np.nan) for name in mean_of}
+    return mean_dir, length, n_matched, means
 
 
 def direction_ok(mean_dir, expected, tol_deg=DIRECTION_TOL_DEG):

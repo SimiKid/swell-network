@@ -219,6 +219,32 @@ def test_missing_direction_affects_only_its_own_link():
     assert n[0] == 1 and mean_dir[0] == pytest.approx(90)
 
 
+def test_mean_of_another_event_column_over_the_matched_events():
+    # node 1 follows node 0 twice, with peak periods of 14 and 16 s; its third event is unrelated
+    events = pd.DataFrame({"node_id": [0, 0, 1, 1, 1], "step": [10, 50, 14, 54, 80],
+                           "direction": [0, 0, 300, 300, 180], "peak_period": [12.0, 12.0, 14.0, 16.0, 30.0]})
+    mean_dir, length, n, means = W.matched_directions(events, [0], [1], [4], n_steps=100, mean_of=("peak_period",))
+    assert n[0] == 2 and mean_dir[0] == pytest.approx(300)
+    assert means["peak_period"][0] == pytest.approx(15.0)       # the period at the target, not at the source
+
+
+def test_mean_ignores_missing_values_and_is_missing_when_all_are():
+    # 2025 has no peak period: such events are left out of the mean, not counted as zero
+    events = pd.DataFrame({"node_id": [0, 0, 1, 1, 2], "step": [10, 50, 14, 54, 14],
+                           "direction": [0, 0, 300, 300, 90], "peak_period": [12.0, 12.0, 14.0, np.nan, np.nan]})
+    _, _, n, means = W.matched_directions(events, [0, 0], [1, 2], [4, 4], n_steps=100, mean_of=("peak_period",))
+    assert n.tolist() == [2, 1]
+    assert means["peak_period"][0] == pytest.approx(14.0) and np.isnan(means["peak_period"][1])
+
+
+def test_speed_ratio_is_one_for_swell_that_travels_at_its_group_speed():
+    # 15 s swell covers 1,012 km per day; a link of that distance and one day has a ratio of 1
+    speed = W.group_speed_km_day(15.0)
+    assert speed == pytest.approx(1011.9, abs=0.5)
+    assert (2 * speed / 2) / W.group_speed_km_day(15.0) == pytest.approx(1.0)
+    assert W.group_speed_km_day(14.0) / W.group_speed_km_day(12.0) == pytest.approx(14 / 12)   # linear in the period
+
+
 def test_direction_filter_tolerance():
     ok = W.direction_ok(np.array([300.0, 300.0, 300.0]), np.array([330.0, 344.0, 346.0]))
     assert ok.tolist() == [True, True, False]

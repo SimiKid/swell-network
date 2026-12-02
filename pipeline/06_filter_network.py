@@ -15,6 +15,12 @@ filter looked at and one flag per filter. The network is the set of links
 that pass all three filters; `load_network` returns it by default and other
 combinations on request.
 
+The speed filter only asks whether some swell could have made the trip. The
+step therefore also compares the speed of every edge with the group speed of
+the peak wave period that was measured at its own target events. This
+comparison is the evidence that the delays are travel times of swell, and the
+summary reports where it holds and where it does not.
+
 Usage, from the repository root:
   python pipeline/06_filter_network.py
 
@@ -55,6 +61,11 @@ SPEED_VARIANTS = {"{:,.0f} to {:,.0f} km/day (feasibility study)".format(*W.FEAS
 LAND_VARIANTS = (0.0, 500.0, np.inf)
 DIRECTION_VARIANTS = (30.0, 60.0, np.inf)
 
+# An edge counts as consistent with its swell when its speed is within this share of the group speed.
+RATIO_TOL = 0.2
+# The period that the report first compared the link speeds with. The summary states whether it occurs.
+LONG_PERIOD_S = 20.0
+
 # Coasts of the example figure (target positions; the nearest tested node is used).
 COASTS = (("Hawaii (north shore)", 22.0, 202.0), ("California", 36.0, 236.0),
           ("central Chile", -34.0, 286.0), ("eastern Australia", -34.0, 152.0))
@@ -86,9 +97,18 @@ def main():
     land_km, leaves = W.land_on_paths_chunked(lat[src], lon[src], lat[tgt], lon[tgt], masks.category.values,
                                               masks.latitude.values, masks.longitude.values)
     print(f"Land along {n0:,} paths: {time.time() - start:.0f} s")
+    if "peak_period" not in events or events.peak_period.isna().all():
+        sys.exit("events.nc holds no peak wave period. Run pipeline/04_build_events.py again.")
     start = time.time()
-    mean_dir, dir_len, n_matched = W.matched_directions(events, src, tgt, window, n_steps=len(times))
-    print(f"Directions of {n0:,} links: {time.time() - start:.0f} s")
+    mean_dir, dir_len, n_matched, means = W.matched_directions(events, src, tgt, window, n_steps=len(times),
+                                                              mean_of=("peak_period", "period"))
+    print(f"Directions and periods of {n0:,} links: {time.time() - start:.0f} s")
+    # the speed of the link against the group speed of the swell that its target events measured
+    peak_period, mean_period = means["peak_period"], means["period"]
+    speed = dist / (lag / W.STEPS_PER_DAY)
+    with np.errstate(invalid="ignore"):
+        speed_ratio = speed / W.group_speed_km_day(peak_period)
+        ratio_mean_period = speed / W.group_speed_km_day(mean_period)
     expected = W.bearing_deg(lat[tgt], lon[tgt], lat[src], lon[src])     # from the target towards the source
     diff_from = W.angle_diff_deg(mean_dir, expected)
 
@@ -113,7 +133,8 @@ def main():
     table = pd.DataFrame({
         "source": src, "target": tgt, "q": links.q.to_numpy(),
         "lag_steps": lag, "lag_h": links.lag_h.to_numpy(), "window_steps": window,
-        "distance_km": dist, "speed_km_day": dist / lag_days,
+        "distance_km": dist, "speed_km_day": speed,
+        "peak_period_s": peak_period, "mean_period_s": mean_period, "speed_ratio": speed_ratio,
         "direction_deg": mean_dir, "bearing_to_source_deg": expected,
         "direction_diff_deg": diff_from, "direction_spread": 1 - dir_len,
         "matched_events": n_matched, "land_km": land_km, "leaves_box": leaves, "short_lag": short_lag,
@@ -144,6 +165,75 @@ def main():
     near_share = 100 * np.nanmean(diff_from[sl] <= W.DIRECTION_TOL_DEG)     # swell from the source
     far_share = 100 * np.nanmean(diff_from[sl] >= opposite)                 # swell from the opposite side
 
+    # ---- speed of the edges against the swell of their events -----------------------------------
+    band = latitude_band(lat)             # the bands of the link step: 0 north, 1 tropics, 2 south
+    tropics_src, tropics_tgt = band[src] == 1, band[tgt] == 1
+    day = lag >= W.STEPS_PER_DAY
+    ratio_rows = (
+        ("all edges", final),
+        (f"travel time of {W.SHORT_LAG_STEPS * STEP_HOURS} h or less (`short_lag`)", final & short_lag),
+        ("travel time of 1 day or more", final & day),
+        ("travel time of 2 days or more", final & (lag >= 2 * W.STEPS_PER_DAY)),
+        ("travel time of 4 days or more", final & (lag >= 4 * W.STEPS_PER_DAY)),
+        ("1 day or more, mid-latitudes -> tropics", final & day & ~tropics_src & tropics_tgt),
+        ("1 day or more, mid-latitudes -> mid-latitudes", final & day & ~tropics_src & ~tropics_tgt),
+        ("1 day or more, tropics -> tropics", final & day & tropics_src & tropics_tgt),
+    )
+
+    def ratio_line(name, mask, ratio=None):
+        r = (speed_ratio if ratio is None else ratio)[mask]
+        r = r[np.isfinite(r)]
+        if not r.size:
+            return f"| {name} | 0 | | | |"
+        q1, med, q3 = np.percentile(r, [25, 50, 75])
+        return (f"| {name} | {r.size:,} | {med:.2f} | {q1:.2f} to {q3:.2f} | "
+                f"{100 * np.mean(np.abs(r - 1) <= RATIO_TOL):.0f}% |")
+
+    have_period = final & np.isfinite(peak_period)
+    early_days = (lag / W.STEPS_PER_DAY - dist / W.group_speed_km_day(peak_period))[have_period & day]
+    slow = lag >= 2 * W.STEPS_PER_DAY
+    event_peak = float(events.peak_period.median())
+    speed_lines = [
+        "## Speed of the edges against the swell of their events",
+        "",
+        "The speed filter keeps a link when some swell between "
+        f"{W.MIN_PERIOD_S:g} s and {W.MAX_PERIOD_S:g} s could have made the trip. That the edges lie inside this "
+        "range is therefore true by construction and shows nothing. The test that is left is the period that was "
+        "measured: each edge is compared with the group speed of the peak wave period `pp1d` at the target events "
+        "that it counted (column `peak_period_s`). The ratio of the two speeds is the column `speed_ratio`; 1 means "
+        "that the delay is the travel time of that swell.",
+        "",
+        f"- Peak period of the counted target events, per edge: median {np.nanmedian(peak_period[final]):.1f} s, "
+        f"middle half {np.nanpercentile(peak_period[final], 25):.1f} to "
+        f"{np.nanpercentile(peak_period[final], 75):.1f} s, largest {np.nanmax(peak_period[final]):.1f} s. Edges "
+        f"whose peak period reaches {LONG_PERIOD_S:g} s: {int((peak_period[final] >= LONG_PERIOD_S).sum()):,}. "
+        f"Edges without a value (all counted events in the year without `pp1d`): "
+        f"{int((final & ~np.isfinite(peak_period)).sum()):,}.",
+        f"- Group speed at the median peak period of all events ({event_peak:.1f} s): "
+        f"{W.group_speed_km_day(event_peak):,.0f} km per day. Median speed of the edges with a travel time of 1 day "
+        f"or more: {np.median(speed[final & day]):,.0f} km per day.",
+        "",
+        f"| Edges | With a peak period | Speed ratio, median | Middle half | Within {100 * RATIO_TOL:.0f}% of 1 |",
+        "|---|---|---|---|---|",
+        *(ratio_line(name, mask) for name, mask in ratio_rows),
+        ratio_line("all edges, with the mean swell period `mpts` in place of the peak period", final,
+                   ratio_mean_period),
+        "",
+        f"- Edges with a travel time of 1 day or more arrive {-np.median(early_days):.2f} days earlier in the median "
+        "than swell of their peak period would (travel time minus distance over group speed).",
+        "- The mean swell period is shorter than the peak period, so it gives a lower group speed and a ratio that "
+        "is further from 1. It is not the period that sets the speed of the energy, and it is not used.",
+        f"- The speed filter does not make this result: the median speed of the links with a travel time of 2 days "
+        f"or more is {np.median(speed[slow]):,.0f} km per day before the filters, "
+        f"{np.median(speed[slow & pass_speed]):,.0f} after the speed filter and "
+        f"{np.median(speed[slow & final]):,.0f} in the network.",
+        "- A ratio above 1 means that the events at the target follow those at the source sooner than swell of the "
+        "measured period can travel. A storm that moves towards the target, or that covers source and target one "
+        "after the other, shortens the delay in this way. Edges with a ratio far above 1 are therefore candidates "
+        "for storm motion, and `speed_ratio` is the column to screen them with.",
+        "",
+    ]
+
     # ---- summary --------------------------------------------------------------------------------
     out_deg = np.bincount(edges.source, minlength=len(nodes))[tested]
     in_deg = np.bincount(edges.target, minlength=len(nodes))[tested]
@@ -153,7 +243,6 @@ def main():
         return int(np.isin(code, back).sum()) // 2
 
     recip = reciprocal_pairs(final)
-    band = latitude_band(lat)             # the bands of the link step: 0 north, 1 tropics, 2 south
     cross = band[edges.source] + band[edges.target] == 2      # north <-> south
     cross &= band[edges.source] != 1
     too_fast = edges.speed_km_day > W.SPEED_RANGE[1]
@@ -206,6 +295,7 @@ def main():
         + ("The data therefore confirm \"coming from\", which the filter uses." if near_share > far_share else
            "WARNING: the data favour \"travelling to\". Check the filter."),
         "",
+        *speed_lines,
         "## Sensitivity to the filter constants",
         "",
         "One constant is changed at a time. The row in bold is the network.",
@@ -294,14 +384,18 @@ def main():
                        extent=(0, 14.5, 0, ymax))
         for period, style in ((W.MIN_PERIOD_S, ":"), (W.MAX_PERIOD_S, "--")):
             v = W.group_speed_km_day(period)
-            ax.plot(x, v * x, style, color="#d62728", lw=1.3, label=f"{period:g} s swell ({v:,.0f} km/day)")
+            ax.plot(x, v * x, style, color="#d62728", lw=1.3,
+                    label=f"speed filter: {period:g} s swell ({v:,.0f} km/day)")
+        v = W.group_speed_km_day(event_peak)
+        ax.plot(x, v * x, "-", color="white", lw=1.6,
+                label=f"median peak period of the events, {event_peak:.1f} s ({v:,.0f} km/day)")
         ax.set_ylim(0, ymax)
         ax.set_xlabel("travel time (days)")
         ax.set_title(title, loc="left")
         for side in ("top", "right"):
             ax.spines[side].set_visible(False)
     axes[0].set_ylabel("great-circle distance (km)")
-    axes[0].legend(frameon=False, fontsize=8, loc="upper left")
+    axes[0].legend(fontsize=8, loc="upper left", facecolor="#bdbdbd", framealpha=0.9, edgecolor="none")
     fig.colorbar(hb, ax=axes, shrink=0.85, label="links")
     fig.savefig(RESULTS / "06_filter_steps.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
