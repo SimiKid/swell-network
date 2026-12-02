@@ -85,8 +85,9 @@ def main():
     mean_dir = np.full(len(links), np.nan)
     dir_len = np.full(len(links), np.nan)
     n_matched = np.zeros(len(links), np.int64)
-    mean_dir[cand], dir_len[cand], n_matched[cand] = W.matched_directions(events, src[cand], tgt[cand], lag[cand],
-                                                                         n_steps=len(times))
+    window = links.window_steps.to_numpy().astype(int)
+    mean_dir[cand], dir_len[cand], n_matched[cand] = W.matched_directions(events, src[cand], tgt[cand],
+                                                                         window[cand], n_steps=len(times))
     print(f"Directions of {len(cand):,} links: {time.time() - start:.0f} s")
     expected = W.bearing_deg(lat[tgt], lon[tgt], lat[src], lon[src])     # from the target towards the source
     diff_from = W.angle_diff_deg(mean_dir, expected)
@@ -125,8 +126,16 @@ def main():
     n0 = len(links)
     out_deg = np.bincount(edges.source, minlength=len(nodes))[tested]
     in_deg = np.bincount(edges.target, minlength=len(nodes))[tested]
-    pairs = set(zip(edges.source, edges.target))
-    recip = sum((t, s) in pairs for s, t in pairs) // 2
+    def reciprocal_pairs(mask):
+        code = src[mask].astype(np.int64) * len(nodes) + tgt[mask]
+        back = tgt[mask].astype(np.int64) * len(nodes) + src[mask]
+        return int(np.isin(code, back).sum()) // 2
+
+    recip = reciprocal_pairs(final)
+    band = np.where(lat > 20, 0, np.where(lat < -20, 2, 1))
+    cross = band[edges.source] + band[edges.target] == 2      # north <-> south
+    cross &= band[edges.source] != 1
+    too_fast = edges.speed_km_day > W.SPEED_RANGE[1]
     region_name = {k: REGIONS[k] for k in range(1, len(REGIONS))}
     lines = [
         "# Swell network",
@@ -206,7 +215,19 @@ def main():
         f"{edges.speed_km_day[edges.lag_h >= 24].median():,.0f} km per day.",
         f"- Direction difference: median {edges.direction_diff_deg.median():.0f} degrees. "
         f"Matched events per edge: median {edges.matched_events.median():.0f}.",
-        f"- Weight q: median {edges.q.median():.3f}.",
+        f"- Weight q: median {edges.q.median():.3f}. By distance: "
+        + ", ".join(f"{lo:,} to {hi:,} km {edges.q[(edges.distance_km >= lo) & (edges.distance_km < hi)].median():.2f}"
+                    for lo, hi in ((0, 1000), (1000, 3000), (3000, 6000), (6000, 20000))
+                    if ((edges.distance_km >= lo) & (edges.distance_km < hi)).any())
+        + ". q falls with distance, so measures built on q favour near neighbours.",
+        f"- Edges whose distance over travel time exceeds the group speed of {W.MAX_PERIOD_S:g} s swell "
+        f"({W.SPEED_RANGE[1]:,.0f} km/day): {100 * too_fast.mean():.1f}%. They pass only through the tolerance of one "
+        "time step on short travel times.",
+        f"- Spread of the matched directions (1 - mean resultant length): median "
+        f"{edges.direction_spread.median():.2f}, 90th percentile {edges.direction_spread.quantile(0.9):.2f}.",
+        f"- Pairs with edges in both directions after each filter: significant {reciprocal_pairs(np.ones(n0, bool)):,}, "
+        f"speed {reciprocal_pairs(ok_speed):,}, land {reciprocal_pairs(ok_land):,}, direction {recip:,}.",
+        f"- Edges between the hemispheres (north of 20 N <-> south of 20 S): {int(cross.sum()):,}.",
         "",
         "| Region of the source | Edges | Region of the target | Edges |",
         "|---|---|---|---|",

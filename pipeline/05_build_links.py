@@ -7,7 +7,9 @@ events at i after a delay of 6 hours to 14 days, finds the delay where this
 happens most often and tests the result against chance. The chance values
 come from the same scan with the events shifted by whole years, which keeps
 the season of every event. A link is significant when it is above the 99.9th
-percentile of the chance values of pairs with similar event numbers. The
+percentile of the chance values of pairs in the same latitude bands and with
+similar event numbers. The summary shows that this holds the nominal rate of
+chance links in every combination of bands. The
 method is explained in `src/links.py`. The step needs the events of step 4.
 
 The filters for swell speed and direction are Milestone 5. This step reports
@@ -16,7 +18,8 @@ the share of links whose distance and delay fit swell speeds only as a check.
 Usage, from the repository root:
   python pipeline/05_build_links.py
 
-Runs for about 10 minutes (one scan for the real events and 20 for the shifts).
+Runs for about 12 minutes (one scan for the real events, 20 for the shifts and 2 for the
+calibration check).
 
 Writes:
   data/processed/links.nc              one row per significant link, the tested nodes, the thresholds
@@ -61,13 +64,12 @@ def nearest_node(nodes, position):
     return int(np.argmin(gc_km(nodes.latitude.to_numpy(), nodes.longitude.to_numpy(), *position)))
 
 
-def group_rows(groups, edges, tail, q, sig):
-    rows = []
-    for g in range(len(edges) - 1):
-        mask = groups == g
-        rows.append({"group": g, "lo": edges[g], "hi": edges[g + 1], "pairs": int(mask.sum()),
-                     "threshold": float(tail[g]), "links": int(sig[mask].sum())})
-    return rows
+# Shifts whose chance values are scanned once more after the thresholds are known, to show that
+# the thresholds hold the nominal rate in every band combination. They are shifts of the
+# threshold set itself, so this checks the stratification, not out-of-sample behaviour.
+CHECK_SHIFTS = (7, 13)
+
+COMBOS = [f"{a} -> {b}" for a in L.BANDS for b in L.BANDS]
 
 
 def main():
@@ -78,40 +80,55 @@ def main():
     n_all = np.bincount(events.node_id, minlength=len(nodes))
     tested = np.flatnonzero(n_all >= L.MIN_EVENTS)
     M = len(tested)
+    lat = nodes.latitude.to_numpy()[tested]
+    lon = nodes.longitude.to_numpy()[tested]
     print(f"{M} of {len(nodes)} nodes have at least {L.MIN_EVENTS} events and are tested.")
 
     E = event_matrix(events, len(times), len(nodes))[:, tested].astype(np.float32)
     start = time.time()
-    q, lag = L.lag_scan(E, E)
-    t_scan = time.time() - start
-    print(f"Scan of the real events: {t_scan:.0f} s")
+    q, lag, window = L.lag_scan(E, E, return_window=True)
+    print(f"Scan of the real events: {time.time() - start:.0f} s")
 
-    groups, edges = L.pair_groups(n_all[tested])
-    tail = L.ChanceTail(groups, n_scans=len(L.SHIFT_YEARS))
-    single = np.zeros_like(groups)
+    groups, edges = L.pair_groups(n_all[tested], latitude=lat)
+    groups_count, _ = L.pair_groups(n_all[tested])           # event number only, for the comparison
+    single = np.zeros_like(groups_count)
     np.fill_diagonal(single, -1)
-    tail_one = L.ChanceTail(single, n_scans=len(L.SHIFT_YEARS))
+    tails = {name: L.ChanceTail(g, n_scans=len(L.SHIFT_YEARS))
+             for name, g in (("bands", groups), ("count", groups_count), ("one", single))}
     plotted = None
     for k in L.SHIFT_YEARS:
         start = time.time()
         q_chance, _ = L.lag_scan(E, L.shift_years(E, k))
-        tail.add(q_chance)
-        tail_one.add(q_chance)
+        for tail in tails.values():
+            tail.add(q_chance)
         if k == PLOTTED_SHIFT:
             plotted = q_chance[groups >= 0]
         print(f"  chance scan, shift {k:2d} years: {time.time() - start:.0f} s")
-    thr = tail.thresholds()
-    thr_one = tail_one.thresholds()
+    thr = tails["bands"].thresholds()
+    thr_count = tails["count"].thresholds()
+    thr_one = tails["one"].thresholds()
     sig = L.significance(q, groups, thr)
+    sig_count = L.significance(q, groups_count, thr_count)
     sig_one = L.significance(q, single, thr_one)
-    del q_chance
 
-    links = L.links_table(q, lag, sig, tested, groups, thr)
+    links = L.links_table(q, lag, sig, tested, groups, thr, window=window)
     L.write_links(links, tested, thr, edges)
 
+    # ---- calibration per band combination -------------------------------------------------------
+    combo = (groups // L.N_GROUPS).astype(int)
+    combo[groups < 0] = -1
+    rate = {name: np.zeros(9) for name in ("bands", "count")}
+    for k in CHECK_SHIFTS:
+        q_chance, _ = L.lag_scan(E, L.shift_years(E, k))
+        s_bands = L.significance(q_chance, groups, thr)
+        s_count = L.significance(q_chance, groups_count, thr_count)
+        for c in range(9):
+            sel = combo == c
+            rate["bands"][c] += s_bands[sel].mean() / len(CHECK_SHIFTS)
+            rate["count"][c] += s_count[sel].mean() / len(CHECK_SHIFTS)
+    del q_chance
+
     # ---- checks ---------------------------------------------------------------------------------
-    lat = nodes.latitude.to_numpy()[tested]
-    lon = nodes.longitude.to_numpy()[tested]
     off = groups >= 0
     n_pairs = int(off.sum())
     i, j = np.nonzero(sig)
@@ -132,7 +149,7 @@ def main():
     speed = dist[far] / lag_days[far]
     reciprocal = sig & sig.T
     out_deg, in_deg = sig.sum(1), sig.sum(0)
-    south = lat < -20
+    south = lat < -L.BAND_LIMIT_DEG
     max_lag = L.max_lag_steps()
 
     lines = [
@@ -149,15 +166,16 @@ def main():
         f"- Chance values: the same scan with the events of the target node shifted by 1 to "
         f"{L.SHIFT_YEARS[-1]} whole years ({len(L.SHIFT_YEARS)} scans, {n_pairs * len(L.SHIFT_YEARS):,} values). "
         "No random numbers are used.",
-        f"- Threshold: {L.SIG_PCT}th percentile of the chance values, separately in {L.N_GROUPS} groups of pairs "
-        "with similar sqrt(n_i n_j).",
-        f"- Time: {t_scan:.0f} s per scan.",
+        f"- Threshold: {L.SIG_PCT}th percentile of the chance values, separately in "
+        f"{int(groups.max()) + 1} groups: 9 combinations of the latitude bands of source and target "
+        f"(north of {L.BAND_LIMIT_DEG:g} N, tropics, south of {L.BAND_LIMIT_DEG:g} S), each split into "
+        f"{L.N_GROUPS} groups of equal size by sqrt(n_i n_j).",
         "",
         "## Counts",
         "",
         f"- Significant links: {len(links):,} of {n_pairs:,} ordered pairs ({100 * len(links) / n_pairs:.2f}%).",
         f"- Expected by chance at the {L.SIG_PCT}th percentile: about {n_pairs * (100 - L.SIG_PCT) / 100:,.0f} "
-        f"({100 - L.SIG_PCT:.1f}% of the pairs).",
+        f"({100 - L.SIG_PCT:.1f}% of the pairs, in every band combination; see the calibration below).",
         f"- Links in both directions (i -> j and j -> i): {int(reciprocal.sum()) // 2:,} pairs.",
         f"- Outgoing links per tested node: median {np.median(out_deg):.0f}, max {out_deg.max()}, "
         f"without any {int((out_deg == 0).sum())}.",
@@ -170,7 +188,10 @@ def main():
         f"- Delay of the significant links: median {np.median(lag_days):.2f} days, "
         f"middle half {np.percentile(lag_days, 25):.2f} to {np.percentile(lag_days, 75):.2f} days.",
         f"- At the shortest delay ({L.MIN_LAG_STEPS * 6} h): {100 * np.mean(lag[i, j] == L.MIN_LAG_STEPS):.1f}%. "
-        f"At the longest ({L.MAX_LAG_DAYS} days): {100 * np.mean(lag[i, j] == max_lag):.1f}%.",
+        f"At the longest ({L.MAX_LAG_DAYS} days): {100 * np.mean(lag[i, j] >= max_lag):.1f}%. "
+        f"Longest travel time: {lag[i, j].max() / L.STEPS_PER_DAY:.2f} days.",
+        f"- Travel time differs from the centre of the best window: {100 * np.mean(lag[i, j] != window[i, j]):.0f}% "
+        "of the links (by one time step).",
         f"- Distance of the significant links: median {np.median(dist):,.0f} km, "
         f"90th percentile {np.percentile(dist, 90):,.0f} km.",
         "",
@@ -185,24 +206,45 @@ def main():
                      "Swell of 12 to 20 s travels 810 to 1,350 km per day.")
     lines += [
         "",
-        "## Thresholds per group",
+        "## Thresholds and links per band combination",
         "",
-        "Groups of pairs by sqrt(n_i n_j), the geometric mean of the two event numbers.",
+        "Each combination has ten thresholds, one per group of sqrt(n_i n_j); the table gives their range.",
         "",
-        "| Group | sqrt(n_i n_j) | Pairs | Threshold | Links |",
+        "| Source -> target | Pairs | Thresholds | Links | Share significant |",
         "|---|---|---|---|---|",
     ]
-    for r in group_rows(groups, edges, thr, q, sig):
-        lines.append(f"| {r['group']} | {r['lo']:.0f} to {r['hi']:.0f} | {r['pairs']:,} | {r['threshold']:.3f} | {r['links']:,} |")
+    for c, name in enumerate(COMBOS):
+        sel = combo == c
+        t = thr[c * L.N_GROUPS:(c + 1) * L.N_GROUPS]
+        lines.append(f"| {name} | {int(sel.sum()):,} | {t.min():.3f} to {t.max():.3f} | {int(sig[sel].sum()):,} | "
+                     f"{100 * sig[sel].mean():.2f}% |")
     lines += [
         "",
-        "## Comparison with one threshold for all pairs",
+        "## Calibration: chance values above the threshold",
         "",
-        f"- One threshold: q > {thr_one[0]:.3f}, {int(sig_one.sum()):,} links.",
-        f"- Share of the links that start south of 20 S: {100 * south[i].mean():.0f}% with the thresholds per group, "
+        f"Share of the chance values of the shifts {', '.join(str(k) for k in CHECK_SHIFTS)} years that pass the "
+        f"thresholds, per band combination. The nominal rate is {100 - L.SIG_PCT:.1f}%. The second column uses the "
+        "thresholds by event number only, without the bands, as in the first version of this step.",
+        "",
+        "| Source -> target | With bands (used) | Event number only |",
+        "|---|---|---|",
+    ]
+    for c, name in enumerate(COMBOS):
+        lines.append(f"| {name} | {100 * rate['bands'][c]:.3f}% | {100 * rate['count'][c]:.3f}% |")
+    lines += [
+        "",
+        "## Comparison with simpler thresholds",
+        "",
+        f"- Thresholds by event number only ({L.N_GROUPS} groups): {int(sig_count.sum()):,} links.",
+        f"- One threshold for all pairs: q > {thr_one[0]:.3f}, {int(sig_one.sum()):,} links.",
+        f"- Share of the links that start south of {L.BAND_LIMIT_DEG:g} S: {100 * south[i].mean():.0f}% with the "
+        f"thresholds used, {100 * south[np.nonzero(sig_count)[0]].mean():.0f}% by event number only, "
         f"{100 * south[np.nonzero(sig_one)[0]].mean():.0f}% with one threshold "
         f"({100 * south.mean():.0f}% of the tested nodes lie there).",
     ]
+    cross = (combo == 2) | (combo == 6)
+    lines.append(f"- Links between the hemispheres (north <-> south): {int(sig[cross].sum()):,} with the thresholds "
+                 f"used, {int(sig_count[cross].sum()):,} by event number only.")
     text = "\n".join(lines) + "\n"
     (RESULTS / "05_link_summary.md").write_text(text)
     print(text)
