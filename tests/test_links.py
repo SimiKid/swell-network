@@ -195,6 +195,79 @@ def test_chance_tail_gives_the_exact_threshold():
     assert np.mean(pool >= thr) > 0.01                 # and it is the smallest such value
 
 
+def random_scans(n_scans, N=50, seed=3, n_groups=3):
+    """Random groups and independent chance values for `n_scans` scans."""
+    rng = np.random.default_rng(seed)
+    groups = rng.integers(0, n_groups, (N, N)).astype(np.int16)
+    np.fill_diagonal(groups, -1)
+    return groups, [rng.random((N, N)).astype(np.float32) for _ in range(n_scans)]
+
+
+def test_leave_one_out_thresholds_are_those_of_the_other_scans():
+    groups, scans = random_scans(6)
+    tail = L.ChanceTail(groups, n_scans=6, pct=99.0)
+    for q in scans:
+        tail.add(q)
+    held_out = tail.leave_one_out()
+    assert held_out.shape == (6, 3)
+    for s in range(6):
+        others = L.ChanceTail(groups, n_scans=5, pct=99.0)       # the same thresholds, made the direct way
+        for k, q in enumerate(scans):
+            if k != s:
+                others.add(q)
+        assert np.array_equal(held_out[s], others.thresholds())
+
+
+def test_count_above_counts_the_values_of_each_scan():
+    groups, scans = random_scans(6)
+    tail = L.ChanceTail(groups, n_scans=6, pct=99.0)
+    for q in scans:
+        tail.add(q)
+    held_out = tail.leave_one_out()
+    counts, exact = tail.count_above(held_out)
+    assert exact.all()
+    for s, q in enumerate(scans):
+        for g in range(3):
+            assert counts[s, g] == np.sum(q[groups == g] > held_out[s, g])
+    same, _ = tail.count_above(tail.thresholds())                # one threshold per group for all scans
+    assert same.sum(0).tolist() == [np.sum(np.concatenate([q[groups == g] for q in scans]) > tail.thresholds()[g])
+                                    for g in range(3)]
+
+
+def test_count_above_says_when_a_count_is_only_a_lower_limit():
+    groups, scans = random_scans(4)
+    tail = L.ChanceTail(groups, n_scans=4, pct=99.0)
+    for q in scans:
+        tail.add(q)
+    counts, exact = tail.count_above(np.zeros(3, np.float32))    # far below every kept value
+    assert not exact.any()
+    assert np.all(counts < np.sum(groups == 0))                  # fewer than the values that are above 0
+    wide = L.ChanceTail(groups, n_scans=4, pct=99.0, extra=1000)  # keeps every value
+    for q in scans:
+        wide.add(q)
+    counts, exact = wide.count_above(np.zeros(3, np.float32))
+    assert exact.all() and counts[0].tolist() == [np.sum(scans[0][groups == g] > 0) for g in range(3)]
+    assert np.array_equal(wide.thresholds(), tail.thresholds())  # keeping more does not move the thresholds
+
+
+def test_held_out_rate_of_independent_values_is_the_nominal_rate():
+    groups, scans = random_scans(20, N=120, seed=8)
+    tail = L.ChanceTail(groups, n_scans=20, pct=99.0)
+    for q in scans:
+        tail.add(q)
+    counts, exact = tail.count_above(tail.leave_one_out())
+    assert exact.all()
+    rate = counts.sum() / (20 * np.sum(groups >= 0))
+    assert rate == pytest.approx(0.01, rel=0.1)
+
+
+def test_shift_by_days_moves_events_within_the_year():
+    E = np.zeros((40, 1), bool)
+    E[[3, 38], 0] = True
+    assert np.flatnonzero(L.shift_days(E, 1, steps_per_day=4)[:, 0]).tolist() == [2, 7]      # 38 wraps to 2
+    assert np.flatnonzero(L.shift_days(E, -0.5, steps_per_day=4)[:, 0]).tolist() == [1, 36]
+
+
 def test_significance_uses_the_threshold_of_the_group():
     q = np.array([[0, 0.5], [0.5, 0]], np.float32)
     groups = np.array([[-1, 0], [1, -1]], np.int8)
@@ -222,6 +295,71 @@ def test_planted_links_are_significant_and_random_pairs_rarely():
     others = sig.copy()
     others[[0, 2, 4], [1, 3, 5]] = False
     assert others.sum() <= 0.03 * N * (N - 1)          # few chance links among the rest
+
+
+# ---- the chance model on clustered events ------------------------------------------------------
+#
+# Real events are not spread evenly in time. They cluster in the local winter, and some years
+# are stormier than others. The tests below show on artificial events without any link what
+# each kind of clustering does to the chance model: which shift keeps the share of false links
+# at the nominal rate and which does not.
+
+STEPS_PER_YEAR, YEARS, NODES, NOMINAL = 200, 21, 60, 0.01
+
+
+def false_link_rate(E, shifts, max_lag=12):
+    """Share of the pairs that pass thresholds made from the target events moved by `shifts` steps."""
+    N = E.shape[1]
+    groups = np.zeros((N, N), np.int16)
+    np.fill_diagonal(groups, -1)
+    tail = L.ChanceTail(groups, n_scans=len(shifts), pct=100 * (1 - NOMINAL))
+    for shift in shifts:
+        tail.add(L.lag_scan(E, np.roll(E, shift, axis=0), max_lag=max_lag)[0])
+    q, _ = L.lag_scan(E, E, max_lag=max_lag)
+    return L.significance(q, groups, tail.thresholds()).sum() / (N * (N - 1))
+
+
+def test_year_shift_keeps_the_nominal_rate_when_events_cluster_in_one_season():
+    rng = np.random.default_rng(1)
+    T = STEPS_PER_YEAR * YEARS
+    winter = (np.arange(T) % STEPS_PER_YEAR) < 0.4 * STEPS_PER_YEAR
+    E = (rng.random((T, NODES)) < 0.06) & winter[:, None]          # independent nodes, events in winter only
+    whole_years = [k * STEPS_PER_YEAR for k in range(1, YEARS)]
+    assert false_link_rate(E, whole_years) == pytest.approx(NOMINAL, rel=0.5)
+    # a shift by half a year moves the winter events into summer, where nothing meets them:
+    # the chance values come out far too small, and every independent pair looks linked
+    half_years = [k * STEPS_PER_YEAR + STEPS_PER_YEAR // 2 for k in range(YEARS - 1)]
+    assert false_link_rate(E, half_years) > 0.5
+
+
+def test_shared_stormy_years_pass_the_year_shift_and_not_the_shift_inside_the_year():
+    # the known weak point of the year shift, and the reason for pipeline/05b_check_null.py:
+    # every second year all nodes have three times as many events, with no link between them
+    rng = np.random.default_rng(1)
+    T = STEPS_PER_YEAR * YEARS
+    stormy = (np.arange(T) // STEPS_PER_YEAR) % 2 == 0
+    E = rng.random((T, NODES)) < np.where(stormy, 0.06, 0.02)[:, None]
+    whole_years = [k * STEPS_PER_YEAR for k in range(1, YEARS)]
+    inside_the_year = [20, -20, 30, -30, 40, -40]                   # all beyond the longest delay of 12 steps
+    by_years = false_link_rate(E, whole_years)
+    inside = false_link_rate(E, inside_the_year)
+    assert by_years > 5 * NOMINAL                                    # the year shift lets the common years through
+    assert inside < 3 * NOMINAL and inside < by_years / 2           # the shift inside the year does not
+
+
+def test_year_shift_keeps_the_calendar_date_on_the_real_time_axis():
+    # 2005 to 2025 in steps of 6 h: 30,680 steps, one less than 21 x 1,461, so the circle closes
+    # with an offset of one step. No event may leave its season, whatever the shift.
+    times = pd.date_range("2005-01-01", "2025-12-31 18:00", freq="6h")
+    assert len(times) == 21 * L.STEPS_PER_YEAR - 1
+    day = times.day_of_year.to_numpy() + times.hour.to_numpy() / 24
+    index = np.arange(len(times))
+    for years in L.SHIFT_YEARS:
+        moved_to = L.shift_years(index, years)                      # moved_to[t] = the step whose events land on t
+        apart = np.abs(day - day[moved_to])
+        apart = np.minimum(apart, 366 - apart)                      # 31 December and 1 January are neighbours
+        assert apart.max() <= 2.0
+        assert np.mean(times.month.to_numpy() != times.month.to_numpy()[moved_to]) < 0.02
 
 
 # ---- storage -----------------------------------------------------------------------------------

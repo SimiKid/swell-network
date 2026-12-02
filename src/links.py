@@ -159,6 +159,18 @@ def shift_years(events, years, steps_per_year=STEPS_PER_YEAR):
     return np.roll(events, years * steps_per_year, axis=0)
 
 
+def shift_days(events, days, steps_per_day=STEPS_PER_DAY):
+    """
+    Move a time x node table by a number of days (backward if negative), around the circle.
+
+    Used by the check of the chance model in `pipeline/05b_check_null.py`: a
+    shift by one or two months keeps every event in its own year and near
+    its season, where a shift by whole years keeps the season exactly and
+    changes the year.
+    """
+    return np.roll(events, int(round(days * steps_per_day)), axis=0)
+
+
 def latitude_band(latitude, limit=BAND_LIMIT_DEG):
     """Band of each node: 0 north of `limit` N, 1 between, 2 south of `limit` S."""
     lat = np.asarray(latitude, float)
@@ -211,26 +223,50 @@ class ChanceTail:
     0.1% decide the threshold, so each group keeps just its largest values
     and the memory stays small. The result is exact: the same threshold as
     sorting all values.
+
+    The values are kept per scan. This allows a held-out check of the
+    thresholds without scanning again (`leave_one_out`): the threshold of a
+    group is found from all scans but one, and the values of the scan left
+    out are counted against it. A threshold tested on the values it was made
+    from passes by construction; this test does not.
+
+    `extra` multiplies the number of values kept per scan. More than 1 is
+    only needed to count values above thresholds that are lower than the
+    ones of this object (`count_above`).
     """
 
-    def __init__(self, groups, n_scans, pct=SIG_PCT):
+    def __init__(self, groups, n_scans, pct=SIG_PCT, extra=1):
         flat = groups.ravel()
         self.n_groups = int(flat.max()) + 1
         valid = np.flatnonzero(flat >= 0)
         self.order = valid[np.argsort(flat[valid], kind="stable")]       # pair positions, sorted by group
         self.bounds = np.searchsorted(flat[self.order], np.arange(self.n_groups + 1))
         self.pct = pct
-        self.sizes = [int(self.bounds[g + 1] - self.bounds[g]) * n_scans for g in range(self.n_groups)]
-        self.keep = [int(np.floor(size * (100 - pct) / 100)) + 1 for size in self.sizes]
-        self.tops = [np.zeros(0, np.float32) for _ in self.sizes]
+        self.pairs = np.diff(self.bounds).astype(np.int64)               # pairs per group
+        self.sizes = [int(n) * n_scans for n in self.pairs]
+        self.keep = [self._rank(size) for size in self.sizes]
+        self.stored = [k * extra for k in self.keep]
+        self.tops = [[] for _ in self.sizes]                             # per group: one array per scan
+
+    def _rank(self, size):
+        """Rank, from the top, of the threshold among `size` values: the smallest of the top (100 - pct)%."""
+        return int(np.floor(size * (100 - self.pct) / 100)) + 1
+
+    @staticmethod
+    def _kth_largest(values, k):
+        """The k-th largest value, or the smallest when there are fewer than k."""
+        if values.size > k:
+            return np.partition(values, values.size - k)[values.size - k]
+        return values.min()
 
     def add(self, q):
+        """Add the chance values of one scan (a node x node array)."""
         values_sorted = q.ravel()[self.order]
-        for g, k in enumerate(self.keep):
-            values = np.concatenate([self.tops[g], values_sorted[self.bounds[g]:self.bounds[g + 1]]])
+        for g, k in enumerate(self.stored):
+            values = values_sorted[self.bounds[g]:self.bounds[g + 1]]
             if values.size > k:
                 values = np.partition(values, values.size - k)[values.size - k:]
-            self.tops[g] = values
+            self.tops[g].append(np.array(values, np.float32))
 
     def thresholds(self):
         """
@@ -239,7 +275,49 @@ class ChanceTail:
         A link needs a q above this value. At most 0.1% of the chance values
         of its group lie above it. A group without pairs gets infinity.
         """
-        return np.array([np.sort(top)[0] if top.size else np.inf for top in self.tops], np.float32)
+        out = np.full(self.n_groups, np.inf, np.float32)
+        for g, top in enumerate(self.tops):
+            if top and self.pairs[g]:
+                out[g] = self._kth_largest(np.concatenate(top), self.keep[g])
+        return out
+
+    def leave_one_out(self):
+        """
+        Thresholds of every group with one scan left out, for each scan in turn.
+
+        Returns an array of scans x groups: row s holds the thresholds found
+        from all scans except scan s. They are exact, because the largest
+        values of all scans together lie among the largest values of each scan.
+        """
+        n_scans = len(self.tops[0]) if self.tops else 0
+        out = np.full((n_scans, self.n_groups), np.inf, np.float32)
+        for g, top in enumerate(self.tops):
+            if not self.pairs[g] or n_scans < 2:
+                continue
+            k = self._rank(int(self.pairs[g]) * (n_scans - 1))
+            for s in range(n_scans):
+                out[s, g] = self._kth_largest(np.concatenate(top[:s] + top[s + 1:]), k)
+        return out
+
+    def count_above(self, thresholds):
+        """
+        Number of chance values above the thresholds, per scan and group.
+
+        `thresholds` has one value per group, or one row per scan (as from
+        `leave_one_out`). Returns the counts (scans x groups) and an array of
+        the same shape that is False where a count is only a lower limit:
+        only the largest values of a scan are kept, and when even the
+        smallest kept value lies above the threshold, more values may do so.
+        """
+        n_scans = len(self.tops[0]) if self.tops else 0
+        thr = np.broadcast_to(np.asarray(thresholds, np.float32), (n_scans, self.n_groups))
+        counts = np.zeros((n_scans, self.n_groups), np.int64)
+        exact = np.ones((n_scans, self.n_groups), bool)
+        for g, top in enumerate(self.tops):
+            for s, values in enumerate(top):
+                counts[s, g] = int((values > thr[s, g]).sum())
+                exact[s, g] = values.size == self.pairs[g] or values.size == 0 or values.min() <= thr[s, g]
+        return counts, exact
 
 
 def significance(q, groups, thresholds):

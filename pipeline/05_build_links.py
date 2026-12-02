@@ -9,8 +9,9 @@ come from the same scan with the events shifted by whole years, which keeps
 the season of every event. A link is significant when it is above the 99.9th
 percentile of the chance values of pairs in the same latitude bands and with
 similar event numbers. The summary shows that this holds the nominal rate of
-chance links in every combination of bands. The
-method is explained in `src/links.py`. The step needs the events of step 4.
+chance links in every combination of bands, with a held-out test: every shift
+is tested against thresholds found from the other 19. The method is explained
+in `src/links.py`. The step needs the events of step 4.
 
 The filters for swell speed and direction are Milestone 5. This step reports
 the share of links whose distance and delay fit swell speeds only as a check.
@@ -18,8 +19,11 @@ the share of links whose distance and delay fit swell speeds only as a check.
 Usage, from the repository root:
   python pipeline/05_build_links.py
 
-Runs for about 12 minutes (one scan for the real events, 20 for the shifts and 2 for the
-calibration check).
+Runs for about 17 minutes and needs about 4 GB of memory (21 scans of 45 to 50 s each: one
+for the real events and 20 for the shifts).
+
+`pipeline/05b_check_null.py` is an optional check of the chance model itself, with shifts
+inside the year.
 
 Writes:
   data/processed/links.nc              one row per significant link, the tested nodes, the thresholds
@@ -65,10 +69,9 @@ def nearest_node(nodes, position):
     return int(np.argmin(gc_km(nodes.latitude.to_numpy(), nodes.longitude.to_numpy(), *position)))
 
 
-# Shifts whose chance values are scanned once more after the thresholds are known, to show that
-# the thresholds hold the nominal rate in every band combination. They are shifts of the
-# threshold set itself, so this checks the stratification, not out-of-sample behaviour.
-CHECK_SHIFTS = (7, 13)
+# The thresholds by event number only are too low for some band combinations. To count the
+# chance values above them, this many times more values are kept per scan than a threshold needs.
+COUNT_ONLY_EXTRA = 5
 
 COMBOS = [f"{a} -> {b}" for a in L.BANDS for b in L.BANDS]
 
@@ -99,13 +102,21 @@ def main():
     groups_count, _ = L.pair_groups(n_all[tested])           # event number only, for the comparison
     single = np.zeros_like(groups_count)
     np.fill_diagonal(single, -1)
-    tails = {name: L.ChanceTail(g, n_scans=len(L.SHIFT_YEARS))
+    combo = (groups // L.N_GROUPS).astype(int)
+    combo[groups < 0] = -1
+    # The groups by event number, kept apart per band combination. They get no thresholds of
+    # their own: their chance values are counted against the thresholds by event number only,
+    # to show what those thresholds let through in each band combination.
+    count_by_combo = np.where(groups >= 0, combo * L.N_GROUPS + groups_count, -1).astype(np.int16)
+    n_scans = len(L.SHIFT_YEARS)
+    tails = {name: L.ChanceTail(g, n_scans=n_scans)
              for name, g in (("bands", groups), ("count", groups_count), ("one", single))}
+    tail_by_combo = L.ChanceTail(count_by_combo, n_scans=n_scans, extra=COUNT_ONLY_EXTRA)
     plotted = None
     for k in L.SHIFT_YEARS:
         start = time.time()
         q_chance, _ = L.lag_scan(E, L.shift_years(E, k))
-        for tail in tails.values():
+        for tail in (*tails.values(), tail_by_combo):
             tail.add(q_chance)
         if k == PLOTTED_SHIFT:
             plotted = q_chance[groups >= 0]
@@ -120,23 +131,33 @@ def main():
     links = L.links_table(q, lag, sig, tested, groups, thr, window=window)
     L.write_links(links, tested, thr, edges)
 
-    # ---- calibration per band combination -------------------------------------------------------
-    combo = (groups // L.N_GROUPS).astype(int)
-    combo[groups < 0] = -1
-    rate = {name: np.zeros(9) for name in ("bands", "count")}
-    for k in CHECK_SHIFTS:
-        q_chance, _ = L.lag_scan(E, L.shift_years(E, k))
-        s_bands = L.significance(q_chance, groups, thr)
-        s_count = L.significance(q_chance, groups_count, thr_count)
-        for c in range(9):
-            sel = combo == c
-            rate["bands"][c] += s_bands[sel].mean() / len(CHECK_SHIFTS)
-            rate["count"][c] += s_count[sel].mean() / len(CHECK_SHIFTS)
     del q_chance
 
-    # ---- checks ---------------------------------------------------------------------------------
+    # ---- held-out calibration per band combination ----------------------------------------------
+    # Every shift is tested against thresholds found from the other 19 shifts. A test on the
+    # shifts that set the thresholds would give the nominal rate by construction.
     off = groups >= 0
     n_pairs = int(off.sum())
+    pairs_combo = np.bincount(combo[off], minlength=9)
+
+    def rate_per_combo(counts):
+        """Counts per scan and group (9 x N_GROUPS groups) -> share of the pairs per scan and band combination."""
+        padded = np.zeros((n_scans, 9 * L.N_GROUPS), np.int64)
+        padded[:, :counts.shape[1]] = counts
+        return padded.reshape(n_scans, 9, L.N_GROUPS).sum(2) / np.maximum(pairs_combo, 1)
+
+    above, exact = tails["bands"].count_above(tails["bands"].leave_one_out())
+    count_thr = tails["count"].leave_one_out()               # shifts x groups by event number
+    above_count, exact_count = tail_by_combo.count_above(
+        count_thr[:, np.arange(tail_by_combo.n_groups) % L.N_GROUPS])
+    rate = {"bands": rate_per_combo(above), "count": rate_per_combo(above_count)}
+    rate_all = above.sum(1) / n_pairs                        # all pairs, per shift
+    filled = pairs_combo > 0                                 # all nine, unless a band has no tested node
+    combo_mean = rate["bands"].mean(0)[filled]               # per band combination, mean of the shifts
+    nominal = (100 - L.SIG_PCT) / 100
+    lower_limits = int((~exact).sum() + (~exact_count).sum())
+
+    # ---- checks ---------------------------------------------------------------------------------
     i, j = np.nonzero(sig)
     dist = gc_km(lat[i], lon[i], lat[j], lon[j])
     lag_days = lag[i, j] / L.STEPS_PER_DAY
@@ -180,8 +201,10 @@ def main():
         "## Counts",
         "",
         f"- Significant links: {len(links):,} of {n_pairs:,} ordered pairs ({100 * len(links) / n_pairs:.2f}%).",
-        f"- Expected by chance at the {L.SIG_PCT}th percentile: about {n_pairs * (100 - L.SIG_PCT) / 100:,.0f} "
-        f"({100 - L.SIG_PCT:.1f}% of the pairs, in every band combination; see the calibration below).",
+        f"- Expected by chance: about {n_pairs * rate_all.mean():,.0f} links, {100 * rate_all.mean():.3f}% of the "
+        f"pairs and {100 * n_pairs * rate_all.mean() / len(links):.1f}% of the significant links. This is the "
+        f"held-out rate of the calibration below; single shift years give {n_pairs * rate_all.min():,.0f} to "
+        f"{n_pairs * rate_all.max():,.0f}.",
         f"- Links in both directions (i -> j and j -> i): {int(reciprocal.sum()) // 2:,} pairs.",
         f"- Outgoing links per tested node: median {np.median(out_deg):.0f}, max {out_deg.max()}, "
         f"without any {int((out_deg == 0).sum())}.",
@@ -227,17 +250,42 @@ def main():
                      f"{100 * sig[sel].mean():.2f}% |")
     lines += [
         "",
-        "## Calibration: chance values above the threshold",
+        "## Calibration: chance values above the threshold, held out",
         "",
-        f"Share of the chance values of the shifts {', '.join(str(k) for k in CHECK_SHIFTS)} years that pass the "
-        f"thresholds, per band combination. The nominal rate is {100 - L.SIG_PCT:.1f}%. The second column uses the "
-        "thresholds by event number only, without the bands, as in the first version of this step.",
+        f"Each of the {n_scans} shifts is tested against thresholds that were found without it, from the other "
+        f"{n_scans - 1} shifts. The table gives the share of its chance values above those thresholds per band "
+        f"combination: the mean over the {n_scans} shifts, and the lowest and the highest single shift. The nominal "
+        f"rate is {100 - L.SIG_PCT:.1f}%. A test on the shifts that set the thresholds would give the nominal rate by "
+        "construction; this one does not. The last column uses thresholds by event number only, without the bands "
+        "(the first version of this step), found and tested in the same way.",
         "",
-        "| Source -> target | With bands (used) | Event number only |",
-        "|---|---|---|",
+        "| Source -> target | Mean of the shifts (used) | Lowest shift | Highest shift | Event number only (mean) |",
+        "|---|---|---|---|---|",
     ]
     for c, name in enumerate(COMBOS):
-        lines.append(f"| {name} | {100 * rate['bands'][c]:.3f}% | {100 * rate['count'][c]:.3f}% |")
+        if not filled[c]:
+            lines.append(f"| {name} | no pairs | | | |")
+            continue
+        lines.append(f"| {name} | {100 * rate['bands'][:, c].mean():.3f}% | {100 * rate['bands'][:, c].min():.3f}% | "
+                     f"{100 * rate['bands'][:, c].max():.3f}% | {100 * rate['count'][:, c].mean():.3f}% |")
+    lines += [
+        f"| all pairs | {100 * rate_all.mean():.3f}% | {100 * rate_all.min():.3f}% | {100 * rate_all.max():.3f}% | |",
+        "",
+        f"- The mean lies between {100 * combo_mean.min():.3f}% and {100 * combo_mean.max():.3f}% in the band "
+        "combinations" + (", at the nominal rate: the thresholds hold on shifts that they were not made from."
+                          if np.all(np.abs(combo_mean / nominal - 1) < 0.1) else
+                          ". WARNING: this is more than a tenth away from the nominal rate. Check the thresholds."),
+        f"- Single shifts differ: by a factor of {rate_all.max() / rate_all.min():.1f} over all pairs and by up to "
+        f"{(rate['bands'].max(0)[filled] / rate['bands'].min(0)[filled]).max():.1f} within one band combination. "
+        "A shift pairs each "
+        "year with another year, and years differ in their storms, so one shift is a small sample of chance. The "
+        f"thresholds use all {n_scans} together.",
+        "- The check holds for the chance model of the year shift. Whether that model is the right one is a "
+        "separate question: `pipeline/05b_check_null.py` repeats the scan with shifts inside the year.",
+    ]
+    if lower_limits:
+        lines.append(f"- {lower_limits} of the counts behind this table are lower limits, because more chance values "
+                     "passed a threshold than were kept. Raise `COUNT_ONLY_EXTRA`.")
     lines += [
         "",
         "## Comparison with simpler thresholds",
@@ -249,7 +297,7 @@ def main():
         f"{100 * south[np.nonzero(sig_one)[0]].mean():.0f}% with one threshold "
         f"({100 * south.mean():.0f}% of the tested nodes lie there).",
     ]
-    cross = (combo == 2) | (combo == 6)
+    cross = (combo == 2) | (combo == 6)                       # north -> south and south -> north
     lines.append(f"- Links between the hemispheres (north <-> south): {int(sig[cross].sum()):,} with the thresholds "
                  f"used, {int(sig_count[cross].sum()):,} by event number only.")
     text = "\n".join(lines) + "\n"
