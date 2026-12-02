@@ -134,7 +134,7 @@ h_i(t) > \theta_{i,m(t)} \quad \text{and} \quad T_i(t) \ge 10~\text{s},
 \end{equation}
 where $T_i(t)$ is the mean swell period. Short-period swell is the remnant of local wind sea. It loses its energy on the way and does not cross an ocean basin. Long-period swell travels thousands of kilometres. In deep water its energy moves with the group speed $g T / (4\pi)$, which is about 670 km per day at 10 s.
 
-\paragraph{Episodes and events.} Exceeding time steps of a node form one episode when at most four non-exceeding time steps, that is 24 hours, lie between them. Each episode gives one event at the time step with the largest swell height. Without the bridging, one swell train whose height or period dips below the limits for a moment would count twice. The event keeps the swell height, period and direction at its peak and the length of its episode.
+\paragraph{Episodes and events.} Exceeding time steps of a node form one episode when at most four non-exceeding time steps, that is 24 hours, lie between them. Each episode gives one event at the time step with the largest swell height. Without the bridging, one swell train whose height or period dips below the limits for a moment would count twice. The event keeps the swell height, period and direction at its peak and the length of its episode. It also keeps the peak wave period of the total sea state at that time step. The rule does not use it. It serves to check the speed of the links (Section~\ref{sec:res-network}), and 3.9\% of the events have none, because the file for 2025 does not hold it.
 
 The three numbers 95, 10 s and 24 hours are chosen by judgement. The feasibility study used 95 and 10 s without bridging. The summary of the step counts the events for 90, 95 and 97.5, for 8, 10 and 12 s, and with and without bridging (Section~\ref{sec:res-events}). The events are stored in \texttt{data/processed/events.nc} with the thresholds and the time axis. The tests of the rule use artificial series whose events are known.
 
@@ -168,7 +168,7 @@ which is 674 km per day for 10 s and 1,686 km per day for 25 s. \pending{Citatio
 \begin{equation} \label{eq:speed-filter}
 c_g(10~\text{s})\,(\tau - \Delta) \le d \le c_g(25~\text{s})\,(\tau + \Delta),
 \end{equation}
-where $\Delta$ is one time step, 6 hours, because the travel time is only known to one step.
+where $\Delta$ is one time step, 6 hours, because the travel time is only known to one step. The filter removes the links that no swell could have made. That the remaining links lie inside the speed range follows from the filter and is no evidence that they are swell.
 
 \paragraph{Land.} Swell cannot cross a continent. It travels along great circles, so the path of a link is the great circle from source to target. The path is sampled every 50 km and each point is assigned to the nearest cell of the grid. A link is removed when more than 200 km of its path lie over land cells. The margin keeps links along a coast, whose path may clip the corner of a land cell on the coarse grid. Islands smaller than a cell are not land on the grid and do not block swell. Points outside the data box count as not land. This concerns 0.4\% of the links that pass the speed filter.
 
@@ -178,7 +178,7 @@ where $\Delta$ is one time step, 6 hours, because the travel time is only known 
 \end{equation}
 so that 350 and 10 degrees give 0 and not 180. The link passes when $\bar\theta_{ij}$ lies within 45 degrees of the initial bearing of the great circle from the target to the source. The tolerance allows for the mean direction of ERA5, which mixes all swell present at a node, and for the size of the cells.
 
-The result is a directed, weighted network. An edge $i \to j$ means that swell from node $i$ reaches node $j$. Its weight is the link measure $q_{ij}$, and it carries the travel time, the distance and the speed. The network is stored in \texttt{data/processed/network.nc}, and \texttt{src.network.load\_network} returns it as a NetworkX graph \citep{Hagberg2008}.
+The result is a directed, weighted network. An edge $i \to j$ means that swell from node $i$ reaches node $j$. Its weight is the link measure $q_{ij}$, and it carries the travel time, the distance and the speed. It also carries the mean peak wave period $T_p$ of its matched target events and the speed ratio $(d/\tau)/c_g(T_p)$, which is 1 when the delay is the travel time of the swell measured at the target. The network is stored in \texttt{data/processed/network.nc}, and \texttt{src.network.load\_network} returns it as a NetworkX graph \citep{Hagberg2008}.
 
 \subsection{Analysis (planned, Milestones 6 to 11)}
 
@@ -293,7 +293,7 @@ First day & Last day & 51001 & 51101 & Both \\
 
 \subsection{Swell events} \label{sec:res-events}
 
-The rule gives 1,422,891 events at the 4,136 nodes. A node has a median of 15.3 events per year, and the middle half of the nodes has 11.4 to 21.3. At the peak of an event the median swell height is 4.44 m and the median mean swell period 12.2 s. An episode lasts 18 hours in the median, and 26\% of the episodes consist of a single exceeding time step. Fig.~\ref{fig:event-example} shows the rule at the node at 38 N, 190 E in January 2016. The storm of 26 January gives the largest event of the window, with 7.6 m.
+The rule gives 1,422,891 events at the 4,136 nodes. A node has a median of 15.3 events per year, and the middle half of the nodes has 11.4 to 21.3. At the peak of an event the median swell height is 4.44 m and the median mean swell period 12.2 s. The peak wave period at the events has a median of 14.0 s and a 99th percentile of 18.1 s. An episode lasts 18 hours in the median, and 26\% of the episodes consist of a single exceeding time step. Fig.~\ref{fig:event-example} shows the rule at the node at 38 N, 190 E in January 2016. The storm of 26 January gives the largest event of the window, with 7.6 m.
 
 \begin{figure}
     \centering
@@ -402,12 +402,12 @@ The links show the expected structure. Nodes on the storm tracks have the most o
     \label{fig:degree}
 \end{figure}
 
-The median travel time of a link is 1.75 days, and the median distance 2,923 km. For links with a delay of one day or more, distance divided by delay gives a median speed of 1,280 km per day. This is close to the group speed of 20 s swell, 1,350 km per day, and the densest band of links follows this line (Fig.~\ref{fig:distance-delay}). 72\% of the significant links fit speeds of 500 to 1,700 km per day, against 55\% of the pairs that are not significant. Fig.~\ref{fig:links-example} shows the links of the storm node of January 2016, which fan out to the south-east with growing delay, and the sources of a node near Hawaii, which lie in the North Pacific at delays of up to four days.
+The median travel time of a link is 1.75 days, and the median distance 2,923 km. For links with a delay of one day or more, distance divided by delay gives a median speed of 1,280 km per day. Swell would need a period of 19.0 s to travel that fast, and only 0.30\% of the events have a peak wave period that long, so most links are faster than the swell measured at their events (Fig.~\ref{fig:distance-delay}). 72\% of the significant links fit speeds of 500 to 1,700 km per day, against 55\% of the pairs that are not significant. Fig.~\ref{fig:links-example} shows the links of the storm node of January 2016, which fan out to the south-east with growing delay, and the sources of a node near Hawaii, which lie in the North Pacific at delays of up to four days.
 
 \begin{figure}
     \centering
     \includegraphics[width=0.75\linewidth]{../results/05_distance_vs_delay}
-    \caption{Great-circle distance against travel time of the significant links, with the group speed of 10, 14 and 20 s swell.}
+    \caption{Great-circle distance against travel time of the significant links, with the group speed of 10, 14.0 and 18.1 s swell: the period limit, and the median and the 99th percentile of the peak wave period at the events.}
     \label{fig:distance-delay}
 \end{figure}
 
@@ -451,10 +451,29 @@ The data settle the direction convention of ERA5 (Fig.~\ref{fig:direction}). The
 
 After the filters the links lie between the speeds of 10 s and 25 s swell, and the links that were too fast are gone (Fig.~\ref{fig:filter-steps}). The share of links with the shortest delay of six hours falls from 11.1\% to 2.9\%. Pairs linked in both directions fall from 193,231 to 86,814 after the speed filter and to 15,224 after the direction filter, so both filters remove the symmetric links of shared weather. An edge has a median travel time of 2.25 days, a median length of 3,090 km and, for travel times of one day or more, a median speed of 1,250 km per day. 12.0\% of the edges imply a speed above the group speed of 25 s swell. They are short edges that pass only through the tolerance of one time step on the travel time. The directions of the matched events of an edge agree well: the mean resultant length is 0.91 in the median and above 0.69 for 90\% of the edges.
 
+The speed filter leaves one test open, the period that was measured (Table~\ref{tab:speed-ratio}). The median speed ratio is 1.21, so the edges are faster than the swell of their events. The ratio falls from 1.78 at travel times of 12 hours or less to 1.10 at four days or more, and it is higher within the mid-latitudes (1.32) than from the mid-latitudes into the tropics (1.13). The speed filter does not produce this: links with a travel time of two days or more have a median speed of 1,223 km per day before the filters and 1,220 in the network.
+
+\begin{table}[!ht]
+\centering
+\caption{Speed of the edges divided by the group speed of the peak wave period at their matched target events. Mid-latitudes: north of 20 N and south of 20 S. 77 edges have no peak period.}
+\label{tab:speed-ratio}
+\begin{tabular}{lrrr}
+\hline
+Edges & Number & Median ratio & Middle half \\
+\hline
+All edges & 1,277,662 & 1.21 & 1.09 to 1.45 \\
+Travel time of 12 hours or less & 91,864 & 1.78 & 1.34 to 2.19 \\
+Travel time of 4 days or more & 255,081 & 1.10 & 1.05 to 1.16 \\
+1 day or more, mid-latitudes to tropics & 574,625 & 1.13 & 1.06 to 1.24 \\
+1 day or more, within the mid-latitudes & 405,622 & 1.32 & 1.18 to 1.53 \\
+\hline
+\end{tabular}
+\end{table}
+
 \begin{figure}
     \centering
     \includegraphics[width=\linewidth]{../results/06_filter_steps}
-    \caption{Distance against travel time of the significant links of the link step (left) and of the edges of the network (right), with the group speeds of 10 s and 25 s swell.}
+    \caption{Distance against travel time of the significant links of the link step (left) and of the edges of the network (right), with the group speeds of 10 s and 25 s swell (red) and of the median peak wave period of the events, 14.0 s (white).}
     \label{fig:filter-steps}
 \end{figure}
 
@@ -539,7 +558,7 @@ Several parts of the data step rest on a choice and not on a derivation. Each is
 \item The node set depends on the period through the sea-ice test. It is fixed to 2005 to 2025 and must be rebuilt if the period changes.
 \item ERA5 is a model product. The comparison with the buoys tests the total sea state at 13 points. It does not test the split of the sea state into swell and wind sea.
 \item A storm between two cells reaches both at almost the same time. This creates links that are not propagation from one cell to the other. The simulated test shows this effect. The speed filter removes many of these links, because their delays are too short for their distances (Table~\ref{tab:filters}). 2.9\% of the edges still have a delay of six hours.
-\item A storm that moves from node $i$ to node $j$ also creates a link $i \to j$. The event at $j$ then comes from the storm that has arrived at $j$ and raises the sea there, not from swell that travelled from $i$. Mid-latitude storms move at about 30 to 60 km per hour, that is 700 to 1,400 km per day. This is the speed range of swell, so the speed filter cannot remove these links. The direction filter removes only part of them: swell raised under the storm at $j$ need not come from the direction of $i$, but it can when the wind behind the storm blows along its track. The sources of a coast remain storm regions either way, so the main result is not affected. The travel times of single edges, and the number of edges along the storm tracks, which run mostly from west to east, may be too high. \pending{Check whether edges along the mean storm track, from west to east in mid-latitudes, are more frequent than edges of the same length in other directions, and report the result.}
+\item A storm that moves from node $i$ to node $j$ also creates a link $i \to j$. The event at $j$ then comes from the storm that has arrived at $j$ and raises the sea there, not from swell that travelled from $i$. Mid-latitude storms move at about 30 to 60 km per hour, that is 700 to 1,400 km per day. This is the speed range of swell, so the speed filter cannot remove these links. The direction filter removes only part of them: swell raised under the storm at $j$ need not come from the direction of $i$, but it can when the wind behind the storm blows along its track. The sources of a coast remain storm regions either way, so the main result is not affected. The travel times of single edges, and the number of edges along the storm tracks, which run mostly from west to east, may be too high. The peak period gives a check (Table~\ref{tab:speed-ratio}): the edges are faster than the swell of their events by 21\% in the median, by 32\% within the mid-latitudes, where the storms move, and by 10\% for travel times of four days or more. This is the pattern that storm motion would give, but it is not a proof.
 \item 66 nodes have no event and 168 have fewer than two per year, most of them in the marginal seas and the western tropical Pacific. They can hardly receive a significant link. Their empty rows in the network reflect the rule and the lack of long-period swell there, and must not be read as proof that no swell arrives.
 \item Northern events cluster in winter despite the threshold per month (Section~\ref{sec:res-events}). Two northern nodes therefore share events in winter more often than two random series would. The whole-year shifts keep this clustering in the chance values, and the thresholds per latitude band bring the rate of chance links to 0.1\% in every combination of bands (Table~\ref{tab:calibration}).
 \item The period limit uses the mean swell period of ERA5, a mean over all swell present at a node. A swell train with a long period can have a mean period below 10 s when shorter swell is present at the same time, for example trade-wind swell at Hawaii. Events from the separate swell partitions of ERA5 (height, period and direction of the first, second and third swell) would avoid this, and they would also give the direction filter one swell train instead of a mean.
