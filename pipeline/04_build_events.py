@@ -5,9 +5,10 @@ Step 4: swell events at every node (Milestone 3).
 Finds, for each of the 4,136 nodes, the times at which an unusually large,
 long-period swell train passes: swell height above the node's own 95th
 percentile for the calendar month and mean swell period of at least 10 s.
-Exceedances less than 24 hours apart form one episode, and each episode gives
-one event at its peak. The rule is explained in `src/events.py`. The step
-needs all yearly files from 2005 to 2025 and the masks of step 2.
+Exceedances with at most 24 hours below the limits between them form one
+episode, and each episode gives one event at its peak. The rule is explained
+in `src/events.py`. The step needs all yearly files from 2005 to 2025 and the
+masks of step 2.
 
 The summary also counts the events for other values of the three constants
 (percentile, period, gap), so that the effect of these choices is visible.
@@ -233,7 +234,9 @@ def main():
     event_month = pd.DatetimeIndex(events.time).month
     north = lat[events.node_id.to_numpy()] > 0
     lines += ["", "## Events per calendar month", "",
-              "Share of the events of each hemisphere. An even spread would be 8.3% per month.", "",
+              "Share of the events of each hemisphere. Northern nodes lie north of the equator, southern nodes on "
+              "it or south of it. (The latitude bands of the link step are a different division, at 20 N and 20 S.) "
+              "An even spread would be 8.3% per month.", "",
               "| Month | Northern nodes | Southern nodes |", "|---|---|---|"]
     for m in range(1, 13):
         n_share = 100 * np.mean(event_month[north] == m)
