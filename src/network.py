@@ -27,12 +27,17 @@ of Milestone 4 (`src/links.py`) and the events of Milestone 3 (`src/events.py`).
 2. Land. Swell cannot cross a continent. Swell travels along great circles,
    so the path of a link is the great circle from source to target. It is
    sampled every 50 km and looked up on the grid of the masks. A link is
-   removed when more than 200 km of its path lie over land cells. The margin
-   keeps links along a coast, whose path may clip the corner of a land cell
-   because the grid is coarse. Islands smaller than a grid cell do not
-   appear as land and do not block swell here. Parts of a path outside the
-   data box are not known and do not block either; the link carries the flag
-   `leaves_box` for them.
+   removed when more than 200 km of its path lie over land cells, or more
+   than 100 km over a land mass of at least three connected cells. The
+   first limit keeps links along a coast, whose path may clip the corner of
+   a land cell because the grid is coarse, and links past an island that
+   fills one cell of 2 degrees although it is much smaller (Hawaii, Fiji).
+   The second, stricter limit is for real barriers: Honshu, Baja California
+   and the South Island of New Zealand are one cell wide, 150 to 200 km of
+   path, and would pass the first limit. Islands smaller than a grid cell
+   do not appear as land and do not block swell here. Parts of a path
+   outside the data box are not known and do not block either; the link
+   carries the flag `leaves_box` for them.
 
 3. Direction. The swell at the target must come from the source. ERA5 gives
    the mean swell direction `mdts` as the direction the swell comes from, in
@@ -70,6 +75,8 @@ the trip, and every link that is left passes that test by construction. The
 mean swell period of the same events is kept as `mean_period_s`; it is
 shorter than the peak period and is not the period that sets the speed.
 """
+from collections import deque
+
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -87,7 +94,9 @@ MIN_PERIOD_S = MIN_PERIOD   # the period limit of the events (src/events.py): 10
 MAX_PERIOD_S = 25.0         # longest swell period that occurs in practice
 MAX_LAG_STEPS = max_lag_steps()     # longest delay of the link scan (src/links.py): 56 steps, 14 days
 PATH_STEP_KM = 50.0         # spacing of the points on the great-circle path
-LAND_TOL_KM = 200.0         # path length over land that a link may have
+LAND_TOL_KM = 200.0         # path length over land cells that a link may have
+BARRIER_MIN_CELLS = 3       # a land mass of at least this many connected cells is a barrier
+BARRIER_TOL_KM = 100.0      # path length over barriers that a link may have
 DIRECTION_TOL_DEG = 45.0    # largest difference between swell direction and bearing to the source
 # Travel times up to this many steps (12 h) are at most twice the tolerance of the speed filter.
 # The filter hardly limits them: at 6 h it sets no lower limit on the distance at all.
@@ -185,13 +194,54 @@ def path_points(lat1, lon1, lat2, lon2, step_km=PATH_STEP_KM):
 
 # ---- 2. land -----------------------------------------------------------------------------------
 
-def land_on_path(lat1, lon1, lat2, lon2, category, grid_lat, grid_lon, step_km=PATH_STEP_KM):
+def land_masses(category):
     """
-    Length of each great-circle path over land cells, in km, and whether it leaves the data box.
+    Number the connected land masses of the grid.
 
-    Every point of the path is assigned to the nearest grid cell. Points
-    outside the box count as not land, and the second result marks the paths
-    that have such points.
+    Two land cells belong to the same land mass when they touch, also at a
+    corner: a chain of islands that runs diagonally across the grid (Japan,
+    New Zealand) is one barrier for swell. Returns the grid of labels (0 for
+    cells that are not land, 1, 2, ... for the land masses) and the number of
+    cells of each land mass (index 0 is not used).
+    """
+    land = np.asarray(category) == LAND
+    labels = np.zeros(land.shape, np.int32)
+    count = 0
+    for i, j in zip(*np.nonzero(land)):
+        if labels[i, j]:
+            continue
+        count += 1
+        labels[i, j] = count
+        queue = deque([(i, j)])
+        while queue:
+            a, b = queue.popleft()
+            for x in range(max(a - 1, 0), min(a + 2, land.shape[0])):
+                for y in range(max(b - 1, 0), min(b + 2, land.shape[1])):
+                    if land[x, y] and not labels[x, y]:
+                        labels[x, y] = count
+                        queue.append((x, y))
+    return labels, np.bincount(labels.ravel(), minlength=count + 1)
+
+
+def barrier_cells(category, min_cells=BARRIER_MIN_CELLS):
+    """
+    True for the land cells that belong to a land mass of at least `min_cells` connected cells.
+
+    These are the continents and the large islands. A single land cell, or
+    two, is an island that is smaller than the 2 degree cells that stand for
+    it (Hawaii, Fiji, Timor), and swell passes on either side of it.
+    """
+    labels, cells = land_masses(category)
+    return (labels > 0) & (cells[labels] >= min_cells)
+
+
+def path_cells(lat1, lon1, lat2, lon2, grid_lat, grid_lon, step_km=PATH_STEP_KM):
+    """
+    Grid cell of every point along the great-circle paths.
+
+    Every point is assigned to the nearest grid cell. Returns the row and
+    column of each point, whether it lies inside the grid, the number of its
+    path and the spacing of the points of each path.
 
     A cell reaches half a grid step to either side of its centre, so the box
     starts half a step west of its first column. A point on the first
@@ -207,23 +257,76 @@ def land_on_path(lat1, lon1, lat2, lon2, category, grid_lat, grid_lon, step_km=P
     east = np.where(east > 360 - dlon / 2, east - 360, east)      # up to half a step west of it
     j = np.rint(east / dlon).astype(int)
     inside = (i >= 0) & (i < len(grid_lat)) & (j >= 0) & (j < len(grid_lon))
-    land = np.zeros(lat.shape, bool)
-    land[inside] = category[i[inside], j[inside]] == LAND
+    return i, j, inside, path, spacing
+
+
+def land_on_path(lat1, lon1, lat2, lon2, category, grid_lat, grid_lon, step_km=PATH_STEP_KM, barrier=None):
+    """
+    Length of each great-circle path over land cells, in km, and whether it leaves the data box.
+
+    Points outside the box count as not land, and the second result marks the
+    paths that have such points. With `barrier`, a grid that is True on the
+    cells of the large land masses (see `barrier_cells`), the length of each
+    path over those cells is returned as a third result.
+    """
+    i, j, inside, path, spacing = path_cells(lat1, lon1, lat2, lon2, grid_lat, grid_lon, step_km)
     n_paths = len(np.atleast_1d(lat1))
-    land_km = np.bincount(path, weights=land, minlength=n_paths) * spacing
+
+    def length_over(cells):
+        over = np.zeros(i.shape, bool)
+        over[inside] = cells[i[inside], j[inside]]
+        return np.bincount(path, weights=over, minlength=n_paths) * spacing
+
+    land_km = length_over(np.asarray(category) == LAND)
     leaves = np.bincount(path, weights=~inside, minlength=n_paths) > 0
-    return land_km, leaves
+    if barrier is None:
+        return land_km, leaves
+    return land_km, leaves, length_over(np.asarray(barrier, bool))
 
 
-def land_on_paths_chunked(lat1, lon1, lat2, lon2, category, grid_lat, grid_lon, chunk=100_000):
+def land_on_paths_chunked(lat1, lon1, lat2, lon2, category, grid_lat, grid_lon, chunk=100_000, barrier=None):
     """`land_on_path` for many links, in chunks to keep the memory small."""
-    land_km = np.zeros(len(lat1))
-    leaves = np.zeros(len(lat1), bool)
+    out = [np.zeros(len(lat1)), np.zeros(len(lat1), bool)] + ([np.zeros(len(lat1))] if barrier is not None else [])
     for s in range(0, len(lat1), chunk):
         e = s + chunk
-        land_km[s:e], leaves[s:e] = land_on_path(lat1[s:e], lon1[s:e], lat2[s:e], lon2[s:e],
-                                                 category, grid_lat, grid_lon)
-    return land_km, leaves
+        part = land_on_path(lat1[s:e], lon1[s:e], lat2[s:e], lon2[s:e], category, grid_lat, grid_lon,
+                            barrier=barrier)
+        for full, values in zip(out, part):
+            full[s:e] = values
+    return tuple(out)
+
+
+def main_land_mass(lat1, lon1, lat2, lon2, labels, grid_lat, grid_lon, step_km=PATH_STEP_KM):
+    """
+    The land mass that each great-circle path crosses for the longest stretch.
+
+    `labels` is the grid of land-mass numbers of `land_masses`, or a part of
+    it (0 on the cells that are not to be counted). Returns the number of the
+    land mass per path, 0 for a path that crosses none. Used to report where
+    the land filter removes links.
+    """
+    i, j, inside, path, _ = path_cells(lat1, lon1, lat2, lon2, grid_lat, grid_lon, step_km)
+    n_paths = len(np.atleast_1d(lat1))
+    n_labels = int(np.max(labels)) + 1
+    on = np.zeros(i.shape, np.int64)
+    on[inside] = np.asarray(labels)[i[inside], j[inside]]
+    points = np.bincount(path * n_labels + on, minlength=n_paths * n_labels).reshape(n_paths, n_labels)
+    points[:, 0] = 0
+    return points.argmax(1)
+
+
+def land_ok(land_km, barrier_km=None, land_tol=LAND_TOL_KM, barrier_tol=BARRIER_TOL_KM):
+    """
+    True when the path can be open water: little land on it, and less still of the large land masses.
+
+    The path may run over land cells for `land_tol` km in all, and over
+    barriers (land masses of at least three connected cells) for
+    `barrier_tol` km. Without `barrier_km` only the first limit is applied.
+    """
+    ok = np.asarray(land_km) <= land_tol
+    if barrier_km is not None:
+        ok = ok & (np.asarray(barrier_km) <= barrier_tol)
+    return ok
 
 
 # ---- 3. direction ------------------------------------------------------------------------------
@@ -359,6 +462,7 @@ def write_network(links, nodes, path=NETWORK_FILE, attrs=None):
         "min_period_s": MIN_PERIOD_S, "max_period_s": MAX_PERIOD_S,
         "speed_min_km_day": SPEED_RANGE[0], "speed_max_km_day": SPEED_RANGE[1],
         "tolerance_steps": TOLERANCE_STEPS, "path_step_km": PATH_STEP_KM, "land_tol_km": LAND_TOL_KM,
+        "barrier_min_cells": BARRIER_MIN_CELLS, "barrier_tol_km": BARRIER_TOL_KM,
         "direction_tol_deg": DIRECTION_TOL_DEG, "direction_convention": "coming from, clockwise from north",
         "short_lag_steps": SHORT_LAG_STEPS,
         "network": "the links with pass_speed, pass_land and pass_direction",

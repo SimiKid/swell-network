@@ -4,11 +4,13 @@ Step 6: filters for speed, land and direction, and the swell network (Milestone 
 
 Finds the significant links of step 5 that can be travelling swell:
 - speed: distance over travel time between the group speeds of 10 s and 25 s swell,
-- land: no more than 200 km of the great-circle path over land,
+- land: no more than 200 km of the great-circle path over land, and no more than 100 km
+  over a land mass of three or more connected cells,
 - direction: the swell at the target comes from the source (within 45 degrees).
 The filters are explained in `src/network.py`. The step also checks on the
-data that ERA5 gives the swell direction as "coming from", and counts the
-edges for other values of the filter constants.
+data that ERA5 gives the swell direction as "coming from", counts the edges
+for other values of the filter constants, and reports which land masses the
+land filter removes links at.
 
 No link is deleted. Every significant link is stored with the value that each
 filter looked at and one flag per filter. The network is the set of links
@@ -58,13 +60,32 @@ from src.masks import REGIONS, load_masks, node_table  # noqa: E402
 SPEED_VARIANTS = {"{:,.0f} to {:,.0f} km/day (feasibility study)".format(*W.FEASIBILITY_SPEED_RANGE):
                       W.FEASIBILITY_SPEED_RANGE,
                   "12 to 25 s swell": (float(W.group_speed_km_day(12)), W.SPEED_RANGE[1])}
-LAND_VARIANTS = (0.0, 500.0, np.inf)
+# name, limit on the path over any land (km), limit on the path over the large land masses (km)
+LAND_VARIANTS = (
+    ("no stricter limit for large land masses ({land:g} km over any land)", W.LAND_TOL_KM, np.inf),
+    ("{barrier:g} km over any land", W.BARRIER_TOL_KM, np.inf),
+    ("no land at all on the path", 0.0, np.inf),
+    ("500 km over any land", 500.0, np.inf),
+    ("no land filter", np.inf, np.inf),
+)
+# Other sizes from which a land mass counts as a barrier (the filter uses W.BARRIER_MIN_CELLS).
+BARRIER_SIZE_VARIANTS = (2, 5)
 DIRECTION_VARIANTS = (30.0, 60.0, np.inf)
 
 # An edge counts as consistent with its swell when its speed is within this share of the group speed.
 RATIO_TOL = 0.2
 # The period that the report first compared the link speeds with. The summary states whether it occurs.
 LONG_PERIOD_S = 20.0
+
+# Names of the large land masses for the summary, each given by one of its cells (latitude,
+# longitude). A land mass without a name here is called by the position of its first cell.
+LAND_MASS_NAMES = (
+    ("North America", 44, 260), ("Australia with Tasmania", -26, 136), ("Asia", 50, 130),
+    ("South America north of 18 S", -10, 284), ("South America south of 22 S", -30, 290),
+    ("New Guinea", -6, 140), ("Kamchatka", 56, 160), ("Japan (Honshu and Hokkaido)", 36, 138),
+    ("Alaska", 60, 200), ("coast of China at 120 E", 32, 120), ("North Island of New Zealand", -38, 176),
+    ("South Island of New Zealand", -44, 170), ("Sulawesi", -4, 120),
+)
 
 # Coasts of the example figure (target positions; the nearest tested node is used).
 COASTS = (("Hawaii (north shore)", 22.0, 202.0), ("California", 36.0, 236.0),
@@ -73,6 +94,24 @@ COASTS = (("Hawaii (north shore)", 22.0, 202.0), ("California", 36.0, 236.0),
 
 def fmt_tol(x, unit):
     return "none" if np.isinf(x) else f"{x:g} {unit}"
+
+
+def position(lat, lon):
+    return f"{abs(lat):g} {'N' if lat >= 0 else 'S'} {lon:g} E"
+
+
+def land_mass_names(labels, grid_lat, grid_lon):
+    """Name of every land mass: from LAND_MASS_NAMES where one of its cells is listed, else its first cell."""
+    names = {}
+    for name, la, lo in LAND_MASS_NAMES:
+        k = int(labels[np.argmin(np.abs(grid_lat - la)), np.argmin(np.abs(grid_lon - lo))])
+        if k:
+            names[k] = name
+    for k in range(1, int(labels.max()) + 1):
+        if k not in names:
+            i, j = (int(a[0]) for a in np.nonzero(labels == k))
+            names[k] = position(grid_lat[i], grid_lon[j])
+    return names
 
 
 def main():
@@ -94,8 +133,11 @@ def main():
     # another filter removes. So the flags are independent, every combination of filters can be
     # read from the file, and all variants of the sensitivity table come from the same numbers.
     start = time.time()
-    land_km, leaves = W.land_on_paths_chunked(lat[src], lon[src], lat[tgt], lon[tgt], masks.category.values,
-                                              masks.latitude.values, masks.longitude.values)
+    category, grid_lat, grid_lon = masks.category.values, masks.latitude.values, masks.longitude.values
+    mass_labels, mass_cells = W.land_masses(category)
+    barrier = W.barrier_cells(category)
+    land_km, leaves, barrier_km = W.land_on_paths_chunked(lat[src], lon[src], lat[tgt], lon[tgt], category,
+                                                          grid_lat, grid_lon, barrier=barrier)
     print(f"Land along {n0:,} paths: {time.time() - start:.0f} s")
     if "peak_period" not in events or events.peak_period.isna().all():
         sys.exit("events.nc holds no peak wave period. Run pipeline/04_build_events.py again.")
@@ -113,11 +155,11 @@ def main():
     diff_from = W.angle_diff_deg(mean_dir, expected)
 
     def passes(speed_range=W.SPEED_RANGE, speed_tol=W.TOLERANCE_STEPS, land_tol=W.LAND_TOL_KM,
-               dir_tol=W.DIRECTION_TOL_DEG):
+               barrier_tol=W.BARRIER_TOL_KM, dir_tol=W.DIRECTION_TOL_DEG):
         """The three flags for one choice of the filter constants, each on its own."""
         with np.errstate(invalid="ignore"):
             return (W.speed_ok(dist, lag, speed_range, speed_tol),
-                    land_km <= land_tol,
+                    W.land_ok(land_km, barrier_km, land_tol, barrier_tol),
                     (diff_from <= dir_tol) | (np.isinf(dir_tol) & (n_matched > 0)))
 
     def keep(**constants):
@@ -137,7 +179,8 @@ def main():
         "peak_period_s": peak_period, "mean_period_s": mean_period, "speed_ratio": speed_ratio,
         "direction_deg": mean_dir, "bearing_to_source_deg": expected,
         "direction_diff_deg": diff_from, "direction_spread": 1 - dir_len,
-        "matched_events": n_matched, "land_km": land_km, "leaves_box": leaves, "short_lag": short_lag,
+        "matched_events": n_matched, "land_km": land_km, "barrier_km": barrier_km, "leaves_box": leaves,
+        "short_lag": short_lag,
         "pass_speed": pass_speed, "pass_land": pass_land, "pass_direction": pass_direction,
     })
     edges = table[final].reset_index(drop=True)           # the network
@@ -157,6 +200,62 @@ def main():
     south[out] = np.bincount(p_path, weights=p_lat < masks.latitude.values.min() - half, minlength=len(out)) > 0
     north[out] = np.bincount(p_path, weights=p_lat > masks.latitude.values.max() + half, minlength=len(out)) > 0
     sideways = leaves & ~south & ~north
+
+    # ---- what the land filter removes -----------------------------------------------------------
+    # Among the links that pass the two other filters, so that the counts are edges of the network.
+    others = pass_speed & pass_direction
+    big = mass_cells >= W.BARRIER_MIN_CELLS
+    big[0] = False
+    strict_only = others & (land_km <= W.LAND_TOL_KM) & (barrier_km > W.BARRIER_TOL_KM)
+    rows = np.flatnonzero(strict_only)
+    crossed = W.main_land_mass(lat[src[rows]], lon[src[rows]], lat[tgt[rows]], lon[tgt[rows]],
+                               np.where(barrier, mass_labels, 0), grid_lat, grid_lon)
+    names = land_mass_names(mass_labels, grid_lat, grid_lon)
+    per_mass = np.bincount(crossed, minlength=len(mass_cells))
+    island_only = others & pass_land & (land_km > W.BARRIER_TOL_KM)
+    land_lines = [
+        "## Land filter: islands and barriers",
+        "",
+        f"The land mask holds {int((mass_labels > 0).sum()):,} land cells in {len(mass_cells) - 1} connected land "
+        f"masses (cells that touch, also at a corner). {int(big.sum())} of them have {W.BARRIER_MIN_CELLS} or more "
+        f"cells and count as barriers: the continents and the large islands. The other "
+        f"{int((~big[1:]).sum())} are islands of one or two cells, which are smaller than the cells that stand for "
+        "them. A path may cross "
+        f"{W.LAND_TOL_KM:g} km of land cells in all and {W.BARRIER_TOL_KM:g} km of barriers.",
+        "",
+        f"The {int(others.sum()):,} links that pass the speed and the direction filter, by their path:",
+        "",
+        "| Path | Links | Kept |",
+        "|---|---|---|",
+        f"| no land | {int((others & (land_km == 0)).sum()):,} | yes |",
+        f"| land, within both limits | {int((others & pass_land & (land_km > 0)).sum()):,} | yes |",
+        f"| of these: more than {W.BARRIER_TOL_KM:g} km of land, at most {W.BARRIER_TOL_KM:g} km of it over "
+        f"barriers (paths past an island of one or two cells) | {int(island_only.sum()):,} | yes |",
+        f"| more than {W.BARRIER_TOL_KM:g} km over barriers, up to {W.LAND_TOL_KM:g} km of land in all | "
+        f"{int(strict_only.sum()):,} | no |",
+        f"| more than {W.LAND_TOL_KM:g} km of land | {int((others & (land_km > W.LAND_TOL_KM)).sum()):,} | no |",
+        "",
+        f"The limit for barriers removes {int(strict_only.sum()):,} links that a single limit of "
+        f"{W.LAND_TOL_KM:g} km would keep. By the barrier that their path crosses for the longest stretch:",
+        "",
+        "| Barrier | Cells | Links removed |",
+        "|---|---|---|",
+        *(f"| {names[k]} | {int(mass_cells[k])} | {int(per_mass[k]):,} |"
+          for k in np.argsort(-per_mass, kind="stable") if k and big[k] and per_mass[k]),
+        "",
+        "- Barriers without such a link: "
+        + (", ".join(names[k] for k in np.flatnonzero(big) if not per_mass[k]) or "none") + ".",
+        "- Islands of one or two cells, by their first cell: "
+        + ", ".join(names[k] for k in np.flatnonzero(~big[1:]) + 1) + ".",
+        "",
+    ]
+
+    def edges_with_barriers_from(min_cells):
+        """Edges when a land mass counts as a barrier from `min_cells` connected cells. Only paths with land change."""
+        rows = np.flatnonzero(others & (land_km > 0) & (land_km <= W.LAND_TOL_KM))
+        km = W.land_on_path(lat[src[rows]], lon[src[rows]], lat[tgt[rows]], lon[tgt[rows]], category, grid_lat,
+                            grid_lon, barrier=W.barrier_cells(category, min_cells))[2]
+        return int((others & (land_km == 0)).sum() + (km <= W.BARRIER_TOL_KM).sum())
 
     # ---- convention check -----------------------------------------------------------------------
     sl = ok_land & (n_matched > 0)
@@ -256,8 +355,9 @@ def main():
         f"- Speed: distance over travel time between {W.SPEED_RANGE[0]:,.0f} and {W.SPEED_RANGE[1]:,.0f} km per day "
         f"(group speed of {W.MIN_PERIOD_S:g} s and {W.MAX_PERIOD_S:g} s swell), with {W.TOLERANCE_STEPS * STEP_HOURS} h of "
         "tolerance on the travel time.",
-        f"- Land: at most {W.LAND_TOL_KM:g} km of the great-circle path over land cells, path sampled every "
-        f"{W.PATH_STEP_KM:g} km.",
+        f"- Land: at most {W.LAND_TOL_KM:g} km of the great-circle path over land cells, and at most "
+        f"{W.BARRIER_TOL_KM:g} km over a land mass of {W.BARRIER_MIN_CELLS} or more connected cells. Path sampled "
+        f"every {W.PATH_STEP_KM:g} km.",
         f"- Direction: circular mean of the swell direction at the matched target events within "
         f"{W.DIRECTION_TOL_DEG:g} degrees of the bearing from the target to the source.",
         "",
@@ -280,6 +380,7 @@ def main():
         "`leaves_box` marks them.",
         f"- Links that pass speed and land but have no matched event: {int((ok_land & (n_matched == 0)).sum()):,}.",
         "",
+        *land_lines,
         "## Direction convention of ERA5",
         "",
         "Difference between the mean swell direction `mdts` at the target and the bearing from the target to the "
@@ -302,13 +403,18 @@ def main():
         "",
         "| Change | Edges |",
         "|---|---|",
-        f"| **speed {W.SPEED_RANGE[0]:,.0f} to {W.SPEED_RANGE[1]:,.0f} km/day, land {W.LAND_TOL_KM:g} km, "
-        f"direction {W.DIRECTION_TOL_DEG:g} degrees** | **{int(final.sum()):,}** |",
+        f"| **speed {W.SPEED_RANGE[0]:,.0f} to {W.SPEED_RANGE[1]:,.0f} km/day, land {W.LAND_TOL_KM:g} km and "
+        f"{W.BARRIER_TOL_KM:g} km over large land masses, direction {W.DIRECTION_TOL_DEG:g} degrees** | "
+        f"**{int(final.sum()):,}** |",
     ]
     for name, rng in SPEED_VARIANTS.items():
         lines.append(f"| speed {name} | {int(keep(speed_range=rng)[2].sum()):,} |")
-    for tol in LAND_VARIANTS:
-        lines.append(f"| land tolerance {fmt_tol(tol, 'km')} | {int(keep(land_tol=tol)[2].sum()):,} |")
+    for name, land_tol, barrier_tol in LAND_VARIANTS:
+        lines.append(f"| land: {name.format(land=W.LAND_TOL_KM, barrier=W.BARRIER_TOL_KM)} | "
+                     f"{int(keep(land_tol=land_tol, barrier_tol=barrier_tol)[2].sum()):,} |")
+    for min_cells in BARRIER_SIZE_VARIANTS:
+        lines.append(f"| land: large land masses from {min_cells} connected cells | "
+                     f"{edges_with_barriers_from(min_cells):,} |")
     for tol in DIRECTION_VARIANTS:
         lines.append(f"| direction tolerance {fmt_tol(tol, 'degrees')} | {int(keep(dir_tol=tol)[2].sum()):,} |")
     lines += [

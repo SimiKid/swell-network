@@ -159,6 +159,90 @@ def test_chunked_land_gives_the_same_result():
     assert np.allclose(a[0], b[0]) and np.array_equal(a[1], b[1])
 
 
+def island_grid():
+    """
+    Water with three land masses, on a grid of 2 degrees around the equator.
+
+    - a chain of three cells that touch at their corners only, from (4 N, 196 E) to (0 N, 200 E),
+    - an island of one cell at (0 N, 210 E),
+    - an island of two cells at (-8 N, 190 E) and (-8 N, 192 E).
+    """
+    grid_lat = np.arange(20, -21, -2.0)
+    grid_lon = np.arange(180, 221, 2.0)
+    category = np.full((len(grid_lat), len(grid_lon)), NODE, np.int8)
+    for la, lo in ((4, 196), (2, 198), (0, 200), (0, 210), (-8, 190), (-8, 192)):
+        category[np.argmin(np.abs(grid_lat - la)), np.argmin(np.abs(grid_lon - lo))] = LAND
+    return category, grid_lat, grid_lon
+
+
+def test_land_masses_are_the_groups_of_touching_land_cells():
+    category, grid_lat, grid_lon = island_grid()
+    labels, cells = W.land_masses(category)
+    assert sorted(cells[1:].tolist()) == [1, 2, 3]            # the island, the pair and the chain
+    assert (labels > 0).sum() == 6 and np.array_equal(labels > 0, category == LAND)
+    chain = labels[np.argmin(np.abs(grid_lat - 2)), np.argmin(np.abs(grid_lon - 198))]
+    assert cells[chain] == 3                                   # cells that touch at a corner belong together
+
+
+def test_only_land_masses_of_three_cells_or_more_are_barriers():
+    category, grid_lat, grid_lon = island_grid()
+    barrier = W.barrier_cells(category)
+    assert barrier.sum() == 3
+    assert barrier[np.argmin(np.abs(grid_lat - 0)), np.argmin(np.abs(grid_lon - 200))]
+    assert not barrier[np.argmin(np.abs(grid_lat - 0)), np.argmin(np.abs(grid_lon - 210))]
+    assert W.barrier_cells(category, min_cells=2).sum() == 5
+    assert W.barrier_cells(category, min_cells=1).sum() == 6
+
+
+def test_a_barrier_of_one_cell_width_blocks_and_a_small_island_does_not():
+    category, grid_lat, grid_lon = island_grid()
+    barrier = W.barrier_cells(category)
+    # along the equator across the last cell of the chain, and across the island of one cell
+    land_km, _, barrier_km = W.land_on_path([0, 0], [196, 206], [0, 0], [204, 214], category, grid_lat, grid_lon,
+                                            barrier=barrier)
+    one_cell = gc_km(0, 199, 0, 201)                           # 222 km at the equator
+    assert land_km == pytest.approx([one_cell, one_cell], abs=W.PATH_STEP_KM)
+    assert barrier_km[0] == land_km[0] and barrier_km[1] == 0
+    assert W.land_ok(land_km, barrier_km, land_tol=250).tolist() == [False, True]
+    # without the stricter limit both paths are treated alike
+    assert W.land_ok(land_km, land_tol=250).tolist() == [True, True]
+
+
+@pytest.mark.parametrize("land_km, barrier_km, expected", [
+    (0, 0, True),
+    (200, 0, True),        # a small island: the limit over any land
+    (201, 0, False),
+    (100, 100, True),      # a barrier: the stricter limit
+    (150, 150, False),
+    (200, 100, True),      # 100 km of barrier and 100 km of island
+    (250, 50, False),      # too much land in all
+])
+def test_land_filter_limits(land_km, barrier_km, expected):
+    assert bool(W.land_ok(land_km, barrier_km)) is expected
+
+
+def test_chunked_land_with_barriers_gives_the_same_result():
+    category, grid_lat, grid_lon = island_grid()
+    barrier = W.barrier_cells(category)
+    args = ([0, 0, 10], [196, 206, 182], [0, 0, -10], [204, 214, 196])
+    a = W.land_on_path(*args, category, grid_lat, grid_lon, barrier=barrier)
+    b = W.land_on_paths_chunked(*(np.array(x, float) for x in args), category, grid_lat, grid_lon, chunk=2,
+                                barrier=barrier)
+    assert len(a) == len(b) == 3
+    assert np.allclose(a[0], b[0]) and np.array_equal(a[1], b[1]) and np.allclose(a[2], b[2])
+
+
+def test_main_land_mass_is_the_one_with_the_longest_stretch():
+    category, grid_lat, grid_lon = island_grid()
+    labels, cells = W.land_masses(category)
+    # along 8 S across both cells of the pair, along the equator across chain and island, and open water
+    crossed = W.main_land_mass([-8, 0, 12], [184, 196, 184], [-8, 0, 12], [198, 204, 198], labels, grid_lat, grid_lon)
+    assert cells[crossed[0]] == 2 and cells[crossed[1]] == 3 and crossed[2] == 0
+    # with the labels of the barriers only, the pair does not count
+    only_barriers = np.where(W.barrier_cells(category), labels, 0)
+    assert W.main_land_mass([-8], [184], [-8], [198], only_barriers, grid_lat, grid_lon)[0] == 0
+
+
 # Paths whose answer is known from a map, on the real land mask of the project.
 KNOWN_PATHS = [
     # name, source (lat, lon), target (lat, lon), blocked by land
@@ -181,6 +265,28 @@ def test_land_filter_on_the_real_mask(real_masks, name, source, target, blocked)
         assert land_km[0] > 2 * W.LAND_TOL_KM          # a continent, far above the limit
     else:
         assert land_km[0] == 0                         # open water all the way
+
+
+# Narrow land on the real mask: one cell wide, so the path over it is at most about 200 km long.
+NARROW_PATHS = [
+    # name, source (lat, lon), target (lat, lon), blocked
+    ("Sea of Japan to the Pacific, across northern Honshu", (38, 134), (38, 144), True),
+    ("Gulf of California to the Pacific, across Baja California", (26, 250), (26, 244), True),
+    ("Tasman Sea to the Pacific, across the South Island of New Zealand", (-44, 166), (-44, 176), True),
+    ("past the Big Island of Hawaii", (20, 200), (20, 208), False),
+    ("past Fiji", (-18, 174), (-18, 182), False),
+]
+
+
+@pytest.mark.data
+@pytest.mark.parametrize("name, source, target, blocked", NARROW_PATHS, ids=[p[0] for p in NARROW_PATHS])
+def test_narrow_barriers_block_and_small_islands_do_not(real_masks, name, source, target, blocked):
+    category = real_masks.category.values
+    land_km, _, barrier_km = W.land_on_path([source[0]], [source[1]], [target[0]], [target[1]], category,
+                                            real_masks.latitude.values, real_masks.longitude.values,
+                                            barrier=W.barrier_cells(category))
+    assert 100 < land_km[0] <= W.LAND_TOL_KM           # all of them would pass a single limit of 200 km
+    assert bool(W.land_ok(land_km, barrier_km)[0]) is not blocked
 
 
 # ---- direction ---------------------------------------------------------------------------------
