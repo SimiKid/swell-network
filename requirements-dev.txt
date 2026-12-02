@@ -1,0 +1,5 @@
+# Tool for working on the code. The pipeline does not need it.
+# Install next to the lock file: .venv/bin/pip install -r requirements-lock.txt -r requirements-dev.txt
+# The ruff version is the one of .pre-commit-config.yaml. Change both together.
+# ruff has no dependencies, so it adds one line to `pip freeze`; `make lock` leaves that line out.
+ruff==0.17.6
