@@ -159,6 +159,30 @@ def test_chunked_land_gives_the_same_result():
     assert np.allclose(a[0], b[0]) and np.array_equal(a[1], b[1])
 
 
+# Paths whose answer is known from a map, on the real land mask of the project.
+KNOWN_PATHS = [
+    # name, source (lat, lon), target (lat, lon), blocked by land
+    ("Great Australian Bight to the Coral Sea, across Australia", (-34, 130), (-16, 150), True),
+    ("Pacific coast of Mexico to the Gulf of Mexico", (20, 250), (24, 266), True),
+    ("down the western edge of the box, across Western Australia", (-36, 120), (-12, 120), True),
+    ("Gulf of Alaska to Hawaii", (50, 215), (24, 202), False),
+    ("California to Hawaii", (36, 236), (22, 204), False),
+    ("Southern Ocean to Tahiti", (-50, 200), (-18, 210), False),
+]
+
+
+@pytest.mark.data
+@pytest.mark.parametrize("name, source, target, blocked", KNOWN_PATHS, ids=[p[0] for p in KNOWN_PATHS])
+def test_land_filter_on_the_real_mask(real_masks, name, source, target, blocked):
+    land_km, leaves = W.land_on_path([source[0]], [source[1]], [target[0]], [target[1]], real_masks.category.values,
+                                     real_masks.latitude.values, real_masks.longitude.values)
+    assert not leaves[0]
+    if blocked:
+        assert land_km[0] > 2 * W.LAND_TOL_KM          # a continent, far above the limit
+    else:
+        assert land_km[0] == 0                         # open water all the way
+
+
 # ---- direction ---------------------------------------------------------------------------------
 
 def event_table(rows):
