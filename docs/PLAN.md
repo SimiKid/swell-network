@@ -46,6 +46,16 @@ The research question is answered with source maps: for a few surf coasts, which
 - **Seasonal layers (recommended):** separate networks for northern winter and summer. Hawaii should switch from North Pacific to Southern Ocean sources.
 - **Optional:** flow-based communities (Infomap) vs modularity, or El Niño vs La Niña years.
 
+## Methods outside the course
+
+The course asks us to say which methods are not course material. The analysis table above uses course methods. These parts do not, and the report names them in its own subsection:
+
+- **Link measure:** event synchronisation (Quian Quiroga et al. 2002), as used for climate networks of extreme rainfall (Boers et al. 2019), with a fixed window and a scan over the delay.
+- **Significance test:** chance values from time-shifted event series (whole-year shifts), thresholds per group of similar pairs, the check on held-out shifts and the second chance model with shifts inside the year (`pipeline/05b_check_null.py`).
+- **False discovery rate** (Benjamini and Hochberg 1995): mentioned as the stricter alternative, not applied.
+- **Filters:** group speed of deep-water waves, great-circle paths over the land mask, circular mean of directions. Physics and geometry, not network methods.
+- **Planned for the analysis:** the distance-preserving null model and the thinning to a backbone (strongest k edges per node, or the disparity filter of Serrano et al. 2009). Infomap, if the optional extension is done.
+
 ## Milestones
 
 - **Milestone 1:** Data complete on every laptop
