@@ -1,0 +1,51 @@
+# Contributing
+
+How the four of us work in this repository. The rules for code and data are in `CLAUDE.md` under "Rules". This page is the workflow around them.
+
+## Setup
+
+```bash
+make venv
+```
+
+This creates `.venv` with the pinned packages of `requirements-lock.txt` and with ruff. Without `make`, use the commands of the README and add `-r requirements-dev.txt` to the install.
+
+Optional: `pre-commit` runs the checks before every commit. Install it outside the project venv (`pipx install pre-commit` or `brew install pre-commit`), then run `make hooks` once in your clone.
+
+## Branches and pull requests
+
+- One branch per milestone or per fix, started from `main`: `milestone-6-statistics`, `fix-land-filter`. No commits directly on `main`.
+- Open a pull request and fill in the template. Ask one other member to review it.
+- Merge when the checks on GitHub are green and the review is done.
+- Keep a pull request to one milestone, so that it can be reviewed in one sitting.
+
+## Commits
+
+- One line that says what the commit does, as a sentence in the imperative: "Add the direction filter", "Fix the land check at 120 E".
+- The author's name only, without a co-author line.
+- One topic per commit, so that it can be reverted or cherry-picked alone.
+
+## Before you push
+
+```bash
+make check
+```
+
+This runs ruff and the tests, the same commands as on GitHub.
+
+- The tests need no downloaded data. The few tests marked `data` read `data/processed/masks.nc` and are skipped where the file is missing.
+- New code gets a test with a known answer: a place on the map, a planted link, a hand-made table.
+- Every method is explained in its docstring: what it computes and why. Each of us has to explain every method to the instructors.
+
+## Pipeline and results
+
+- The steps run from the repository root, in order: `make pipeline` runs steps 02 to 06, and `make events`, `make links` and `make network` run single steps. Run times and memory are in the README.
+- When the code of a step changes, or the code that it imports from `src/`, rerun this step and every step after it (events, links, network). Commit the changed files in `results/` in the same pull request.
+- Numbers in `README.md`, `CLAUDE.md`, `docs/` and `report/main.tex` are copied from the files in `results/`.
+- A new dependency goes into `requirements.txt`. Install it and run `make lock` to refresh `requirements-lock.txt`.
+
+## Never
+
+- Never commit data: `data/` is ignored by Git and stays that way.
+- Never start a Copernicus download in parallel or restart one without asking the group. Copernicus rejects parallel requests and can disable the account. There is no `make` target for the download for this reason.
+- Never change `feasibility/`. It is frozen.
