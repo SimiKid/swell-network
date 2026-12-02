@@ -7,7 +7,7 @@
 PYTHON ?= .venv/bin/python
 
 .PHONY: help venv lock hooks test lint check masks buoys events links network null-check pipeline \
-	derived-check
+	derived-check far-sources
 
 help:  ## list the targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -49,6 +49,9 @@ network:  ## step 06: filters and network
 
 null-check:  ## step 05b, optional: the chance model with shifts inside the year
 	$(PYTHON) pipeline/05b_check_null.py
+
+far-sources:  ## extension, optional and not agreed: far sources of five coasts from the wave period
+	$(PYTHON) pipeline/ext_far_sources.py
 
 derived-check:  ## compare events.nc, links.nc and network.nc with results/derived_files.csv
 	$(PYTHON) pipeline/check_derived.py

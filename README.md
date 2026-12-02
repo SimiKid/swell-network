@@ -76,6 +76,18 @@ Later steps read the network with `src.network.load_network`. It returns the edg
 
 The pipeline steps and the milestones of `docs/PLAN.md` are numbered differently. Step 04 is Milestone 3, step 05 is Milestone 4, step 06 is Milestone 5.
 
+## Extension: far sources (proposal)
+
+`pipeline/ext_far_sources.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and no other step reads its output. The group and the teaching assistants have to agree before the report uses it.
+
+The network has no Southern Ocean sources for Hawaii and California, because swell from a far storm is too low at the coast to give an event there. The extension looks for the same swell by its period: the longest waves of a far storm arrive first, as a jump of the peak wave period. It defines arrival events on the peak period at five coastal nodes and tests every node as a source of these arrivals, with the link measure, the whole-year shifts and the 99.9th percentile of step 5, and with the speed and land filters of step 6. The direction filter cannot be applied, so the sources are candidates and not edges of the network. `results/ext_far_sources.md` holds the result and its limits, and `src/arrivals.py` explains the method.
+
+```bash
+.venv/bin/python pipeline/ext_far_sources.py
+```
+
+Needs steps 2 and 4, and step 6 for the comparison with the network. Takes about 1 minute and 2 GB of memory. Writes `data/processed/far_sources.csv`, `results/ext_far_sources.md` and `results/ext_far_sources.png`.
+
 ## Sharing the derived files
 
 `events.nc`, `links.nc` and `network.nc` in `data/processed/` are too large for Git, with 60 to 100 MB each. There are two ways to get them:
