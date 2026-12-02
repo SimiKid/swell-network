@@ -1,4 +1,4 @@
-# Exact versions of every package, from pip freeze in a working .venv (Python 3.13.6).
+# Exact versions of every package, from pip freeze in a working .venv (Python 3.13).
 # Install with: .venv/bin/pip install -r requirements-lock.txt
 # requirements.txt lists the direct dependencies. After adding one there, install it and run
 # .venv/bin/pip freeze to refresh this file, so that every group member runs the same versions.
@@ -29,6 +29,7 @@ pytest==9.2.0
 python-dateutil==4.0.0
 pytz==2026.6
 requests==2.34.2
+scipy==1.18.1
 tqdm==4.70.1
 typing_extensions==4.16.0
 tzdata==2026.6
