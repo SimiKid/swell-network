@@ -30,3 +30,9 @@ report/*.fls
 report/*.fdb_latexmk
 report/*.synctex.gz
 report/main.pdf
+
+# video material: the script and one still are committed, rendered videos and other stills are not
+report/video/*.mp4
+report/video/*.gif
+report/video/*.png
+!report/video/sources_hawaii.png

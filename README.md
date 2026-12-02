@@ -133,6 +133,6 @@ The tests in `tests/` check the great-circle distance, the non-Pacific line and 
 | `pipeline/` | Numbered steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/`. The other steps are listed under Pipeline |
 | `tests/` | Tests of the shared code, run with pytest (no downloaded data needed) |
 | `results/` | Figures and tables for the report, and the node list `02_nodes.csv` |
-| `report/` | Report, slides and recording. `report/main.tex` is the report in the course template (`report/Resources/`). Compile it inside `report/` with `latexmk -pdf main.tex`, or upload the folders `report/` and `results/` to Overleaf. The figures are read from `results/` |
+| `report/` | Report, slides and recording. `report/main.tex` is the report in the course template (`report/Resources/`). Compile it inside `report/` with `latexmk -pdf main.tex`, or upload the folders `report/` and `results/` to Overleaf. The figures are read from `results/`. `report/video/sources_animation.py` renders an animation of the sources of one coast for the video, as MP4 and as a still. A source lights up one travel time before the arrival, and a pulse moves from it along the great circle to the coast. The even speed of the pulse is a choice of the display: the network holds the travel time of an edge, not the position of the swell on the way. It needs step 6, and the rendered videos are ignored by Git |
 | `docs/` | Project plan |
 | `feasibility/` | Feasibility test of 15 November 2026 on the North Pacific, 2016 to 2019 |
