@@ -161,12 +161,20 @@ def land_on_path(lat1, lon1, lat2, lon2, category, grid_lat, grid_lon, step_km=P
     Every point of the path is assigned to the nearest grid cell. Points
     outside the box count as not land, and the second result marks the paths
     that have such points.
+
+    A cell reaches half a grid step to either side of its centre, so the box
+    starts half a step west of its first column. A point on the first
+    meridian can come out of the path computation a rounding error west of
+    it (119.99999999999999 E). It belongs to the first column, not to the
+    far side of the globe.
     """
     lat, lon, path, spacing = path_points(lat1, lon1, lat2, lon2, step_km)
     dlat = grid_lat[0] - grid_lat[1]                  # 2 degrees, latitudes run north to south
     dlon = grid_lon[1] - grid_lon[0]
     i = np.rint((grid_lat[0] - lat) / dlat).astype(int)
-    j = np.rint(((lon - grid_lon[0]) % 360) / dlon).astype(int)
+    east = (lon - grid_lon[0]) % 360                  # degrees east of the first column, 0 to 360
+    east = np.where(east > 360 - dlon / 2, east - 360, east)      # up to half a step west of it
+    j = np.rint(east / dlon).astype(int)
     inside = (i >= 0) & (i < len(grid_lat)) & (j >= 0) & (j < len(grid_lon))
     land = np.zeros(lat.shape, bool)
     land[inside] = category[i[inside], j[inside]] == LAND

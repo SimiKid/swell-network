@@ -98,6 +98,37 @@ def test_path_leaving_the_box_is_marked():
     assert leaves[0]
 
 
+def western_edge_grid():
+    """The project grid (120 E to 290 E), water everywhere, with land in its first column between 20 S and 20 N."""
+    grid_lat = np.arange(60, -61, -2.0)
+    grid_lon = np.arange(120, 291, 2.0)
+    category = np.full((len(grid_lat), len(grid_lon)), NODE, np.int8)
+    category[np.abs(grid_lat) <= 20, 0] = LAND
+    return category, grid_lat, grid_lon
+
+
+def test_land_in_the_first_longitude_column_is_seen():
+    # A path down the 120 E meridian: its points come out as 119.99999999999999 E, a rounding
+    # error that once sent them to the far side of the globe, so the land was never looked up.
+    category, grid_lat, grid_lon = western_edge_grid()
+    land_km, leaves = W.land_on_path([36], [120], [-36], [120], category, grid_lat, grid_lon)
+    assert land_km[0] == pytest.approx(gc_km(21, 120, -21, 120), abs=2 * W.PATH_STEP_KM)
+    assert not leaves[0]
+
+
+def test_points_within_half_a_cell_of_the_box_edges_belong_to_the_edge_cells():
+    category, grid_lat, grid_lon = western_edge_grid()
+    # 0.5 degrees west of the first column and 0.5 degrees east of the last: still inside
+    land_km, leaves = W.land_on_path([10, 10], [119.5, 290.5], [-10, -10], [119.5, 290.5],
+                                     category, grid_lat, grid_lon)
+    assert land_km[0] > W.LAND_TOL_KM and land_km[1] == 0
+    assert not leaves.any()
+    # more than half a cell outside on either side: outside the box, never land
+    land_km, leaves = W.land_on_path([10, 10], [118.5, 291.5], [-10, -10], [118.5, 291.5],
+                                     category, grid_lat, grid_lon)
+    assert leaves.all() and np.all(land_km == 0)
+
+
 def test_chunked_land_gives_the_same_result():
     category, grid_lat, grid_lon = small_grid()
     args = ([0, 26, 10], [190, 190, 182], [0, 26, -10], [214, 214, 196])
