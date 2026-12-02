@@ -1,0 +1,27 @@
+# Checks that run before every commit. Optional, set up once per clone with `pre-commit install`
+# (or `make hooks`). Install pre-commit outside the project venv, for example with
+# `pipx install pre-commit` or `brew install pre-commit`, so that it stays out of the lock file.
+# Run the checks on all files with: pre-commit run --all-files
+#
+# feasibility/ is frozen, results/ is written by the pipeline and report/Resources/ is the course
+# template, so no hook changes them.
+exclude: ^(feasibility|results|report/Resources)/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      # Data never goes into the repository. This stops a NetCDF file or a video that slips past .gitignore.
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6    # the ruff version of requirements-dev.txt
+    hooks:
+      - id: ruff-check
