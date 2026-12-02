@@ -6,6 +6,13 @@ related. It does not show that swell travelled from one to the other. A storm
 that moves, or that covers several nodes at once, relates their events too.
 Three physical checks remove such links. What is left is the swell network.
 
+One kind of false link survives in part. A storm that moves from node i to
+node j relates their events too, but the event at j then comes from the storm
+itself, not from swell that travelled from i. Storms move at about 700 to
+1,400 km per day, which is the speed of swell, so the speed filter cannot
+remove such links, and the direction filter removes only part of them. See
+the limitations in `report/main.tex`.
+
 This is Milestone 5, pipeline step `06_filter_network.py`. It reads the links
 of Milestone 4 (`src/links.py`) and the events of Milestone 3 (`src/events.py`).
 

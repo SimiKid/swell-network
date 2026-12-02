@@ -70,3 +70,4 @@ The research question is answered with source maps: for a few surf coasts, which
 - **Development data:** start on the 2016 to 2019 sample and do not wait for the download.
 - **Target coasts:** three or four, for example Hawaii, California, Chile and eastern Australia.
 - **Fallback:** if the download stalls, a shorter period such as 2010 to 2025.
+- **Moving storms:** a storm that moves from node i to node j gives an edge i -> j that is not travelling swell. Storms move at the speed of swell, so the speed filter cannot remove these edges and the direction filter removes only part. Open check, for example in Milestone 6 or 10: are edges along the mean storm track (west to east in mid-latitudes) more frequent than edges of the same length in other directions? If yes, report how much this affects the results. The limitation is already in the report.
