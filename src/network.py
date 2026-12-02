@@ -56,16 +56,17 @@ import pandas as pd
 import xarray as xr
 
 from src.era5 import PROCESSED
+from src.events import MIN_PERIOD
 from src.geo import EARTH_RADIUS_KM, gc_km
+# The time step, the tolerance on the travel time (one step) and the shortest delay (delay 0
+# is never counted) are those of the link scan. They are imported, not repeated.
+from src.links import MIN_LAG_STEPS, STEPS_PER_DAY, TOLERANCE_STEPS, max_lag_steps
 from src.masks import LAND
 
 G = 9.81                    # m/s2
-MIN_PERIOD_S = 10.0         # the period limit of the events
+MIN_PERIOD_S = MIN_PERIOD   # the period limit of the events (src/events.py): 10 s
 MAX_PERIOD_S = 25.0         # longest swell period that occurs in practice
-STEPS_PER_DAY = 4
-TOLERANCE_STEPS = 1         # the travel time is known to one time step
-MIN_LAG_STEPS = 1           # as in src/links.py: delay 0 is never counted
-MAX_LAG_STEPS = 56          # as in src/links.py: 14 days
+MAX_LAG_STEPS = max_lag_steps()     # longest delay of the link scan (src/links.py): 56 steps, 14 days
 PATH_STEP_KM = 50.0         # spacing of the points on the great-circle path
 LAND_TOL_KM = 200.0         # path length over land that a link may have
 DIRECTION_TOL_DEG = 45.0    # largest difference between swell direction and bearing to the source
@@ -79,6 +80,9 @@ def group_speed_km_day(period_s):
 
 
 SPEED_RANGE = (float(group_speed_km_day(MIN_PERIOD_S)), float(group_speed_km_day(MAX_PERIOD_S)))
+# The range of the feasibility study, in km per day. Not the filter: step 5 uses it for a
+# first check, and step 6 as one row of its sensitivity table.
+FEASIBILITY_SPEED_RANGE = (500.0, 1700.0)
 
 
 # ---- 1. speed ----------------------------------------------------------------------------------

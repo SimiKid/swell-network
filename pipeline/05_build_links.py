@@ -44,13 +44,14 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import links as L  # noqa: E402
 from src.era5 import RESULTS  # noqa: E402
-from src.events import event_matrix, load_events, node_columns  # noqa: E402
+from src.events import STEP_HOURS, event_matrix, load_events, node_columns  # noqa: E402
 from src.geo import gc_km  # noqa: E402
 from src.masks import load_masks, node_table  # noqa: E402
+from src.network import FEASIBILITY_SPEED_RANGE, group_speed_km_day  # noqa: E402
 
 # Check only, not a filter: deep-water swell of about 8 to 25 s travels 500 to 1,700 km per day.
 # The same range was used in the feasibility study. The filter itself is Milestone 5.
-SPEED_RANGE = (500.0, 1700.0)
+SPEED_RANGE = FEASIBILITY_SPEED_RANGE
 
 # Nodes of the example figure: the storm of January 2016 (see step 4) and Hawaii.
 EXAMPLE_SOURCE = (38.0, 190.0)
@@ -88,6 +89,11 @@ def main():
     start = time.time()
     q, lag, window = L.lag_scan(E, E, return_window=True)
     print(f"Scan of the real events: {time.time() - start:.0f} s")
+    # Two events of a node never fall inside one window (see `lag_scan`), so no pair can
+    # count more coincidences than its smaller event number.
+    if q.max() > 1 + 1e-6:
+        sys.exit(f"Link measure above 1 ({q.max():.3f}): two events of one node lie inside one window. "
+                 "Check the event rule (src/events.py) against the window of the scan (src/links.py).")
 
     groups, edges = L.pair_groups(n_all[tested], latitude=lat)
     groups_count, _ = L.pair_groups(n_all[tested])           # event number only, for the comparison
@@ -155,7 +161,7 @@ def main():
     lines = [
         "# Links",
         "",
-        f"Events of step 4, {len(times)} time steps. Delays from {L.MIN_LAG_STEPS * 6} h to {L.MAX_LAG_DAYS} days, "
+        f"Events of step 4, {len(times)} time steps. Delays from {L.MIN_LAG_STEPS * STEP_HOURS} h to {L.MAX_LAG_DAYS} days, "
         f"counted with a tolerance of {L.TOLERANCE_STEPS} time step on either side.",
         "",
         "## Method",
@@ -181,13 +187,14 @@ def main():
         f"without any {int((out_deg == 0).sum())}.",
         f"- Incoming links per tested node: median {np.median(in_deg):.0f}, max {in_deg.max()}, "
         f"without any {int((in_deg == 0).sum())}.",
-        f"- Link measure q of the significant links: median {np.median(links.q):.3f}.",
+        f"- Link measure q of the significant links: median {np.median(links.q):.3f}, largest {links.q.max():.2f} "
+        "(never above 1, because two events of a node are at least 36 h apart).",
         "",
         "## Delays",
         "",
         f"- Delay of the significant links: median {np.median(lag_days):.2f} days, "
         f"middle half {np.percentile(lag_days, 25):.2f} to {np.percentile(lag_days, 75):.2f} days.",
-        f"- At the shortest delay ({L.MIN_LAG_STEPS * 6} h): {100 * np.mean(lag[i, j] == L.MIN_LAG_STEPS):.1f}%. "
+        f"- At the shortest delay ({L.MIN_LAG_STEPS * STEP_HOURS} h): {100 * np.mean(lag[i, j] == L.MIN_LAG_STEPS):.1f}%. "
         f"At the longest ({L.MAX_LAG_DAYS} days): {100 * np.mean(lag[i, j] >= max_lag):.1f}%. "
         f"Longest travel time: {lag[i, j].max() / L.STEPS_PER_DAY:.2f} days.",
         f"- Travel time differs from the centre of the best window: {100 * np.mean(lag[i, j] != window[i, j]):.0f}% "
@@ -254,7 +261,7 @@ def main():
     hb = ax.hexbin(lag_days, dist, gridsize=(56, 40), bins="log", cmap="viridis", mincnt=1)
     x = np.linspace(0, L.MAX_LAG_DAYS, 50)
     for period, style in ((10, ":"), (14, "--"), (20, "-.")):
-        v = 9.81 * period / (4 * np.pi) * 86.4
+        v = group_speed_km_day(period)
         ax.plot(x, v * x, style, color="#d62728", lw=1.2, label=f"{period} s swell ({v:,.0f} km/day)")
     ax.set_ylim(0, np.percentile(dist, 99.5) * 1.05)
     ax.set_xlabel("delay (days)")

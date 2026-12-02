@@ -137,6 +137,18 @@ def test_episodes_are_found_per_node():
     assert node.tolist() == [0, 1] and peak.tolist() == [0, 2]
 
 
+def test_events_of_a_node_are_at_least_36_hours_apart():
+    # whatever the exceedances look like, the peaks of two episodes keep the spacing that the
+    # link measure relies on (q <= 1, see `src/links.py`)
+    rng = np.random.default_rng(5)
+    exceed = rng.random((3000, 6)) < 0.3
+    height = rng.gamma(2, 1, exceed.shape).astype(np.float32)
+    node, _, _, peak = E.find_episodes(exceed, height)
+    assert len(node) > 100
+    same_node = np.diff(node) == 0
+    assert np.diff(peak)[same_node].min() >= E.MIN_EVENT_SPACING_STEPS == 6
+
+
 def test_no_exceedance_gives_empty_arrays():
     height = np.ones((5, 3), np.float32)
     node, first, last, peak = E.find_episodes(height > 5, height)

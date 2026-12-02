@@ -36,13 +36,14 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import network as W  # noqa: E402
 from src.era5 import RESULTS  # noqa: E402
-from src.events import load_events, node_columns  # noqa: E402
+from src.events import STEP_HOURS, load_events, node_columns  # noqa: E402
 from src.geo import gc_km  # noqa: E402
-from src.links import load_links  # noqa: E402
+from src.links import BAND_LIMIT_DEG, latitude_band, load_links  # noqa: E402
 from src.masks import REGIONS, load_masks, node_table  # noqa: E402
 
 # Other values of the filter constants, for the sensitivity table. One is changed at a time.
-SPEED_VARIANTS = {"500 to 1,700 km/day (feasibility study)": (500.0, 1700.0),
+SPEED_VARIANTS = {"{:,.0f} to {:,.0f} km/day (feasibility study)".format(*W.FEASIBILITY_SPEED_RANGE):
+                      W.FEASIBILITY_SPEED_RANGE,
                   "12 to 25 s swell": (float(W.group_speed_km_day(12)), W.SPEED_RANGE[1])}
 LAND_VARIANTS = (0.0, 500.0, np.inf)
 DIRECTION_VARIANTS = (30.0, 60.0, np.inf)
@@ -119,8 +120,9 @@ def main():
     # ---- convention check -----------------------------------------------------------------------
     sl = ok_land & (n_matched > 0)
     conv_median = np.nanmedian(diff_from[sl])
-    near_share = 100 * np.nanmean(diff_from[sl] <= 45)      # swell from the source
-    far_share = 100 * np.nanmean(diff_from[sl] >= 135)      # swell from the opposite side
+    opposite = 180 - W.DIRECTION_TOL_DEG
+    near_share = 100 * np.nanmean(diff_from[sl] <= W.DIRECTION_TOL_DEG)     # swell from the source
+    far_share = 100 * np.nanmean(diff_from[sl] >= opposite)                 # swell from the opposite side
 
     # ---- summary --------------------------------------------------------------------------------
     n0 = len(links)
@@ -132,7 +134,7 @@ def main():
         return int(np.isin(code, back).sum()) // 2
 
     recip = reciprocal_pairs(final)
-    band = np.where(lat > 20, 0, np.where(lat < -20, 2, 1))
+    band = latitude_band(lat)             # the bands of the link step: 0 north, 1 tropics, 2 south
     cross = band[edges.source] + band[edges.target] == 2      # north <-> south
     cross &= band[edges.source] != 1
     too_fast = edges.speed_km_day > W.SPEED_RANGE[1]
@@ -143,7 +145,7 @@ def main():
         "## Filters",
         "",
         f"- Speed: distance over travel time between {W.SPEED_RANGE[0]:,.0f} and {W.SPEED_RANGE[1]:,.0f} km per day "
-        f"(group speed of {W.MIN_PERIOD_S:g} s and {W.MAX_PERIOD_S:g} s swell), with {W.TOLERANCE_STEPS * 6} h of "
+        f"(group speed of {W.MIN_PERIOD_S:g} s and {W.MAX_PERIOD_S:g} s swell), with {W.TOLERANCE_STEPS * STEP_HOURS} h of "
         "tolerance on the travel time.",
         f"- Land: at most {W.LAND_TOL_KM:g} km of the great-circle path over land cells, path sampled every "
         f"{W.PATH_STEP_KM:g} km.",
@@ -172,7 +174,8 @@ def main():
         "swell comes from:",
         "",
         f"- median {conv_median:.0f} degrees,",
-        f"- within 45 degrees: {near_share:.0f}% of the links, 135 degrees or more: {far_share:.0f}%.",
+        f"- within {W.DIRECTION_TOL_DEG:g} degrees: {near_share:.0f}% of the links, {opposite:g} degrees or more: "
+        f"{far_share:.0f}%.",
         "",
         "If `mdts` were the direction the swell travels to, the differences would cluster near 180 degrees. "
         "Random directions would spread evenly, with a median of 90 degrees. "
@@ -208,7 +211,8 @@ def main():
         f"without any {int((in_deg == 0).sum())}.",
         f"- Travel time: median {edges.lag_h.median() / 24:.2f} days, middle half "
         f"{edges.lag_h.quantile(0.25) / 24:.2f} to {edges.lag_h.quantile(0.75) / 24:.2f} days, "
-        f"longest {edges.lag_h.max() / 24:.2f} days. At 6 h: {100 * np.mean(edges.lag_steps == 1):.1f}%.",
+        f"longest {edges.lag_h.max() / 24:.2f} days. At {W.MIN_LAG_STEPS * STEP_HOURS} h: "
+        f"{100 * np.mean(edges.lag_steps == W.MIN_LAG_STEPS):.1f}%.",
         f"- Distance: median {edges.distance_km.median():,.0f} km, 90th percentile "
         f"{edges.distance_km.quantile(0.9):,.0f} km.",
         f"- Speed of edges with a travel time of 1 day or more: median "
@@ -227,7 +231,8 @@ def main():
         f"{edges.direction_spread.median():.2f}, 90th percentile {edges.direction_spread.quantile(0.9):.2f}.",
         f"- Pairs with edges in both directions after each filter: significant {reciprocal_pairs(np.ones(n0, bool)):,}, "
         f"speed {reciprocal_pairs(ok_speed):,}, land {reciprocal_pairs(ok_land):,}, direction {recip:,}.",
-        f"- Edges between the hemispheres (north of 20 N <-> south of 20 S): {int(cross.sum()):,}.",
+        f"- Edges between the hemispheres (north of {BAND_LIMIT_DEG:g} N <-> south of {BAND_LIMIT_DEG:g} S): "
+        f"{int(cross.sum()):,}.",
         "",
         "| Region of the source | Edges | Region of the target | Edges |",
         "|---|---|---|---|",

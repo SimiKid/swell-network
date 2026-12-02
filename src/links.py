@@ -63,9 +63,12 @@ import pandas as pd
 import xarray as xr
 
 from src.era5 import PROCESSED
+from src.events import STEP_HOURS
 
+# Every number of the link step is defined here once. `src/network.py` and the pipeline
+# steps import these names and keep no copies (`tests/test_constants.py` checks it).
 MAX_LAG_DAYS = 14           # longest delay, about the time swell needs to cross the Pacific
-STEPS_PER_DAY = 4           # ERA5 time step of 6 hours
+STEPS_PER_DAY = 24 // STEP_HOURS    # 4: the ERA5 time step of 6 hours, from src/events.py
 MIN_LAG_STEPS = 1           # shortest delay: 6 hours; delay 0 is not a direction
 TOLERANCE_STEPS = 1         # the count is summed over the delay and one step on either side
 MIN_EVENTS = 42             # events a node needs to take part (two per year)
@@ -80,6 +83,7 @@ LINK_FILE = PROCESSED / "links.nc"
 
 
 def max_lag_steps():
+    """Longest delay of the scan in time steps (56)."""
     return MAX_LAG_DAYS * STEPS_PER_DAY
 
 
@@ -102,6 +106,13 @@ def lag_scan(source, target, max_lag=None, min_lag=MIN_LAG_STEPS, tol=TOLERANCE_
     shortest is taken; inside a window, a tie goes to the centre. The window
     centre and the travel time can differ by up to `tol` steps; the direction
     filter needs the window, because it must use the events that q counted.
+
+    The scan itself does not limit q. When a node has two events inside one
+    window of 2 tol + 1 steps, an event of the other node meets both, and q
+    can pass 1. The event rule rules this out: two events of a node are at
+    least 36 h apart (`MIN_EVENT_SPACING_STEPS` in `src/events.py`) and a
+    window spans 18 h, so each event is counted at most once per window and
+    q <= 1. `pipeline/05_build_links.py` checks this on the real events.
     """
     max_lag = max_lag_steps() if max_lag is None else max_lag
     src = np.asarray(source, np.float32)
@@ -250,7 +261,7 @@ def links_table(q, lag, significant, node_ids, groups, thresholds, window=None):
         "target": node_ids[j],
         "q": q[i, j],
         "lag_steps": lag[i, j].astype(np.int16),
-        "lag_h": lag[i, j].astype(np.int32) * (24 // STEPS_PER_DAY),
+        "lag_h": lag[i, j].astype(np.int32) * STEP_HOURS,
         "window_steps": (window if window is not None else lag)[i, j].astype(np.int16),
         "group": groups[i, j],
         "threshold": thresholds[groups[i, j]],

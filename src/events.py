@@ -50,6 +50,10 @@ EVENT_PCT = 95.0        # percentile of the swell height, per node and calendar 
 MIN_PERIOD = 10.0       # s, smallest mean swell period of an exceedance
 MAX_GAP_STEPS = 4       # time steps below the limits that an episode may bridge (4 x 6 h = 24 h)
 STEP_HOURS = 6          # ERA5 time step of the yearly files
+# Two exceeding steps start separate episodes when more than MAX_GAP_STEPS steps lie between
+# them, so two events of one node are at least this many steps apart (6 steps, 36 h). The link
+# measure of `src/links.py` stays at or below 1 because of this.
+MIN_EVENT_SPACING_STEPS = MAX_GAP_STEPS + 2
 
 EVENT_FILE = PROCESSED / "events.nc"
 

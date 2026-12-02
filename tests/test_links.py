@@ -75,6 +75,39 @@ def test_diagonal_is_zero():
     assert np.all(np.diag(q) == 0) and np.all(np.diag(lag) == 0)
 
 
+def spaced_events(T, N, spacing, rng):
+    """Random events with at least `spacing` steps between two events of one node."""
+    E = np.zeros((T, N), bool)
+    for k in range(N):
+        t = int(rng.integers(0, spacing))
+        while t < T:
+            E[t, k] = True
+            t += spacing + int(rng.integers(0, 12))
+    return E
+
+
+def test_measure_stays_at_or_below_one_when_events_keep_their_spacing():
+    # the event rule keeps two events of a node 6 steps apart, more than the window of 3 steps,
+    # so every event is counted at most once per window, even for a node that copies another
+    rng = np.random.default_rng(7)
+    E = spaced_events(3000, 12, spacing=6, rng=rng)
+    E[-5:, 0] = False                                 # so that no event wraps around the end
+    E[:, 1] = np.roll(E[:, 0], 5)                     # planted link with every event followed
+    q, lag = L.lag_scan(E, E, max_lag=20)
+    assert lag[0, 1] == 5 and q[0, 1] == pytest.approx(1.0)
+    assert q.max() <= 1 + 1e-6
+
+
+def test_measure_can_pass_one_when_two_events_share_a_window():
+    # not possible with real events; shown here so that the reason for the limit is on record
+    E = np.zeros((300, 2), bool)
+    E[np.arange(10, 250, 20), 0] = True
+    E[np.arange(10, 250, 20) + 4, 1] = True
+    E[np.arange(10, 250, 20) + 5, 1] = True           # two events of node 1, one step apart
+    q, _ = L.lag_scan(E, E, max_lag=20)
+    assert q[0, 1] > 1
+
+
 # ---- chance values -----------------------------------------------------------------------------
 
 def test_shift_by_whole_years_keeps_the_season_and_wraps():
