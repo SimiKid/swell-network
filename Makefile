@@ -6,10 +6,11 @@
 
 PYTHON ?= .venv/bin/python
 
-.PHONY: help venv lock hooks test lint check masks buoys events links network null-check pipeline
+.PHONY: help venv lock hooks test lint check masks buoys events links network null-check pipeline \
+	derived-check
 
 help:  ## list the targets
-	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 venv:  ## create .venv with the pinned packages and ruff
 	python3 -m venv .venv
@@ -48,6 +49,9 @@ network:  ## step 06: filters and network
 
 null-check:  ## step 05b, optional: the chance model with shifts inside the year
 	$(PYTHON) pipeline/05b_check_null.py
+
+derived-check:  ## compare events.nc, links.nc and network.nc with results/derived_files.csv
+	$(PYTHON) pipeline/check_derived.py
 
 pipeline:  ## steps 02 to 06 in order, without the download
 	$(PYTHON) pipeline/02_build_masks.py

@@ -76,6 +76,34 @@ Later steps read the network with `src.network.load_network`. It returns the edg
 
 The pipeline steps and the milestones of `docs/PLAN.md` are numbered differently. Step 04 is Milestone 3, step 05 is Milestone 4, step 06 is Milestone 5.
 
+## Sharing the derived files
+
+`events.nc`, `links.nc` and `network.nc` in `data/processed/` are too large for Git, with 60 to 100 MB each. There are two ways to get them:
+
+1. Rebuild them with steps 4 to 6. This takes about 25 minutes.
+2. Copy them from a group member who has built them into `data/processed/`.
+
+Then check that they are the files that the committed results were made from:
+
+```bash
+.venv/bin/python pipeline/check_derived.py
+```
+
+The check compares the local files with `results/derived_files.csv`. This manifest holds two SHA-256 fingerprints per file: one of the file byte for byte, and one of its content, that is the nodes, time steps, delays and filter flags that define the result.
+
+| Answer | Meaning |
+|---|---|
+| `identical` | The same bytes as the file of the manifest |
+| `same content` | Other bytes, but the same events, links and filter flags. Another system or another library version can write the same content differently |
+| `different` | Other data or other code. Pull the latest commit, then rebuild or copy again |
+| `missing` | The file is not in `data/processed/` |
+
+The pipeline uses no random numbers. Two runs of steps 4 to 6 on the same laptop gave identical bytes for all three files. Whether the bytes are also identical between two laptops has not been tested, which is why the manifest holds the fingerprint of the content as well.
+
+Whoever changes steps 4 to 6 and commits new results writes the manifest again with `pipeline/check_derived.py --write` and commits it with the results.
+
+`masks.nc` needs no entry: `src.masks.load_masks` checks it against `results/02_nodes.csv`.
+
 ## Tests
 
 ```bash
