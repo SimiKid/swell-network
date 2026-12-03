@@ -1,0 +1,64 @@
+# Shortcuts for the commands of the README. `make help` lists them.
+# With another Python: make test PYTHON=~/swell-venv/bin/python
+#
+# There is no target for the download on purpose. Copernicus rejects parallel requests and can
+# disable an account, so pipeline/01_download_data.py is only ever started by hand (see README).
+
+PYTHON ?= .venv/bin/python
+
+.PHONY: help venv lock hooks test lint check masks buoys events links network null-check pipeline \
+	derived-check far-sources
+
+help:  ## list the targets
+	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+venv:  ## create .venv with the pinned packages and ruff
+	python3 -m venv .venv
+	.venv/bin/pip install -r requirements-lock.txt -r requirements-dev.txt
+
+lock:  ## rewrite requirements-lock.txt from the packages in .venv, after adding a dependency
+	@{ grep '^#' requirements-lock.txt; $(PYTHON) -m pip freeze --exclude ruff; } > requirements-lock.tmp
+	@mv requirements-lock.tmp requirements-lock.txt
+	@git diff --stat -- requirements-lock.txt
+
+hooks:  ## install the pre-commit checks into this clone (needs pre-commit, see CONTRIBUTING.md)
+	pre-commit install
+
+test:  ## run the tests (no downloaded data needed)
+	$(PYTHON) -m pytest
+
+lint:  ## check the code with ruff
+	$(PYTHON) -m ruff check .
+
+check: lint test  ## lint and tests, as on GitHub
+
+masks:  ## step 02: masks and node list
+	$(PYTHON) pipeline/02_build_masks.py
+
+buoys:  ## step 03: cleaned buoys
+	$(PYTHON) pipeline/03_clean_buoys.py
+
+events:  ## step 04: swell events
+	$(PYTHON) pipeline/04_build_events.py
+
+links:  ## step 05: links and their significance (the long step)
+	$(PYTHON) pipeline/05_build_links.py
+
+network:  ## step 06: filters and network
+	$(PYTHON) pipeline/06_filter_network.py
+
+null-check:  ## step 05b, optional: the chance model with shifts inside the year
+	$(PYTHON) pipeline/05b_check_null.py
+
+far-sources:  ## extension, optional and not agreed: far sources of five coasts from the wave period
+	$(PYTHON) pipeline/ext_far_sources.py
+
+derived-check:  ## compare events.nc, links.nc and network.nc with results/derived_files.csv
+	$(PYTHON) pipeline/check_derived.py
+
+pipeline:  ## steps 02 to 06 in order, without the download
+	$(PYTHON) pipeline/02_build_masks.py
+	$(PYTHON) pipeline/03_clean_buoys.py
+	$(PYTHON) pipeline/04_build_events.py
+	$(PYTHON) pipeline/05_build_links.py
+	$(PYTHON) pipeline/06_filter_network.py

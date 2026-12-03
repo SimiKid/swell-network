@@ -32,6 +32,13 @@ The rule, in three steps:
    time step with the largest swell height. The event carries the height,
    period and direction at that step and the length of the episode.
 
+The event also carries the peak wave period `pp1d` at its peak step, where the
+yearly file has it (2005 to 2024). It plays no part in the rule. The mean
+period `mpts` is an average over the whole swell spectrum, and the energy of
+a swell train travels with the group speed of its peak period, which is
+longer. Step 6 therefore compares the speed of a link with the peak period
+of its events, not with the mean period.
+
 The constants below hold the three numbers of the rule. They were chosen by
 judgement (see `report/main.tex`). The feasibility study used 95 and 10 and
 no gap bridging. The summary of `pipeline/04_build_events.py` shows how the
@@ -44,12 +51,16 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from src.era5 import PROCESSED, PROJECT_YEARS, SWELL_VARS, open_year
+from src.era5 import PEAK_PERIOD_VAR, PROCESSED, PROJECT_YEARS, SWELL_VARS, open_year
 
 EVENT_PCT = 95.0        # percentile of the swell height, per node and calendar month
 MIN_PERIOD = 10.0       # s, smallest mean swell period of an exceedance
 MAX_GAP_STEPS = 4       # time steps below the limits that an episode may bridge (4 x 6 h = 24 h)
 STEP_HOURS = 6          # ERA5 time step of the yearly files
+# Two exceeding steps start separate episodes when more than MAX_GAP_STEPS steps lie between
+# them, so two events of one node are at least this many steps apart (6 steps, 36 h). The link
+# measure of `src/links.py` stays at or below 1 because of this.
+MIN_EVENT_SPACING_STEPS = MAX_GAP_STEPS + 2
 
 EVENT_FILE = PROCESSED / "events.nc"
 
@@ -68,24 +79,26 @@ def node_columns(masks):
     return rows[order], cols[order]
 
 
-def load_node_series(masks, years=PROJECT_YEARS, variables=SWELL_VARS):
+def load_node_series(masks, years=PROJECT_YEARS, variables=SWELL_VARS, optional=()):
     """
     Read the swell variables at the nodes for the given years.
 
     Returns the time stamps and a dictionary with one time x node matrix per
     variable, as float32. The yearly files are read one at a time and reduced
     to the nodes at once, which keeps the memory use near the size of the
-    result (about 0.5 GB per variable for 2005 to 2025).
+    result (about 0.5 GB per variable for 2005 to 2025). `optional` variables
+    are NaN in the years whose file does not have them (see `open_year`).
     """
     rows, cols = node_columns(masks)
-    times, parts = [], {name: [] for name in variables}
+    names = (*variables, *optional)
+    times, parts = [], {name: [] for name in names}
     for year in years:
-        ds = open_year(year, variables)
+        ds = open_year(year, variables, optional)
         times.append(ds.valid_time.values)
-        for name in variables:
+        for name in names:
             parts[name].append(ds[name].values[:, rows, cols].astype(np.float32))
         ds.close()
-    series = {name: np.concatenate(parts[name]) for name in variables}
+    series = {name: np.concatenate(parts[name]) for name in names}
     return np.concatenate(times), series
 
 
@@ -212,10 +225,12 @@ def build_events(times, series, pct=EVENT_PCT, min_period=MIN_PERIOD, max_gap=MA
     Apply the full rule and return the events and the thresholds.
 
     `series` holds the time x node matrices `shts`, `mpts` and, if present,
-    `mdts`. The events come as a table with one row per event: node id, time
-    and step index of the peak, height, period and direction at the peak,
-    first and last step of the episode, its length in hours and the number of
-    exceeding steps in it.
+    `mdts` and `pp1d`. The events come as a table with one row per event:
+    node id, time and step index of the peak, height, mean period, direction
+    and peak period at the peak, first and last step of the episode, its
+    length in hours and the number of exceeding steps in it. The rule uses
+    `shts` and `mpts` only; a missing `mdts` or `pp1d` gives NaN in its
+    column and the same events.
     """
     check_time_steps(times)
     months = pd.DatetimeIndex(times).month.values
@@ -224,7 +239,9 @@ def build_events(times, series, pct=EVENT_PCT, min_period=MIN_PERIOD, max_gap=MA
     exceed = exceedances(height, period, thresholds, months, min_period)
     node, first, last, peak = find_episodes(exceed, height, max_gap)
     cumulative = np.vstack([np.zeros((1, exceed.shape[1]), np.int64), np.cumsum(exceed, 0)])
-    direction = series["mdts"][peak, node] if "mdts" in series else np.full(peak.size, np.nan, np.float32)
+    missing = np.full(peak.size, np.nan, np.float32)
+    direction = series["mdts"][peak, node] if "mdts" in series else missing
+    peak_period = series[PEAK_PERIOD_VAR][peak, node] if PEAK_PERIOD_VAR in series else missing
     events = pd.DataFrame({
         "node_id": node,
         "time": times[peak],
@@ -232,6 +249,7 @@ def build_events(times, series, pct=EVENT_PCT, min_period=MIN_PERIOD, max_gap=MA
         "height": height[peak, node],
         "period": period[peak, node],
         "direction": direction,
+        "peak_period": peak_period,
         "first_step": first,
         "last_step": last,
         "duration_h": (last - first + 1) * STEP_HOURS,

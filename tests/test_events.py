@@ -137,6 +137,18 @@ def test_episodes_are_found_per_node():
     assert node.tolist() == [0, 1] and peak.tolist() == [0, 2]
 
 
+def test_events_of_a_node_are_at_least_36_hours_apart():
+    # whatever the exceedances look like, the peaks of two episodes keep the spacing that the
+    # link measure relies on (q <= 1, see `src/links.py`)
+    rng = np.random.default_rng(5)
+    exceed = rng.random((3000, 6)) < 0.3
+    height = rng.gamma(2, 1, exceed.shape).astype(np.float32)
+    node, _, _, peak = E.find_episodes(exceed, height)
+    assert len(node) > 100
+    same_node = np.diff(node) == 0
+    assert np.diff(peak)[same_node].min() >= E.MIN_EVENT_SPACING_STEPS == 6
+
+
 def test_no_exceedance_gives_empty_arrays():
     height = np.ones((5, 3), np.float32)
     node, first, last, peak = E.find_episodes(height > 5, height)
@@ -160,6 +172,19 @@ def test_build_events_on_a_known_series():
     assert row.first_step == 50 and row.last_step == 53
     assert row.duration_h == 24 and row.n_exceeding == 4
     assert pd.Timestamp(row.time) == pd.Timestamp(times[51])
+
+
+def test_event_carries_the_peak_period_of_its_peak_step():
+    height = np.ones(200, np.float32)
+    height[50:54] = [5, 7, 6, 5]
+    series = one_node(height)
+    events, _ = E.build_events(six_hourly(200), series)
+    assert np.isnan(events.iloc[0].peak_period)             # no pp1d given: the column is empty
+    series[era5.PEAK_PERIOD_VAR] = np.arange(200, dtype=np.float32)[:, None] / 10
+    with_peak, _ = E.build_events(six_hourly(200), series)
+    assert with_peak.iloc[0].peak_period == pytest.approx(5.1)   # the value at step 51, the peak
+    # the peak period takes no part in the rule: all other columns are the same
+    pd.testing.assert_frame_equal(events.drop(columns="peak_period"), with_peak.drop(columns="peak_period"))
 
 
 def test_bridged_gap_counts_only_exceeding_steps():
@@ -222,3 +247,7 @@ def test_node_series_are_in_node_id_order(tmp_path, monkeypatch):
     monkeypatch.setattr(era5, "ERA5_DIR", tmp_path)
     _, series = E.load_node_series(masks, years=(2016,))
     assert series["shts"][0].tolist() == [101, 103, 100]          # node 0, node 1, node 2
+    # a variable that the file does not have comes back as NaN when it is optional
+    _, series = E.load_node_series(masks, years=(2016,), optional=(era5.PEAK_PERIOD_VAR,))
+    assert series["shts"][0].tolist() == [101, 103, 100]
+    assert np.isnan(series[era5.PEAK_PERIOD_VAR]).all() and series[era5.PEAK_PERIOD_VAR].shape == (1, 3)

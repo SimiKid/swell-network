@@ -13,6 +13,7 @@ import os
 import re
 from pathlib import Path
 
+import numpy as np
 import xarray as xr
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,6 +32,11 @@ PROJECT_YEARS = tuple(range(FIRST_YEAR, LAST_YEAR + 1))
 # `swh` and `pp1d` are missing in the file for 2025, so variables are always
 # selected by name.
 SWELL_VARS = ("shts", "mpts", "mdts")
+# Peak wave period in s: the period at which the wave spectrum has the most energy. It is not
+# a swell variable (it describes the total sea state), but at the peak of a swell event the
+# swell dominates the spectrum. The energy of a swell train travels with the group speed of
+# this period, so it is the period to compare travel times with. Missing in the file for 2025.
+PEAK_PERIOD_VAR = "pp1d"
 
 
 def available_years():
@@ -54,7 +60,7 @@ def missing_years(years=PROJECT_YEARS):
     return [y for y in years if y not in have]
 
 
-def open_year(year, variables=SWELL_VARS):
+def open_year(year, variables=SWELL_VARS, optional=()):
     """
     Open one yearly file and keep only the named variables.
 
@@ -62,8 +68,15 @@ def open_year(year, variables=SWELL_VARS):
     `longitude` (120 to 290 degrees east). The scalar coordinates `number` and
     `expver` carry no information and are dropped, so that years concatenate
     without conflicts.
+
+    `variables` must exist in the file. `optional` variables are kept when
+    the file has them and filled with NaN when it does not, so that a year
+    without them (2025 has no `pp1d`) still joins the others.
     """
     ds = xr.open_dataset(ERA5_DIR / f"era5_swell_{year}.nc")
-    ds = ds[list(variables)]
+    absent = [name for name in optional if name not in ds]
+    ds = ds[[*variables, *(name for name in optional if name in ds)]]
+    for name in absent:
+        ds[name] = xr.full_like(ds[variables[0]], np.nan)
     extra = [c for c in ds.coords if c not in ("valid_time", "latitude", "longitude")]
     return ds.drop_vars(extra)

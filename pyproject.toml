@@ -1,0 +1,17 @@
+# Settings of the tools. The project is not a package: the scripts run from the repository root.
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+extend-exclude = ["feasibility"]    # frozen, see CLAUDE.md
+
+[tool.ruff.lint]
+# A small rule set that finds mistakes and leaves the layout of the code alone: unused names and
+# undefined ones (F), the pycodestyle errors that are not about layout (E4, E7, E9), warnings such
+# as trailing whitespace (W), likely bugs (B) and deprecated NumPy calls (NPY).
+select = ["E4", "E7", "E9", "F", "W", "B", "NPY"]
+# zip() without strict=: the arrays that are zipped here have the same length by construction.
+ignore = ["B905"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
