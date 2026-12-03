@@ -1,0 +1,188 @@
+"""
+Tests for the filters in `src/network.py`.
+
+The geometry is checked on places whose answer is known from a map, the
+filters on small hand-made cases.
+"""
+import numpy as np
+import pandas as pd
+import pytest
+
+from src import network as W
+from src.geo import gc_km
+from src.masks import LAND, NODE
+
+
+# ---- speed -------------------------------------------------------------------------------------
+
+def test_group_speed_of_10_and_25_s_swell():
+    assert W.group_speed_km_day(10) == pytest.approx(674.6, abs=0.5)
+    assert W.group_speed_km_day(25) == pytest.approx(1686.5, abs=0.5)
+    assert W.SPEED_RANGE == pytest.approx((674.6, 1686.5), abs=0.5)
+
+
+@pytest.mark.parametrize("distance, lag_steps, expected", [
+    (1000, 4, True),      # 1,000 km in 1 day
+    (2000, 4, True),      # 2,000 km in 1 day: just possible with the tolerance of 6 h (1,686 x 1.25)
+    (2200, 4, False),     # too fast even for 25 s swell
+    (300, 4, False),      # too slow even for 10 s swell (674 x 0.75 = 506 km)
+    (500, 1, True),       # 6 h: anything up to 1,686 x 0.5 = 843 km
+    (900, 1, False),
+])
+def test_speed_filter(distance, lag_steps, expected):
+    assert bool(W.speed_ok(distance, lag_steps)) is expected
+
+
+# ---- geometry ----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("lat2, lon2, expected", [
+    (10, 0, 0),           # due north
+    (0, 10, 90),          # due east
+    (-10, 0, 180),        # due south
+    (0, 350, 270),        # due west (longitude 0 to 360)
+])
+def test_bearing_on_the_compass(lat2, lon2, expected):
+    assert W.bearing_deg(0, 0, lat2, lon2) == pytest.approx(expected, abs=1e-6)
+
+
+def test_bearing_from_hawaii_to_the_storm_of_january_2016():
+    # the storm at 38 N, 190 E lies to the north-west of Hawaii; ERA5 gave 321 degrees there
+    assert W.bearing_deg(22, 202, 38, 190) == pytest.approx(325, abs=5)
+
+
+def test_angle_difference_wraps_around_north():
+    assert W.angle_diff_deg(350, 10) == pytest.approx(20)
+    assert W.angle_diff_deg(10, 350) == pytest.approx(20)
+    assert W.angle_diff_deg(0, 180) == pytest.approx(180)
+
+
+def test_path_points_follow_the_great_circle():
+    lat, lon, path, spacing = W.path_points([0], [180], [0], [200], step_km=100)
+    assert np.all(path == 0)
+    assert lat == pytest.approx(np.zeros_like(lat), abs=1e-9)     # the equator is a great circle
+    assert lon[0] == pytest.approx(180) and lon[-1] == pytest.approx(200)
+    total = gc_km(0, 180, 0, 200)
+    assert spacing[0] * (len(lat) - 1) == pytest.approx(total)
+    assert spacing[0] <= 100
+
+
+def test_path_points_of_several_paths_and_of_a_zero_length_path():
+    lat, lon, path, spacing = W.path_points([0, 10], [180, 200], [0, 10], [190, 200])
+    assert set(path.tolist()) == {0, 1}
+    assert np.sum(path == 1) == 2                      # start and end of the zero-length path
+
+
+# ---- land --------------------------------------------------------------------------------------
+
+def small_grid():
+    """Water everywhere, with a wall of land at longitude 200 to 204 between 20 S and 20 N."""
+    grid_lat = np.arange(30, -31, -2.0)
+    grid_lon = np.arange(180, 221, 2.0)
+    category = np.full((len(grid_lat), len(grid_lon)), NODE, np.int8)
+    wall = (np.abs(grid_lat)[:, None] <= 20) & (grid_lon[None, :] >= 200) & (grid_lon[None, :] <= 204)
+    category[wall] = LAND
+    return category, grid_lat, grid_lon
+
+
+def test_path_across_land_is_blocked_and_path_around_it_is_not():
+    category, grid_lat, grid_lon = small_grid()
+    land_km, leaves = W.land_on_path([0, 26], [190, 190], [0, 26], [214, 214], category, grid_lat, grid_lon)
+    assert land_km[0] > W.LAND_TOL_KM                  # straight through the wall
+    assert land_km[1] == 0                             # north of the wall
+    assert not leaves.any()
+
+
+def test_path_leaving_the_box_is_marked():
+    category, grid_lat, grid_lon = small_grid()
+    _, leaves = W.land_on_path([0], [184], [0], [240], category, grid_lat, grid_lon)
+    assert leaves[0]
+
+
+def test_chunked_land_gives_the_same_result():
+    category, grid_lat, grid_lon = small_grid()
+    args = ([0, 26, 10], [190, 190, 182], [0, 26, -10], [214, 214, 196])
+    a = W.land_on_path(*args, category, grid_lat, grid_lon)
+    b = W.land_on_paths_chunked(*(np.array(x, float) for x in args), category, grid_lat, grid_lon, chunk=2)
+    assert np.allclose(a[0], b[0]) and np.array_equal(a[1], b[1])
+
+
+# ---- direction ---------------------------------------------------------------------------------
+
+def event_table(rows):
+    return pd.DataFrame(rows, columns=["node_id", "step", "direction"])
+
+
+def test_only_events_that_follow_the_source_are_used():
+    # node 0 has events at 10 and 50; node 1 receives them 4 steps later from 300 degrees,
+    # and has an unrelated event at 80 from 180 degrees
+    events = event_table([(0, 10, 0), (0, 50, 0), (1, 14, 300), (1, 54, 300), (1, 80, 180)])
+    mean_dir, length, n = W.matched_directions(events, [0], [1], [4], n_steps=100)
+    assert n[0] == 2
+    assert mean_dir[0] == pytest.approx(300) and length[0] == pytest.approx(1)
+
+
+def test_matching_allows_one_step_of_tolerance():
+    events = event_table([(0, 10, 0), (1, 15, 90), (1, 13, 270)])     # delays 5 and 3 for lag 4
+    _, _, n = W.matched_directions(events, [0], [1], [4], n_steps=100)
+    assert n[0] == 2
+
+
+def test_circular_mean_across_north():
+    events = event_table([(0, 10, 0), (0, 30, 0), (1, 14, 350), (1, 34, 10)])
+    mean_dir, _, _ = W.matched_directions(events, [0], [1], [4], n_steps=100)
+    assert W.angle_diff_deg(mean_dir[0], 0) == pytest.approx(0, abs=1e-6)
+
+
+def test_link_without_matched_events_has_no_direction():
+    events = event_table([(0, 10, 0), (1, 60, 90)])
+    mean_dir, length, n = W.matched_directions(events, [0], [1], [4], n_steps=100)
+    assert n[0] == 0 and np.isnan(mean_dir[0]) and np.isnan(length[0])
+    assert not W.direction_ok(mean_dir, np.array([0.0]))[0]
+
+
+def test_several_links_of_one_source():
+    events = event_table([(0, 10, 0), (1, 14, 100), (2, 18, 200)])
+    mean_dir, _, n = W.matched_directions(events, [0, 0], [1, 2], [4, 8], n_steps=100)
+    assert n.tolist() == [1, 1] and mean_dir == pytest.approx([100, 200])
+
+
+def test_same_time_events_are_not_matched():
+    # window centred on 1 step: delays 0, 1, 2 -> only 1 and 2 count, as in the link step
+    events = event_table([(0, 10, 0), (0, 40, 0), (1, 10, 180), (1, 41, 300)])
+    mean_dir, _, n = W.matched_directions(events, [0], [1], [1], n_steps=100)
+    assert n[0] == 1 and mean_dir[0] == pytest.approx(300)
+
+
+def test_delays_beyond_the_longest_are_not_matched():
+    events = event_table([(0, 10, 0), (1, 10 + 57, 90), (1, 10 + 56, 270)])
+    mean_dir, _, n = W.matched_directions(events, [0], [1], [56], n_steps=200)
+    assert n[0] == 1 and mean_dir[0] == pytest.approx(270)
+
+
+def test_missing_direction_affects_only_its_own_link():
+    # node 2 has one event with a missing direction that no link of node 0 counts
+    events = event_table([(0, 10, 0), (2, 14, 90), (2, 70, np.nan)])
+    mean_dir, _, n = W.matched_directions(events, [0], [2], [4], n_steps=100)
+    assert n[0] == 1 and mean_dir[0] == pytest.approx(90)
+
+
+def test_direction_filter_tolerance():
+    ok = W.direction_ok(np.array([300.0, 300.0, 300.0]), np.array([330.0, 344.0, 346.0]))
+    assert ok.tolist() == [True, True, False]
+
+
+# ---- storage -----------------------------------------------------------------------------------
+
+def test_write_and_load_network(tmp_path):
+    edges = pd.DataFrame({"source": [0, 1], "target": [1, 2], "q": [0.3, 0.2], "lag_h": [24, 48],
+                          "distance_km": [1000.0, 2000.0], "speed_km_day": [1000.0, 1000.0]})
+    nodes = pd.DataFrame({"node_id": [0, 1, 2], "latitude": [0.0, 2.0, 4.0], "longitude": [180.0, 182.0, 184.0],
+                          "tested": [True, True, False]})
+    path = tmp_path / "network.nc"
+    W.write_network(edges, nodes, path=path)
+    e, n = W.load_network(path)
+    pd.testing.assert_frame_equal(edges, e[edges.columns], check_dtype=False)
+    graph = W.load_network(path, as_graph=True)
+    assert graph.number_of_nodes() == 3 and graph.number_of_edges() == 2
+    assert graph[0][1]["weight"] == pytest.approx(0.3) and graph[1][2]["lag_h"] == 48
+    assert graph.nodes[2]["tested"] in (False, 0)

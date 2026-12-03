@@ -7,10 +7,11 @@
 % Marks text that is still missing. Search for \pending before submission.
 \newcommand{\pending}[1]{\textit{[Pending. #1]}}
 
-% STATUS OF THIS DRAFT, 30 November 2026
-% - Written after Milestone 2 (masks and cleaned buoys). Milestones 3 to 16 are open.
+% STATUS OF THIS DRAFT, 2 December 2026
+% - Written after Milestone 5 (filters and network). Milestones 6 to 16 are open.
 % - Every number comes from results/02_mask_summary.md, results/03_buoy_summary.md,
-%   results/03_buoy_stations.csv or feasibility/README.md. Rerun the steps and update
+%   results/03_buoy_stations.csv, results/04_event_summary.md, results/05_link_summary.md,
+%   results/06_network_summary.md or feasibility/README.md. Rerun the steps and update
 %   the numbers if the code changes.
 % - Target length of the final report is 7,000 to 8,500 words. This draft is far shorter.
 % - Open before submission: matriculation numbers, author contributions of all four members,
@@ -25,12 +26,12 @@
 \author[Martinecz, Bregnard, Aeberhard, Elborady]{Simone Martinecz (Matriculation Number), Titouan Bregnard (Matriculation Number), Elia Aeberhard (Matriculation Number), Ali Elborady (Matriculation Number)}
 \course{NetworksScience 22MI0019 26HS}
 \school{Faculty of Business, Economics and Informatics}
-\date{Draft of 30 November 2026}
+\date{Draft of 2 December 2026}
 
 \maketitle
 
 \begin{abstract}
-We ask which ocean regions generate the swell that reaches a given coast, and whether a network of synchronised swell events can recover these source regions and travel times. The network is built from ERA5 reanalysis fields of the Pacific from 2005 to 2025. Nodes are ocean grid cells of 2 degrees. A directed edge runs from cell A to cell B when large-swell events at A are followed by large-swell events at B within 14 days more often than chance allows. This draft reports the state after the data step. Of the 5,246 cells in the data box, 4,136 are nodes. The records of 13 buoys are cleaned and give 1,737,668 usable station hours for the later comparison with ERA5. \pending{Events, links, the network, its analysis and the validation follow in Milestones 3 to 11. Replace this abstract when the results exist.}
+We ask which ocean regions generate the swell that reaches a given coast, and whether a network of synchronised swell events can recover these source regions and travel times. The network is built from ERA5 reanalysis fields of the Pacific from 2005 to 2025. Nodes are ocean grid cells of 2 degrees. A directed edge runs from cell A to cell B when large-swell events at A are followed by large-swell events at B within 14 days more often than chance allows. This draft reports the state after the network step. Of the 5,246 cells in the data box, 4,136 are nodes. The records of 13 buoys are cleaned and give 1,737,668 usable station hours for the later comparison with ERA5. The nodes have 1,422,891 swell events, a median of 15.3 per node and year. Of 15.7 million ordered pairs of nodes, 2.2 million are linked significantly. Filters for swell speed, land and swell direction keep 1.29 million of them as edges of the swell network, with a median travel time of 2.25 days and a median speed of 1,250 km per day. Regions upstream of the coasts, along the storm tracks of the Southern Ocean and the North Pacific, are the main sources, and the eastern tropical Pacific is the main sink. \pending{The analysis and the validation follow in Milestones 6 to 11. Replace this abstract when the results exist.}
 \end{abstract}
 
 
@@ -70,11 +71,11 @@ The buoys cover the North Pacific only. The comparison with measurements can the
 
 \subsection{Access and reproducibility}
 
-The data is not part of the repository. The group shares one copy, and the download script is the instruction to obtain it. Every script resolves its paths from its own location and runs from a clean clone once the data is in place. Package versions are pinned in \texttt{requirements-lock.txt}. The code has 47 automated tests for the distance function, the masks, the check of the node set and the buoy reader.
+The data is not part of the repository. The group shares one copy, and the download script is the instruction to obtain it. Every script resolves its paths from its own location and runs from a clean clone once the data is in place. Package versions are pinned in \texttt{requirements-lock.txt}. The code has 117 automated tests. They cover the distance function, the masks, the check of the node set, the buoy reader, the event rule, the link scan and its significance test, and the three filters, on small cases whose answer is known.
 
 \section{Methodology}
 
-The pipeline has five steps. They are data, events, links, filters and network. This section describes the data step as implemented. It describes the other steps as planned. The planned method was tested in a feasibility study on the North Pacific for 2016 to 2019.
+The pipeline has five steps. They are data, events, links, filters and network. This section describes these steps as implemented and the analysis as planned. The planned method was tested in a feasibility study on the North Pacific for 2016 to 2019.
 
 \subsection{Nodes: masks for land, sea ice and non-Pacific cells}
 
@@ -121,37 +122,63 @@ The four values 12, 31, 16 and 0.12 were chosen by hand after inspection of the 
 
 The flag shows that the two buoys disagree. It does not show which one is right. The difference of two series cannot tell that. ERA5 must not decide it either, because both buoys are later compared with ERA5, and a buoy that was chosen by its agreement with ERA5 would make the validation circular. The flag is therefore set at both stations. Flagged hours stay in the file and are marked. The comparison with ERA5 uses one station per node and ignores flagged hours. At the shared node this station is 51101.
 
-\subsection{Events (planned, Milestone 3)}
+\subsection{Events}
 
-\pending{Not implemented in the pipeline yet. The rule below is the one from the feasibility study.}
+The network is not built on the full swell series of a node. It is built on events, the rare times at which a strong swell train passes the node. A storm sends such a train across the ocean, so an event at one node should be followed by events at the nodes downstream. Reducing each series to its events follows the method of event synchronisation \citep{Quiroga2002}, which networks of extreme rainfall use in the same way \citep{Boers2019}. Step \texttt{pipeline/04\_build\_events.py} applies the rule in three parts to all 4,136 nodes and all 30,680 time steps.
 
-A swell event at a cell is a time step at which the swell height is above the cell's own 95th percentile for that calendar month and the swell period is 10 s or more. Consecutive time steps above the threshold count as one event at the peak. The threshold per calendar month removes the seasonal cycle, so that winter does not produce all events.
+\paragraph{Threshold.} Let $h_i(t)$ be the swell height at node $i$ and time step $t$, and $m(t)$ the calendar month of $t$. The threshold $\theta_{i,m}$ is the 95th percentile of $h_i$ over all time steps of month $m$ in 2005 to 2025. Missing values are ignored. A threshold per node makes the rule local. A swell height of 4 m is ordinary in the Southern Ocean and rare in the tropics, and both regions should have events. A threshold per month is meant to remove the seasonal cycle. With one threshold per node, almost all events would fall into the local winter, and all nodes of a hemisphere would appear linked through the season alone.
 
-\subsection{Links and significance (planned, Milestone 4)}
+\paragraph{Exceedance.} A time step exceeds when
+\begin{equation} \label{eq:exceed}
+h_i(t) > \theta_{i,m(t)} \quad \text{and} \quad T_i(t) \ge 10~\text{s},
+\end{equation}
+where $T_i(t)$ is the mean swell period. Short-period swell is the remnant of local wind sea. It loses its energy on the way and does not cross an ocean basin. Long-period swell travels thousands of kilometres. In deep water its energy moves with the group speed $g T / (4\pi)$, which is about 670 km per day at 10 s.
 
-\pending{Not implemented in the pipeline yet.}
+\paragraph{Episodes and events.} Exceeding time steps of a node form one episode when at most four non-exceeding time steps, that is 24 hours, lie between them. Each episode gives one event at the time step with the largest swell height. Without the bridging, one swell train whose height or period dips below the limits for a moment would count twice. The event keeps the swell height, period and direction at its peak and the length of its episode.
 
-Let $E_i(t) \in \{0, 1\}$ mark an event at cell $i$ and time step $t$, and let $n_i$ be the number of events at cell $i$. For each ordered pair of cells and each delay $\tau$ from 0 to 14 days we count the events at $j$ that follow events at $i$,
+The three numbers 95, 10 s and 24 hours are chosen by judgement. The feasibility study used 95 and 10 s without bridging. The summary of the step counts the events for 90, 95 and 97.5, for 8, 10 and 12 s, and with and without bridging (Section~\ref{sec:res-events}). The events are stored in \texttt{data/processed/events.nc} with the thresholds and the time axis. The tests of the rule use artificial series whose events are known.
+
+\subsection{Links and significance}
+
+Step \texttt{pipeline/05\_build\_links.py} tests every ordered pair of nodes for a link. Only the 3,968 nodes with at least 42 events, two per year, take part. The other 168 nodes cannot give a reliable link and stay in the network without links.
+
+\paragraph{Count and link measure.} Let $E_i(t) \in \{0, 1\}$ mark an event at node $i$ and time step $t$, and let $n_i$ be the number of events at node $i$. For each ordered pair and each delay $\tau$ we count the events at $j$ that follow events at $i$,
 \begin{equation} \label{eq:count}
 C_{ij}(\tau) = \sum_t E_i(t)\, E_j(t + \tau).
 \end{equation}
-The link measure sums the count over the delay and its two neighbours and divides by the geometric mean of the two event numbers,
+With the events as a table of time steps and nodes, this is one matrix product per delay for all pairs at once. Swell does not arrive to the hour, so the link measure sums the count over the delay and its two neighbours and divides by the geometric mean of the two event numbers,
 \begin{equation} \label{eq:link}
 q_{ij}(\tau) = \frac{C_{ij}(\tau - 1) + C_{ij}(\tau) + C_{ij}(\tau + 1)}{\sqrt{n_i\, n_j}}.
 \end{equation}
-The delay with the largest $q_{ij}$ is the travel time of the pair. A link is significant when $q_{ij}$ is above the 99.9th percentile of the same measure on copies of the event series that are shifted in time. Every random seed is fixed, so that each group member gets the identical network.
+The delay $\tau$ runs from one time step (6 hours) to 14 days, and counts outside this range are never used, also not at the two ends of a window. Delay 0 is left out. Two events at the same time step mean that one storm covers both nodes. They say nothing about travel from one node to the other and give no direction. The window with the largest $q_{ij}$ defines the link measure $q_{ij}$ of the pair. Its travel time is the delay with the largest single count $C_{ij}$ inside that window. Taking the window centre instead would be ambiguous: an exact delay gives the same $q$ in the three windows around it. The feasibility study kept the first of these windows and so placed the travel time one step too early. The centre of the best window is stored as well, because the direction filter has to use exactly the events that the window counted. The fixed window of $\pm 6$ hours does not grow with distance, although the arrival of a swell train spreads out on long paths through dispersion. This lowers the chance of detecting far sources.
 
-\subsection{Filters and network (planned, Milestone 5)}
+\paragraph{Chance values.} The scan is repeated with the events of every target node shifted by whole years, by 1 to 20 years around the circle of 2005 to 2025. A shift breaks the link between single storms, but an event in January stays in January. This keeps the season of every node, which matters because northern events cluster in winter (Section~\ref{sec:res-events}). A shift by an arbitrary time would move winter events into summer and make the test too lenient. The 20 shifts give 20 chance values for every pair, about 315 million in total. No random numbers are needed, so every group member gets the identical network.
 
-\pending{Not implemented in the pipeline yet.}
+\paragraph{Significance.} Chance values differ between pairs for two reasons. They grow with the number of events: two nodes with 700 events each meet by chance more often than two nodes with 100, even after the division by $\sqrt{n_i n_j}$. And they depend on the season: northern nodes have most of their events in winter, so two northern nodes meet by chance more often than a northern and a southern node, whose events peak in opposite seasons. One threshold for all pairs would let through chance links in the first case and miss real links in the second. The pairs are therefore divided by the latitude band of source and target, north of 20 N, between 20 S and 20 N, and south of 20 S, which gives nine combinations. Each combination is divided into ten groups of equal size by $\sqrt{n_i n_j}$. In each of the 90 groups the threshold is the value that 0.1\% of its chance values exceed, and a link is significant when $q_{ij}$ lies above the threshold of its group. A first version used the ten groups by event number only. It held 0.1\% overall, but let through 0.66\% of the chance values between northern nodes and only 0.01 to 0.02\% between the hemispheres (Table~\ref{tab:calibration}). With about 15.7 million tested pairs, the level of 0.1\% lets through about 15,700 links by chance. Network construction usually accepts this without a correction for multiple tests, but a control of the false discovery rate \citep{Benjamini1995} on per-pair p-values would be stricter. The filters of the next step remove part of the chance links. The significant links are stored in \texttt{data/processed/links.nc} with their measure, travel time, window and threshold.
 
-Two filters keep only links that can be travelling swell. The first compares distance and delay. In deep water a wave group of period $T$ travels with the group velocity
+\subsection{Filters and network}
+
+A significant link shows that the events of two nodes are related. It does not show that swell travelled from one to the other. A storm that moves, or that covers several nodes at once, relates their events as well. Step \texttt{pipeline/06\_filter\_network.py} therefore applies three physical checks in turn. What passes all three is the swell network.
+
+\paragraph{Speed.} In deep water a wave group of period $T$ travels with the group velocity
 \begin{equation} \label{eq:speed}
 c_g = \frac{g\,T}{4\pi},
 \end{equation}
-which is 810 km per day for 12 s and 1,350 km per day for 20 s. \pending{Citation for linear wave theory.} A link passes when its great-circle distance and its delay imply a speed in the swell range. The second filter uses the swell direction at the target cell, which must point back to the source. The direction convention of the ERA5 variable has to be checked in the ERA5 documentation before this filter is built.
+which is 674 km per day for 10 s and 1,686 km per day for 25 s. \pending{Citation for linear wave theory.} Events need a mean swell period of at least 10 s, and longer periods than 25 s hardly occur. A link passes when its great-circle distance $d$ and travel time $\tau$ satisfy
+\begin{equation} \label{eq:speed-filter}
+c_g(10~\text{s})\,(\tau - \Delta) \le d \le c_g(25~\text{s})\,(\tau + \Delta),
+\end{equation}
+where $\Delta$ is one time step, 6 hours, because the travel time is only known to one step.
 
-The result is a directed, weighted network with a travel time on every edge.
+\paragraph{Land.} Swell cannot cross a continent. It travels along great circles, so the path of a link is the great circle from source to target. The path is sampled every 50 km and each point is assigned to the nearest cell of the grid. A link is removed when more than 200 km of its path lie over land cells. The margin keeps links along a coast, whose path may clip the corner of a land cell on the coarse grid. Islands smaller than a cell are not land on the grid and do not block swell. Points outside the data box count as not land. This concerns 0.4\% of the links that pass the speed filter.
+
+\paragraph{Direction.} The swell at the target has to come from the source. ERA5 gives the mean swell direction as an angle clockwise from north. The documentation does not state clearly whether it is the direction the swell comes from or the direction it travels to. The data decide it (Section~\ref{sec:res-network}). For a link $i \to j$, only the target events that the link counted are used: those that follow a source event at a delay inside the best window of the link, never at delay 0. A node like Hawaii receives swell from the north and from the south, and the mean over all its events would mix both. The directions $\theta_k$ of these matched events are averaged on the circle,
+\begin{equation} \label{eq:circmean}
+\bar\theta_{ij} = \operatorname{atan2}\Big(\sum_k \sin\theta_k,\ \sum_k \cos\theta_k\Big),
+\end{equation}
+so that 350 and 10 degrees give 0 and not 180. The link passes when $\bar\theta_{ij}$ lies within 45 degrees of the initial bearing of the great circle from the target to the source. The tolerance allows for the mean direction of ERA5, which mixes all swell present at a node, and for the size of the cells.
+
+The result is a directed, weighted network. An edge $i \to j$ means that swell from node $i$ reaches node $j$. Its weight is the link measure $q_{ij}$, and it carries the travel time, the distance and the speed. The network is stored in \texttt{data/processed/network.nc}, and \texttt{src.network.load\_network} returns it as a NetworkX graph \citep{Hagberg2008}.
 
 \subsection{Analysis (planned, Milestones 6 to 11)}
 
@@ -179,7 +206,7 @@ The buoys measure the total sea state. The comparison with ERA5 therefore uses t
 
 \section{Results}
 
-Results exist for the data step. \pending{Results of Milestones 3 to 11.}
+Results exist for the data, event, link and network steps. \pending{Results of Milestones 6 to 11.}
 
 \subsection{Node set}
 
@@ -260,6 +287,214 @@ First day & Last day & 51001 & 51101 & Both \\
 \end{tabular}
 \end{table}
 
+\subsection{Swell events} \label{sec:res-events}
+
+The rule gives 1,422,891 events at the 4,136 nodes. A node has a median of 15.3 events per year, and the middle half of the nodes has 11.4 to 21.3. At the peak of an event the median swell height is 4.44 m and the median mean swell period 12.2 s. An episode lasts 18 hours in the median, and 26\% of the episodes consist of a single exceeding time step. Fig.~\ref{fig:event-example} shows the rule at the node at 38 N, 190 E in January 2016. The storm of 26 January gives the largest event of the window, with 7.6 m.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.85\linewidth]{../results/04_event_example}
+    \caption{The event rule at node 450 (38 N, 190 E) from 5 January to 14 February 2016. Top: swell height, threshold of the month and events. Bottom: mean swell period and the limit of 10 s.}
+    \label{fig:event-example}
+\end{figure}
+
+The number of events varies strongly in space (Fig.~\ref{fig:events-map}). The Southern Ocean has the most, with a median of 23.3 per node and year south of 20 S and up to 35.9. The tropics between 20 S and 20 N have 11.1. The marginal seas have 2.4. Of the 66 nodes without any event, 56 lie in marginal seas, mostly in the Indonesian seas and the South China Sea, where the swell period rarely reaches 10 s. 168 nodes have fewer than two events per year, 141 of them between 20 S and 20 N.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.85\linewidth]{../results/04_events_per_node}
+    \caption{Events per node and year, 2005 to 2025. The red line encloses nodes with fewer than two events per year.}
+    \label{fig:events-map}
+\end{figure}
+
+The threshold per month does not remove the seasonal cycle in the north (Fig.~\ref{fig:events-month}). Northern nodes have 12.7\% of their events in January and 3.2\% in July, against 8.3\% for an even spread. Southern nodes lie between 7.5\% and 8.9\% in every month. The cause is the period limit. In the northern summer the largest swell at a node often has a period below 10 s, so the exceedances of the height threshold are removed. The threshold per month still matters: it keeps the southern events even across the year.
+
+Two other thresholds were tested to remove the clustering (Table~\ref{tab:threshold-variants}). Alternative B takes the 95th percentile of the long-period heights only. Alternative C chooses, per node and month, as many long-period time steps as 5\% of all time steps of the month. Neither removes the clustering. B makes it stronger, because 5\% of the few long-period values in the northern summer are even fewer events. C raises the July share from 3.2\% to 5.0\%, but January keeps 11.2\%. The reason is physical. In July, 981 of the 1,738 northern nodes have swell of 10 s or more at fewer than 5\% of the time steps, against 128 in January. The median share is 4\% in July and 55\% in January. As long as the period limit holds, no threshold can give the northern summer as many events as the winter. The rule of the feasibility study is therefore kept, and the significance test of the next step keeps the season in its chance values. Neither alternative brings out the swell from the Southern Ocean at Hawaii either: the node north of Hawaii has 11 to 19 events from June to August in 21 years, and about a fifth of them come from the south.
+
+\begin{table}[!ht]
+\centering
+\caption{The threshold used and two tested alternatives. Northern shares are of the events of northern nodes; an even spread would be 8.3\%. Weak nodes have fewer than two events per year. Hawaii is node 948; south means a swell direction between 90 and 270 degrees.}
+\label{tab:threshold-variants}
+\begin{tabular}{lrrrrrr}
+\hline
+Rule & Events & January & July & Weak nodes & Hawaii, Jun--Aug & From the south \\
+\hline
+\textbf{Used} & \textbf{1,422,891} & \textbf{12.7\%} & \textbf{3.2\%} & \textbf{168} & \textbf{11} & \textbf{18\%} \\
+B & 939,153 & 16.8\% & 2.7\% & 497 & 5 & 20\% \\
+C & 1,558,970 & 11.2\% & 5.0\% & 133 & 19 & 21\% \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.7\linewidth]{../results/04_events_per_month}
+    \caption{Share of events per calendar month for northern and southern nodes.}
+    \label{fig:events-month}
+\end{figure}
+
+Table~\ref{tab:event-sensitivity} shows how the counts depend on the three constants. Bridging gaps of up to 24 hours reduces the events by 17\%, from 1,706,756 to 1,422,891, and the share of single-step episodes from 35\% to 26\%. The period limit decides how many nodes are left with few events. At 12 s, 617 nodes have fewer than two per year, against 168 at 10 s and 79 at 8 s. The percentile changes the number of events but much less the number of weak nodes.
+
+\begin{table}[!ht]
+\centering
+\caption{Events for other values of the three constants. The row in bold is the rule used. Weak nodes have fewer than two events per year.}
+\label{tab:event-sensitivity}
+\begin{tabular}{rrrrrrr}
+\hline
+Percentile & Period (s) & Gap (h) & Events & Per node and year & No events & Weak nodes \\
+\hline
+90 & 8 & 24 & 2,570,296 & 27.6 & 20 & 72 \\
+90 & 10 & 24 & 2,124,125 & 23.4 & 66 & 154 \\
+90 & 12 & 24 & 1,213,239 & 12.3 & 107 & 573 \\
+95 & 8 & 24 & 1,675,402 & 17.5 & 22 & 79 \\
+\textbf{95} & \textbf{10} & \textbf{24} & \textbf{1,422,891} & \textbf{15.3} & \textbf{66} & \textbf{168} \\
+95 & 10 & 0 & 1,706,756 & 18.0 & 66 & 155 \\
+95 & 12 & 24 & 891,363 & 9.0 & 109 & 617 \\
+97.5 & 8 & 24 & 1,030,813 & 10.6 & 23 & 87 \\
+97.5 & 10 & 24 & 895,704 & 9.4 & 68 & 212 \\
+97.5 & 12 & 24 & 609,789 & 6.1 & 114 & 725 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Links} \label{sec:res-links}
+
+Of the 15,741,056 ordered pairs of the 3,968 tested nodes, 2,194,087 are significant (13.9\%). Chance alone would give about 15,700. The real link measures follow the chance values for most pairs, but they have a long tail far above them, which the chance values never reach (Fig.~\ref{fig:chance}). The thresholds range from 0.067 to 0.108 across the 90 groups. Table~\ref{tab:calibration} shows that they let through close to 0.1\% of the chance values in every combination of latitude bands, between 0.093\% and 0.119\%, while the first version with thresholds by event number only ranged from 0.011\% to 0.663\%. With the bands, links between the hemispheres rise from 3,089 to 8,369. One threshold for all pairs would be 0.096 and keep 1,810,080 links, 51\% of them starting south of 20 S, against 47\% with the thresholds used. 39\% of the tested nodes lie there.
+
+\begin{table}[!ht]
+\centering
+\caption{Share of the chance values of the shifts by 7 and 13 years that pass the thresholds, per combination of the latitude bands of source and target. The nominal rate is 0.1\%. Since these shifts belong to the 20 shifts that set the thresholds, the table checks the stratification, not an independent sample.}
+\label{tab:calibration}
+\begin{tabular}{lrr}
+\hline
+Source $\to$ target & Bands and event number (used) & Event number only \\
+\hline
+North $\to$ north & 0.094\% & 0.663\% \\
+North $\to$ tropics & 0.119\% & 0.193\% \\
+North $\to$ south & 0.097\% & 0.016\% \\
+Tropics $\to$ north & 0.112\% & 0.173\% \\
+Tropics $\to$ tropics & 0.104\% & 0.071\% \\
+Tropics $\to$ south & 0.118\% & 0.020\% \\
+South $\to$ north & 0.093\% & 0.011\% \\
+South $\to$ tropics & 0.093\% & 0.014\% \\
+South $\to$ south & 0.098\% & 0.076\% \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.7\linewidth]{../results/05_chance_distribution}
+    \caption{Link measure $q$ of all ordered pairs for the real events and for the events shifted by 10 years. The dashed lines mark the lowest and the highest of the 90 thresholds.}
+    \label{fig:chance}
+\end{figure}
+
+The links show the expected structure. Nodes on the storm tracks have the most outgoing links, the Southern Ocean near 50 S and the North Pacific between 30 N and 40 N (Fig.~\ref{fig:degree}). The eastern tropical Pacific off Central America has the most incoming links. Swell from both hemispheres arrives there. A tested node has a median of 521 outgoing and 388 incoming links. Every tested node has at least one of each. 193,231 pairs are linked in both directions.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/05_links_per_node}
+    \caption{Outgoing and incoming significant links per node. Dark grey nodes have fewer than 42 events and were not tested.}
+    \label{fig:degree}
+\end{figure}
+
+The median travel time of a link is 1.75 days, and the median distance 2,923 km. For links with a delay of one day or more, distance divided by delay gives a median speed of 1,280 km per day. This is close to the group speed of 20 s swell, 1,350 km per day, and the densest band of links follows this line (Fig.~\ref{fig:distance-delay}). 72\% of the significant links fit speeds of 500 to 1,700 km per day, against 55\% of the pairs that are not significant. Fig.~\ref{fig:links-example} shows the links of the storm node of January 2016, which fan out to the south-east with growing delay, and the sources of a node near Hawaii, which lie in the North Pacific at delays of up to four days.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.75\linewidth]{../results/05_distance_vs_delay}
+    \caption{Great-circle distance against travel time of the significant links, with the group speed of 10, 14 and 20 s swell.}
+    \label{fig:distance-delay}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/05_links_example}
+    \caption{Left: targets of node 450 (38 N, 190 E), coloured by travel time. Right: sources of node 948 near Hawaii (22 N, 202 E).}
+    \label{fig:links-example}
+\end{figure}
+
+Not all significant links are travelling swell. 11.1\% have the shortest delay of six hours, and many links over a few thousand kilometres have delays that imply speeds above 1,700 km per day. Most of them come from one storm system that covers both nodes. Such systems often span more than 1,000 km, so two nodes see their peaks a few hours apart, although no swell travels from one to the other. The left map of Fig.~\ref{fig:links-example} shows such links to the west of the storm node at very short delays. The speed filter of the next step is meant to remove them. A second kind of link, from a storm that moves from one node to the other, is discussed in Section~\ref{sec:limits}.
+
+\subsection{Swell network} \label{sec:res-network}
+
+Table~\ref{tab:filters} shows how many links each filter removes. Of the 2,194,087 significant links, 1,285,137 pass all three and form the network. The speed filter removes the most, 521,975 links. Land removes 20,161. Direction removes 366,814 of the rest.
+
+\begin{table}[!ht]
+\centering
+\caption{Links left after each filter, applied in this order.}
+\label{tab:filters}
+\begin{tabular}{lrrr}
+\hline
+Step & Links left & Removed & Share left \\
+\hline
+Significant links & 2,194,087 & & 100\% \\
+Speed & 1,672,112 & 521,975 & 76.2\% \\
+Land & 1,651,951 & 20,161 & 75.3\% \\
+Direction & 1,285,137 & 366,814 & 58.6\% \\
+\hline
+\end{tabular}
+\end{table}
+
+The data settle the direction convention of ERA5 (Fig.~\ref{fig:direction}). The variable is read as the direction the swell comes from. For the 1,651,951 links that pass speed and land, the mean swell direction at the target then differs from the bearing to the source by a median of 22 degrees. 78\% of the links lie within 45 degrees, and 1\% differ by 135 degrees or more. If the variable were the direction the swell travels to, the differences would cluster near 180 degrees, and random directions would spread evenly with a median of 90 degrees. The variable is therefore the direction the swell comes from.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.75\linewidth]{../results/06_direction_check}
+    \caption{Difference between the mean swell direction at the matched target events and the bearing from the target to the source, for the links that pass speed and land, with the ERA5 direction read as the direction the swell comes from. The dotted line is the even spread of random directions. The shaded band is kept.}
+    \label{fig:direction}
+\end{figure}
+
+After the filters the links lie between the speeds of 10 s and 25 s swell, and the links that were too fast are gone (Fig.~\ref{fig:filter-steps}). The share of links with the shortest delay of six hours falls from 11.1\% to 2.9\%. Pairs linked in both directions fall from 193,231 to 86,814 after the speed filter and to 15,224 after the direction filter, so both filters remove the symmetric links of shared weather. An edge has a median travel time of 2.25 days, a median length of 3,090 km and, for travel times of one day or more, a median speed of 1,250 km per day. 12.0\% of the edges imply a speed above the group speed of 25 s swell. They are short edges that pass only through the tolerance of one time step on the travel time. The directions of the matched events of an edge agree well: the mean resultant length is 0.91 in the median and above 0.69 for 90\% of the edges.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/06_filter_steps}
+    \caption{Distance against travel time of the significant links of the link step (left) and of the edges of the network (right), with the group speeds of 10 s and 25 s swell.}
+    \label{fig:filter-steps}
+\end{figure}
+
+The network keeps the pattern of the links (Fig.~\ref{fig:edges}). The most outgoing edges start in the Southern Ocean between 50 S and 56 S, 206 E to 218 E, with up to 1,164 per node. The North Pacific storm track forms a second maximum near 36 N, 188 E, with up to 870. The eastern tropical Pacific off Central America, near 4 N to 8 N, 252 E, has the most incoming edges, up to 1,439. A tested node has a median of 248 outgoing and 227 incoming edges. 32 tested nodes have no outgoing and 14 no incoming edge. The weight $q$ falls with distance, from a median of 0.41 for edges below 1,000 km to 0.10 for edges above 6,000 km. Measures built on $q$ therefore favour near neighbours.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/06_edges_per_node}
+    \caption{Outgoing and incoming edges of the network per node.}
+    \label{fig:edges}
+\end{figure}
+
+Fig.~\ref{fig:coasts} gives a first view of the sources of four coasts. Because an event marks swell that passes a node, these sources are the cells upstream of a coast, not only the areas where storms raise the swell. Hawaii receives its swell from the North Pacific within four days. California receives it from the North Pacific as well, with 99\% of its 276 sources within four days and a single source near the equator at 8.75 days. Central Chile receives it from the Southern Ocean to its south-west. The node off eastern Australia has only 23 sources, all within about one day. Sources far away, such as the Southern Ocean for Hawaii and California, do not appear, although the network has 2,193 edges between the hemispheres. Section~\ref{sec:limits} discusses why.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/06_coast_sources}
+    \caption{Sources of four coastal nodes, coloured by travel time. The star marks the coastal node.}
+    \label{fig:coasts}
+\end{figure}
+
+The number of edges depends little on the speed range and the land margin, and strongly on the direction tolerance (Table~\ref{tab:filter-sensitivity}).
+
+\begin{table}[!ht]
+\centering
+\caption{Edges for other values of the filter constants, one changed at a time.}
+\label{tab:filter-sensitivity}
+\begin{tabular}{lr}
+\hline
+Change & Edges \\
+\hline
+\textbf{Network: 674 to 1,686 km/day, land 200 km, direction 45 degrees} & \textbf{1,285,137} \\
+Speed 500 to 1,700 km/day (feasibility study) & 1,290,748 \\
+Speed of 12 s to 25 s swell & 1,283,818 \\
+Land margin 0 km & 1,268,210 \\
+Land margin 500 km & 1,295,911 \\
+No land filter & 1,299,809 \\
+Direction tolerance 30 degrees & 1,024,767 \\
+Direction tolerance 60 degrees & 1,436,005 \\
+No direction filter & 1,651,951 \\
+\hline
+\end{tabular}
+\end{table}
+
 \subsection{Feasibility study}
 
 The planned method was tested on 15 November 2026 on the North Pacific. These numbers come from \texttt{feasibility/README.md} and belong to the test, not to the final network.
@@ -285,9 +520,12 @@ Several parts of the data step rest on a choice and not on a derivation. Each is
 \item The minimum wave height of 0.2 m and the dropped period at station 46035.
 \item The four values of the quality flag.
 \item The choice of station 51101 for the node that it shares with station 51001. Station 51001 has no files from 2010 to 2014, and station 51101 has none from 2005 to 2007.
+\item The three constants of the event rule: the 95th percentile, the period limit of 10 s and the bridging of gaps up to 24 hours. Table~\ref{tab:event-sensitivity} shows their effect on the events. \pending{Effect of the constants on the network.}
+\item The constants of the link test: delays from 6 hours to 14 days, the tolerance of one time step, at least 42 events per node, the 99.9th percentile, the latitude limit of 20 degrees for the bands and ten groups of pairs per combination of bands.
+\item The constants of the filters: the speed range of 10 s to 25 s swell, the land margin of 200 km and the direction tolerance of 45 degrees. Table~\ref{tab:filter-sensitivity} shows that only the direction tolerance changes the number of edges much. \pending{Effect of the direction tolerance on the results of the analysis.}
 \end{itemize}
 
-\subsection{Limitations}
+\subsection{Limitations} \label{sec:limits}
 
 \begin{itemize}
 \item The grid of 2 degrees does not resolve narrow land. This is the reason for the hand-drawn line at Panama. It also places coastal buoys up to 112 km from their node.
@@ -296,7 +534,20 @@ Several parts of the data step rest on a choice and not on a derivation. Each is
 \item Buoy positions come from the current station table. A station that was moved during the 21 years has only its current position.
 \item The node set depends on the period through the sea-ice test. It is fixed to 2005 to 2025 and must be rebuilt if the period changes.
 \item ERA5 is a model product. The comparison with the buoys tests the total sea state at 13 points. It does not test the split of the sea state into swell and wind sea.
-\item A storm between two cells reaches both at almost the same time. This creates links that are not propagation from one cell to the other. The simulated test shows this effect. The distance and direction filters are meant to remove such pairs, and their effect has to be reported.
+\item A storm between two cells reaches both at almost the same time. This creates links that are not propagation from one cell to the other. The simulated test shows this effect. The speed filter removes many of these links, because their delays are too short for their distances (Table~\ref{tab:filters}). 2.9\% of the edges still have a delay of six hours.
+\item A storm that moves from node $i$ to node $j$ also creates a link $i \to j$. The event at $j$ then comes from the storm that has arrived at $j$ and raises the sea there, not from swell that travelled from $i$. Mid-latitude storms move at about 30 to 60 km per hour, that is 700 to 1,400 km per day. This is the speed range of swell, so the speed filter cannot remove these links. The direction filter removes only part of them: swell raised under the storm at $j$ need not come from the direction of $i$, but it can when the wind behind the storm blows along its track. The sources of a coast remain storm regions either way, so the main result is not affected. The travel times of single edges, and the number of edges along the storm tracks, which run mostly from west to east, may be too high. \pending{Check whether edges along the mean storm track, from west to east in mid-latitudes, are more frequent than edges of the same length in other directions, and report the result.}
+\item 66 nodes have no event and 168 have fewer than two per year, most of them in the marginal seas and the western tropical Pacific. They can hardly receive a significant link. Their empty rows in the network reflect the rule and the lack of long-period swell there, and must not be read as proof that no swell arrives.
+\item Northern events cluster in winter despite the threshold per month (Section~\ref{sec:res-events}). Two northern nodes therefore share events in winter more often than two random series would. The whole-year shifts keep this clustering in the chance values, and the thresholds per latitude band bring the rate of chance links to 0.1\% in every combination of bands (Table~\ref{tab:calibration}).
+\item The period limit uses the mean swell period of ERA5, a mean over all swell present at a node. A swell train with a long period can have a mean period below 10 s when shorter swell is present at the same time, for example trade-wind swell at Hawaii. Events from the separate swell partitions of ERA5 (height, period and direction of the first, second and third swell) would avoid this, and they would also give the direction filter one swell train instead of a mean.
+\item The test runs on 15.7 million pairs. At the 99.9th percentile about 15,700 links are expected by chance. This is less than 1\% of the 2.2 million significant links, but single links must not be trusted on their own. No correction for multiple tests is applied.
+\item The thresholds per group adjust for the number of events and the latitude band, but not for the distance between two nodes. Neighbouring nodes share weather and therefore events, which the shifted series cannot reproduce. The test shows that two event series are related, not that swell travelled between them. This is the task of the filters for speed and direction.
+\item The chance values come from shifts by whole years. They keep the season but also the climate of each year at the target. Years with many storms are paired with other years, which may make the chance values slightly low.
+\item Far sources are missing. Hawaii and California have no sources in the Southern Ocean, although swell from there reaches them in the northern summer. The event rule asks for a swell height above the 95th percentile of the month at the target, and Hawaii has only 11 events from June to August in 21 years. Swell from a far storm has spread over a large area and lost height on the way, so it rarely gives an event at the target. Its arrival also spreads out in time through dispersion, while the window of the link measure stays at $\pm 6$ hours. The network therefore shows the sources of the largest swell at a coast, which are mostly the nearer storms. Separate networks per season (Milestone 11) are unlikely to change this, because they keep the same events. Events from the swell partitions of ERA5 would be the more promising route.
+\item The node off eastern Australia has only 23 sources, all within about one day. The cause is not clear. Its swell comes from the Tasman Sea and the Southern Ocean to the south and south-east, and the node lies 32 degrees east of the western edge of the data box, so the edge alone does not explain it.
+\item The direction filter uses the mean swell direction of ERA5, which mixes all swell present at a node. When swell from two directions is present at once, the mean can point to neither of them. The tolerance of 45 degrees is a compromise, and it is the filter constant that changes the number of edges most (Table~\ref{tab:filter-sensitivity}).
+\item Islands smaller than a grid cell, such as the Hawaiian islands, do not block swell in the land filter.
+\item Nodes near the edges of the data box, at 60 S and at 120 E, lose sources and targets outside the box. Cells become smaller towards the poles, so counts of nodes are not counts of area.
+\item The network has 1.29 million edges, 8\% of the possible ordered pairs. Chains of edges are not propagation, because swell is not re-emitted at the cells it passes, and short edges pass the speed filter only through the tolerance of 6 hours. A chain of short edges therefore often arrives earlier than the direct edge. Shortest paths, betweenness and spreading on travel times must not be read as swell travel. Textbook null models such as Erd\H{o}s--R\'enyi are rejected trivially by a dense spatial network, so the distance-preserving null model is needed for claims about structure.
 \item A spatial network is probably not scale-free. The test for heavy tails may therefore give a negative result, which is a result too.
 \end{itemize}
 
@@ -307,7 +558,7 @@ Several parts of the data step rest on a choice and not on a derivation. Each is
 
 \section*{Author Contributions}
 % Each member is graded on their own part. Replace this draft with the final statement.
-Simone Martinecz implemented the masks, the buoy cleaning and the quality flag. Titouan Bregnard fixed the node set to the full period, added the check against the committed node list, the automated tests and the pinned package versions. \pending{Contributions of Elia Aeberhard and Ali Elborady. Contributions of all members to the later milestones, the report and the video.}
+Simone Martinecz implemented the masks, the buoy cleaning and the quality flag. Titouan Bregnard fixed the node set to the full period, added the check against the committed node list, the automated tests and the pinned package versions. Elia Aeberhard implemented the swell events (Milestone 3): the event rule with gap bridging, its tests and the sensitivity of the event counts to the three constants. Elia Aeberhard also implemented the links and their significance (Milestone 4): the lag scan, the chance values from whole-year shifts and the thresholds per group of event numbers. Elia Aeberhard implemented the filters and the network (Milestone 5): the speed, land and direction filters, the check of the ERA5 direction convention on the data and the network file with its loader. \pending{Contributions of Ali Elborady. Contributions of all members to the later milestones, the report and the video.}
 
 
 

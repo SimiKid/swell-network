@@ -49,16 +49,30 @@ Run the steps in order from the repository root, after the data is in `data/`. T
 ```bash
 .venv/bin/python pipeline/02_build_masks.py
 .venv/bin/python pipeline/03_clean_buoys.py
+.venv/bin/python pipeline/04_build_events.py
+.venv/bin/python pipeline/05_build_links.py
+.venv/bin/python pipeline/06_filter_network.py
 ```
 
 | Step | Content | Output |
 |---|---|---|
 | `02_build_masks.py` | Classifies every cell of the ERA5 box as node, land, non-Pacific, sea ice or isolated, numbers the nodes and labels each water cell as open Pacific, marginal sea or Indian Ocean sector. Needs all yearly files from 2005 to 2025 and stops if one is missing, because the sea-ice mask and with it the node ids depend on the years | `data/processed/masks.nc`, `results/02_nodes.csv`, `results/02_mask_summary.md`, `results/02_masks.png` |
 | `03_clean_buoys.py` | Removes missing-value codes and sensor faults from the buoy records, puts them on one hourly grid from 2005 to 2025 and finds the nearest node for each buoy. Flags the hours in which the neighbouring stations 51001 and 51101 disagree, at both stations. Needs step 2 | `data/processed/buoys_hourly.nc`, `results/03_buoy_summary.md`, `results/03_buoy_stations.csv`, `results/03_buoy_files.csv`, `results/03_buoy_coverage.png` |
+| `04_build_events.py` | Milestone 3. Finds the swell events of every node: swell height above the node's own 95th percentile for the calendar month and mean swell period of at least 10 s. Exceedances less than 24 hours apart form one episode, and each episode gives one event at its peak. Also counts the events for other values of these constants. Needs step 2 and all yearly files, takes about two minutes | `data/processed/events.nc`, `results/04_event_summary.md`, `results/04_events_per_node.png`, `results/04_event_example.png`, `results/04_events_per_month.png` |
+| `05_build_links.py` | Milestone 4. For every ordered pair of nodes with at least 42 events, counts how often events at the target follow events at the source after 6 hours to 14 days, and keeps the delay where this happens most often as travel time. Tests the result against the same scan with the events shifted by 1 to 20 whole years, which keeps the season. A link is significant above the 99.9th percentile of these chance values, with one threshold per group of pairs in the same latitude bands (north, tropics, south for source and target) and with similar event numbers. Also stores the centre of the best window, which the direction filter needs, and checks the rate of chance links per band combination. Needs step 4, takes about 12 to 15 minutes and a few GB of memory | `data/processed/links.nc`, `results/05_link_summary.md`, `results/05_distance_vs_delay.png`, `results/05_links_per_node.png`, `results/05_links_example.png`, `results/05_chance_distribution.png` |
+| `06_filter_network.py` | Milestone 5. Keeps the significant links that can be travelling swell: speed between the group speeds of 10 s and 25 s swell (674 to 1,686 km per day), at most 200 km of the great-circle path over land, and swell direction at the target within 45 degrees of the bearing to the source, using exactly the target events that the link counted. Checks on the data that the ERA5 direction is the direction the swell comes from, and counts the edges for other filter values. Needs steps 2, 4 and 5, takes about 20 seconds | `data/processed/network.nc`, `results/06_network_summary.md`, `results/06_filter_steps.png`, `results/06_direction_check.png`, `results/06_edges_per_node.png`, `results/06_coast_sources.png` |
 
 `results/02_nodes.csv` lists every node with its id, position and region, and it is committed. Later steps load the masks with `src.masks.load_masks`, which stops if the local masks were not built from 2005 to 2025 or do not match this file. So a node id means the same cell on every laptop. If step 2 reports that the node list changed, check your data before you commit the new file.
 
 Later steps read the cleaned buoys with `src.buoys.load_buoys`. It hides the flagged hours by default. The comparison with ERA5 uses `load_buoys(validation_only=True)`, which returns one station per node: 51101 and not 51001 at the node that both share. In the flagged periods neither of the two is used, because the flag shows that they disagree and not which one is right.
+
+Later steps read the events with `src.events.load_events`, which returns one row per event (node id, time and step of the peak, swell height, period and direction, length of the episode), the thresholds and the time axis. `src.events.event_matrix` turns the rows into a table of time steps x nodes with True at every event, the input of the link step.
+
+Later steps read the links with `src.links.load_links`, which returns one row per significant link (source and target node id, link measure `q`, travel time in steps and hours, group and threshold) and the ids of the tested nodes.
+
+Later steps read the network with `src.network.load_network`. It returns the edge table and the node table, or with `as_graph=True` a networkx `DiGraph` with all 4,136 nodes and every edge weighted by the link measure `q`, with the travel time `lag_h`, the distance and the speed as further edge attributes.
+
+The pipeline steps and the milestones of `docs/PLAN.md` are numbered differently. Step 04 is Milestone 3, step 05 is Milestone 4, step 06 is Milestone 5.
 
 ## Tests
 
@@ -66,16 +80,16 @@ Later steps read the cleaned buoys with `src.buoys.load_buoys`. It hides the fla
 .venv/bin/python -m pytest
 ```
 
-The tests in `tests/` check the great-circle distance, the non-Pacific line and the region outlines on known places, the node-set checks, both buoy header formats, the cleaning rules and the binning of the buoys onto the six-hourly ERA5 steps. They need no downloaded data.
+The tests in `tests/` check the great-circle distance, the non-Pacific line and the region outlines on known places, the node-set checks, both buoy header formats, the cleaning rules and the binning of the buoys onto the six-hourly ERA5 steps, the ERA5 file access, the event rule and its alternatives, the link scan and the significance test, and the speed, land and direction filters. They use small artificial cases whose answer is known and need no downloaded data.
 
 ## Layout
 
 | Path | Content |
 |---|---|
 | `data/` | Downloaded data, ignored by Git. The pipeline writes derived data to `data/processed/` |
-| `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `geo.py` distances |
+| `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `events.py` swell events, `links.py` link scan and significance, `network.py` filters and network, `geo.py` distances |
 | `pipeline/` | Numbered steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/`. The other steps are listed under Pipeline |
-| `tests/` | Tests of the shared code, run with pytest |
+| `tests/` | Tests of the shared code, run with pytest (no downloaded data needed) |
 | `results/` | Figures and tables for the report, and the node list `02_nodes.csv` |
 | `report/` | Report, slides and recording. `report/main.tex` is the report in the course template (`report/Resources/`). Compile it inside `report/` with `latexmk -pdf main.tex`, or upload the folders `report/` and `results/` to Overleaf. The figures are read from `results/` |
 | `docs/` | Project plan |

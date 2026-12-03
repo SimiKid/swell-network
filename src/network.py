@@ -1,0 +1,312 @@
+"""
+Filters and network: keep only the links that can be travelling swell.
+
+The significance test of Milestone 4 shows that the events of two nodes are
+related. It does not show that swell travelled from one to the other. A storm
+that moves, or that covers several nodes at once, relates their events too.
+Three physical checks remove such links. What is left is the swell network.
+
+One kind of false link survives in part. A storm that moves from node i to
+node j relates their events too, but the event at j then comes from the storm
+itself, not from swell that travelled from i. Storms move at about 700 to
+1,400 km per day, which is the speed of swell, so the speed filter cannot
+remove such links, and the direction filter removes only part of them. See
+the limitations in `report/main.tex`.
+
+This is Milestone 5, pipeline step `06_filter_network.py`. It reads the links
+of Milestone 4 (`src/links.py`) and the events of Milestone 3 (`src/events.py`).
+
+1. Speed. Swell energy travels with the group speed g T / (4 pi), where T is
+   the wave period. Events need a mean swell period of at least 10 s, and
+   swell periods above 25 s hardly occur. So the speed of a link, its
+   great-circle distance divided by its travel time, must lie between the
+   group speeds of 10 s and 25 s swell: 674 and 1,686 km per day. The travel
+   time is only known to one time step (6 h), so the check allows this
+   tolerance on either side.
+
+2. Land. Swell cannot cross a continent. Swell travels along great circles,
+   so the path of a link is the great circle from source to target. It is
+   sampled every 50 km and looked up on the grid of the masks. A link is
+   removed when more than 200 km of its path lie over land cells. The margin
+   keeps links along a coast, whose path may clip the corner of a land cell
+   because the grid is coarse. Islands smaller than a grid cell do not
+   appear as land and do not block swell here. Parts of a path outside the
+   data box are not known and do not block either.
+
+3. Direction. The swell at the target must come from the source. ERA5 gives
+   the mean swell direction `mdts` as the direction the swell comes from, in
+   degrees clockwise from north. The documentation does not state this
+   clearly; `pipeline/06_filter_network.py` checks it on the data and
+   reports the check in its summary. For each link, only the target events
+   that the link counted are used: those that follow a source event within
+   the best window of the link, never at delay 0. A node like Hawaii
+   receives swell from the north and from the south, and the mean over all
+   its events would mix them. The circular mean of the directions of the
+   counted events must lie within 45 degrees of the bearing from the target
+   to the source.
+
+The network is directed and weighted. An edge i -> j means that swell from
+node i reaches node j. Its weight is the link measure q, and it carries the
+travel time, the distance and the speed. The speed is the distance divided by
+the travel time without tolerance, so for travel times of a few time steps it
+can lie outside the speed range that the filter allows with its tolerance.
+"""
+import numpy as np
+import pandas as pd
+import xarray as xr
+
+from src.era5 import PROCESSED
+from src.geo import EARTH_RADIUS_KM, gc_km
+from src.masks import LAND
+
+G = 9.81                    # m/s2
+MIN_PERIOD_S = 10.0         # the period limit of the events
+MAX_PERIOD_S = 25.0         # longest swell period that occurs in practice
+STEPS_PER_DAY = 4
+TOLERANCE_STEPS = 1         # the travel time is known to one time step
+MIN_LAG_STEPS = 1           # as in src/links.py: delay 0 is never counted
+MAX_LAG_STEPS = 56          # as in src/links.py: 14 days
+PATH_STEP_KM = 50.0         # spacing of the points on the great-circle path
+LAND_TOL_KM = 200.0         # path length over land that a link may have
+DIRECTION_TOL_DEG = 45.0    # largest difference between swell direction and bearing to the source
+
+NETWORK_FILE = PROCESSED / "network.nc"
+
+
+def group_speed_km_day(period_s):
+    """Deep-water group speed of swell with period T in km per day: g T / (4 pi)."""
+    return G * np.asarray(period_s, float) / (4 * np.pi) * 86.4
+
+
+SPEED_RANGE = (float(group_speed_km_day(MIN_PERIOD_S)), float(group_speed_km_day(MAX_PERIOD_S)))
+
+
+# ---- 1. speed ----------------------------------------------------------------------------------
+
+def speed_ok(distance_km, lag_steps, speed_range=SPEED_RANGE, tol=TOLERANCE_STEPS):
+    """
+    True when the distance can be covered at a swell speed within the travel time.
+
+    The travel time may be off by `tol` time steps, so the shortest time is
+    (lag - tol) and the longest (lag + tol). The link passes when
+    v_min * shortest time <= distance <= v_max * longest time.
+    """
+    days = np.asarray(lag_steps, float) / STEPS_PER_DAY
+    tol_days = tol / STEPS_PER_DAY
+    lo = speed_range[0] * np.clip(days - tol_days, 0, None)
+    hi = speed_range[1] * (days + tol_days)
+    d = np.asarray(distance_km, float)
+    return (d >= lo) & (d <= hi)
+
+
+# ---- geometry ----------------------------------------------------------------------------------
+
+def bearing_deg(lat1, lon1, lat2, lon2):
+    """
+    Initial bearing of the great circle from point 1 to point 2, clockwise from north, 0 to 360.
+
+    Seen from the target, the bearing to the source is the direction from
+    which swell of that source arrives.
+    """
+    p1, p2 = np.radians(lat1), np.radians(lat2)
+    dl = np.radians(np.asarray(lon2) - np.asarray(lon1))
+    x = np.sin(dl) * np.cos(p2)
+    y = np.cos(p1) * np.sin(p2) - np.sin(p1) * np.cos(p2) * np.cos(dl)
+    return np.degrees(np.arctan2(x, y)) % 360
+
+
+def angle_diff_deg(a, b):
+    """Smallest difference between two directions in degrees, 0 to 180."""
+    return np.abs((np.asarray(a) - np.asarray(b) + 180) % 360 - 180)
+
+
+def _unit_vectors(lat, lon):
+    la, lo = np.radians(lat), np.radians(lon)
+    return np.stack([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)], axis=-1)
+
+
+def path_points(lat1, lon1, lat2, lon2, step_km=PATH_STEP_KM):
+    """
+    Points every `step_km` along the great circles from (lat1, lon1) to (lat2, lon2).
+
+    Works on arrays of paths. Returns the latitude, longitude (0 to 360) and
+    path number of every point, and the spacing of the points of each path.
+    The end points are included.
+    """
+    lat1, lon1, lat2, lon2 = (np.atleast_1d(np.asarray(a, float)) for a in (lat1, lon1, lat2, lon2))
+    a, b = _unit_vectors(lat1, lon1), _unit_vectors(lat2, lon2)
+    omega = np.arccos(np.clip((a * b).sum(-1), -1, 1))
+    dist = omega * EARTH_RADIUS_KM
+    n = np.maximum(np.ceil(dist / step_km).astype(int), 1) + 1          # points per path
+    path = np.repeat(np.arange(len(n)), n)
+    start = np.cumsum(n) - n
+    f = (np.arange(n.sum()) - start[path]) / (n[path] - 1)
+    w = omega[path]
+    s = np.sin(w)
+    safe = s > 1e-12
+    wa = np.where(safe, np.sin((1 - f) * w) / np.where(safe, s, 1), 1 - f)
+    wb = np.where(safe, np.sin(f * w) / np.where(safe, s, 1), f)
+    p = wa[:, None] * a[path] + wb[:, None] * b[path]
+    lat = np.degrees(np.arcsin(np.clip(p[:, 2] / np.linalg.norm(p, axis=1), -1, 1)))
+    lon = np.degrees(np.arctan2(p[:, 1], p[:, 0])) % 360
+    return lat, lon, path, dist / (n - 1)
+
+
+# ---- 2. land -----------------------------------------------------------------------------------
+
+def land_on_path(lat1, lon1, lat2, lon2, category, grid_lat, grid_lon, step_km=PATH_STEP_KM):
+    """
+    Length of each great-circle path over land cells, in km, and whether it leaves the data box.
+
+    Every point of the path is assigned to the nearest grid cell. Points
+    outside the box count as not land, and the second result marks the paths
+    that have such points.
+    """
+    lat, lon, path, spacing = path_points(lat1, lon1, lat2, lon2, step_km)
+    dlat = grid_lat[0] - grid_lat[1]                  # 2 degrees, latitudes run north to south
+    dlon = grid_lon[1] - grid_lon[0]
+    i = np.rint((grid_lat[0] - lat) / dlat).astype(int)
+    j = np.rint(((lon - grid_lon[0]) % 360) / dlon).astype(int)
+    inside = (i >= 0) & (i < len(grid_lat)) & (j >= 0) & (j < len(grid_lon))
+    land = np.zeros(lat.shape, bool)
+    land[inside] = category[i[inside], j[inside]] == LAND
+    n_paths = len(np.atleast_1d(lat1))
+    land_km = np.bincount(path, weights=land, minlength=n_paths) * spacing
+    leaves = np.bincount(path, weights=~inside, minlength=n_paths) > 0
+    return land_km, leaves
+
+
+def land_on_paths_chunked(lat1, lon1, lat2, lon2, category, grid_lat, grid_lon, chunk=100_000):
+    """`land_on_path` for many links, in chunks to keep the memory small."""
+    land_km = np.zeros(len(lat1))
+    leaves = np.zeros(len(lat1), bool)
+    for s in range(0, len(lat1), chunk):
+        e = s + chunk
+        land_km[s:e], leaves[s:e] = land_on_path(lat1[s:e], lon1[s:e], lat2[s:e], lon2[s:e],
+                                                 category, grid_lat, grid_lon)
+    return land_km, leaves
+
+
+# ---- 3. direction ------------------------------------------------------------------------------
+
+def matched_directions(events, sources, targets, windows, n_steps, tol=TOLERANCE_STEPS,
+                       min_lag=MIN_LAG_STEPS, max_lag=MAX_LAG_STEPS):
+    """
+    Swell direction at the target, from the target events that the link counted.
+
+    For a link i -> j whose best window is centred on `windows` = w, the link
+    measure counted the target events at step t that follow an event of node
+    i after a delay d with w - tol <= d <= w + tol and min_lag <= d <= max_lag.
+    Exactly these target events are matched here. Delay 0 never counts, so
+    events of one storm over both nodes at the same time are left out, as in
+    the link step. The directions of the matched events are averaged on the
+    circle (as unit vectors), so that 350 and 10 degrees give 0 and not 180.
+
+    Returns per link the mean direction in degrees, the length of the mean
+    vector (1 when all matched directions agree, near 0 when they scatter)
+    and the number of matched events. A missing direction affects only the
+    links whose matched events include it.
+    """
+    sources, targets, windows = (np.asarray(a) for a in (sources, targets, windows))
+    n_nodes = int(max(events.node_id.max(), sources.max(), targets.max())) + 1
+    order = np.argsort(events.node_id.to_numpy(), kind="stable")
+    steps_all = events.step.to_numpy()[order]
+    rad_all = np.radians(events.direction.to_numpy()[order])
+    bounds = np.searchsorted(events.node_id.to_numpy()[order], np.arange(n_nodes + 1))
+
+    sin_sum = np.zeros(len(sources))
+    cos_sum = np.zeros(len(sources))
+    n_matched = np.zeros(len(sources), np.int64)
+    link_order = np.argsort(sources, kind="stable")
+    src_bounds = np.searchsorted(sources[link_order], np.arange(n_nodes + 1))
+    for i in range(n_nodes):
+        rows = link_order[src_bounds[i]:src_bounds[i + 1]]
+        if rows.size == 0:
+            continue
+        has_event = np.zeros(n_steps, bool)
+        has_event[steps_all[bounds[i]:bounds[i + 1]]] = True
+        tgt = targets[rows]
+        counts = bounds[tgt + 1] - bounds[tgt]
+        link = np.repeat(np.arange(rows.size), counts)
+        idx = np.concatenate([np.arange(bounds[j], bounds[j + 1]) for j in tgt])
+        centre = windows[rows][link]
+        hit = np.zeros(idx.shape, bool)
+        for offset in range(-tol, tol + 1):
+            delay = centre + offset
+            t = steps_all[idx] - delay
+            ok = (delay >= min_lag) & (delay <= max_lag) & (t >= 0)
+            hit[ok] |= has_event[t[ok]]
+        h_link, h_idx = link[hit], idx[hit]
+        sin_sum[rows] = np.bincount(h_link, weights=np.sin(rad_all[h_idx]), minlength=rows.size)
+        cos_sum[rows] = np.bincount(h_link, weights=np.cos(rad_all[h_idx]), minlength=rows.size)
+        n_matched[rows] = np.bincount(h_link, minlength=rows.size)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean_dir = np.degrees(np.arctan2(sin_sum, cos_sum)) % 360
+        length = np.hypot(sin_sum, cos_sum) / n_matched
+    mean_dir[n_matched == 0] = np.nan
+    length[n_matched == 0] = np.nan
+    return mean_dir, length, n_matched
+
+
+def direction_ok(mean_dir, expected, tol_deg=DIRECTION_TOL_DEG):
+    """True when the swell direction lies within `tol_deg` of the bearing to the source (never for NaN)."""
+    with np.errstate(invalid="ignore"):
+        return angle_diff_deg(mean_dir, expected) <= tol_deg
+
+
+# ---- storage -----------------------------------------------------------------------------------
+
+def write_network(edges, nodes, path=NETWORK_FILE, attrs=None):
+    """
+    Save the network: one row per edge and one row per node, in one NetCDF file.
+
+    `nodes` lists all 4,136 nodes with their position, region, event count and
+    whether they were tested for links.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ds = xr.Dataset({f"edge_{c}": ("edge", edges[c].to_numpy()) for c in edges.columns})
+    for c in nodes.columns:
+        ds[f"node_{c}"] = ("node", nodes[c].to_numpy())
+    ds.attrs.update({
+        "min_period_s": MIN_PERIOD_S, "max_period_s": MAX_PERIOD_S,
+        "speed_min_km_day": SPEED_RANGE[0], "speed_max_km_day": SPEED_RANGE[1],
+        "tolerance_steps": TOLERANCE_STEPS, "path_step_km": PATH_STEP_KM, "land_tol_km": LAND_TOL_KM,
+        "direction_tol_deg": DIRECTION_TOL_DEG, "direction_convention": "coming from, clockwise from north",
+        "weight": "link measure q",
+    })
+    ds.attrs.update(attrs or {})
+    ds.to_netcdf(path)
+
+
+def load_network(path=NETWORK_FILE, as_graph=False):
+    """
+    Load the network written by `pipeline/06_filter_network.py`.
+
+    Returns the edge table and the node table (pandas). With `as_graph`, it
+    returns a networkx DiGraph instead: every node with its attributes, every
+    edge with `weight` (the link measure q), `lag_h`, `distance_km` and
+    `speed_km_day`. Later steps should load the network this way.
+    """
+    if not path.exists():
+        raise FileNotFoundError(f"{path.name} is missing. Run pipeline/06_filter_network.py first.")
+    with xr.open_dataset(path) as ds:
+        ds = ds.load()
+    edges = pd.DataFrame({n[5:]: ds[n].values for n in ds.data_vars if n.startswith("edge_")})
+    nodes = pd.DataFrame({n[5:]: ds[n].values for n in ds.data_vars if n.startswith("node_")})
+    if not as_graph:
+        return edges, nodes
+    import networkx as nx
+    graph = nx.DiGraph()
+    for row in nodes.itertuples(index=False):
+        graph.add_node(int(row.node_id), **{k: v for k, v in row._asdict().items() if k != "node_id"})
+    graph.add_weighted_edges_from(zip(edges.source.astype(int), edges.target.astype(int), edges.q.astype(float)))
+    for name in ("lag_h", "distance_km", "speed_km_day"):
+        nx.set_edge_attributes(graph, dict(zip(zip(edges.source.astype(int), edges.target.astype(int)),
+                                               edges[name].astype(float))), name)
+    return graph
+
+
+def edge_distances(nodes, sources, targets):
+    """Great-circle distance in km for node id arrays."""
+    lat, lon = nodes.latitude.to_numpy(), nodes.longitude.to_numpy()
+    return gc_km(lat[sources], lon[sources], lat[targets], lon[targets])
