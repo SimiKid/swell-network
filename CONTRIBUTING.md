@@ -14,10 +14,10 @@ Optional: `pre-commit` runs the checks before every commit. Install it outside t
 
 ## Branches and pull requests
 
-- One branch per milestone or per fix, started from `main`: `milestone-6-statistics`, `fix-land-filter`. No commits directly on `main`.
+- One branch per milestone, per group of milestones or per fix, started from `main`: `milestone-6-statistics`, `fix-land-filter`. No commits directly on `main`.
 - Open a pull request and fill in the template. Ask one other member to review it.
 - Merge when the checks on GitHub are green and the review is done.
-- Keep a pull request to one milestone, so that it can be reviewed in one sitting.
+- A pull request may hold several milestones when they build on each other, as the analysis of Milestones 6 to 10 does: `milestones-6-10-analysis`. It then has one commit per topic, in the order of the milestones, so that it can be reviewed commit by commit.
 
 ## Commits
 
