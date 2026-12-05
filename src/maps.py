@@ -25,6 +25,25 @@ def node_grid(masks, values):
     return grid
 
 
+def neighbour_mean(masks, values):
+    """
+    Mean value of the neighbouring nodes of every node: the cells to the north, south, east and west.
+
+    Swell fields are smooth, so a measure that describes the swell should be
+    similar at neighbouring cells. Comparing every node with this mean shows
+    whether a measure forms regions on the map or jumps from cell to cell. A
+    node without a neighbouring node with a value gets NaN.
+    """
+    rows, cols = node_columns(masks)
+    grid = node_grid(masks, np.asarray(values, float))
+    padded = np.pad(grid, 1, constant_values=np.nan)
+    around = np.stack([padded[:-2, 1:-1], padded[2:, 1:-1], padded[1:-1, :-2], padded[1:-1, 2:]])
+    count = np.isfinite(around).sum(0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean = np.nansum(around, 0) / count
+    return np.where(count > 0, mean, np.nan)[rows, cols]
+
+
 def draw_map(ax, masks, values, title="", cmap="viridis", vmin=None, vmax=None, **kwargs):
     """
     Draw one value per node as a map and return the coloured mesh for a colour bar.
