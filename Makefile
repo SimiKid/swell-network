@@ -7,7 +7,7 @@
 PYTHON ?= .venv/bin/python
 
 .PHONY: help venv lock hooks test lint check masks buoys events links network null-check pipeline \
-	derived-check far-sources statistics centrality null-models communities source-maps robustness spreading analysis
+	derived-check far-sources statistics centrality null-models communities source-maps robustness spreading validation analysis
 
 help:  ## list the targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -68,6 +68,9 @@ robustness:  ## step 12: removal of nodes, breakdown of the backbone, supply of 
 spreading:  ## step 13: chains of edges, best spreaders, homophily
 	$(PYTHON) pipeline/13_spreading.py
 
+validation:  ## step 14: simulated swell, ERA5, events and edges against the buoys
+	$(PYTHON) pipeline/14_validation.py
+
 analysis:  ## the analysis steps from 07 on, in order; they need the network of step 06
 	$(PYTHON) pipeline/07_network_statistics.py
 	$(PYTHON) pipeline/08_centrality.py
@@ -76,6 +79,7 @@ analysis:  ## the analysis steps from 07 on, in order; they need the network of 
 	$(PYTHON) pipeline/11_source_maps.py
 	$(PYTHON) pipeline/12_robustness.py
 	$(PYTHON) pipeline/13_spreading.py
+	$(PYTHON) pipeline/14_validation.py
 
 null-check:  ## step 05b, optional: the chance model with shifts inside the year
 	$(PYTHON) pipeline/05b_check_null.py
