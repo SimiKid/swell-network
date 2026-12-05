@@ -8,11 +8,12 @@
 \newcommand{\pending}[1]{\textit{[Pending. #1]}}
 
 % STATUS OF THIS DRAFT, 2 December 2026
-% - Written after Milestone 5 (filters and network). Milestone 6 added on 5 December 2026.
+% - Written after Milestone 5 (filters and network). Milestones 6 and 7 added on 5 December 2026.
 % - Every number comes from results/02_mask_summary.md, results/03_buoy_summary.md,
 %   results/03_buoy_stations.csv, results/04_event_summary.md, results/05_link_summary.md,
 %   results/05b_null_check.md, results/06_network_summary.md, results/07_statistics_summary.md,
-%   results/08_centrality_summary.md or feasibility/README.md.
+%   results/08_centrality_summary.md, results/09_null_model_summary.md,
+%   results/10_community_summary.md or feasibility/README.md.
 %   Rerun the steps and update the numbers if the code changes.
 % - Target length of the final report is 7,000 to 8,500 words. The built PDF of this draft
 %   has about 10,340 (pdftotext main.pdf - | wc -w, which counts tables, captions and
@@ -200,12 +201,13 @@ The analysis reads the network of step 6 and applies the methods of the course. 
 
 \paragraph{Centrality.} Step \texttt{pipeline/08\_centrality.py} ranks the nodes in three ways. The strength looks one step far: a source has a large out-strength, a sink a large in-strength. PageRank also counts what lies beyond the direct neighbours. A random walker follows the edges downstream, so PageRank ranks the sinks, and on the reversed network it ranks the sources. Betweenness is the share of the shortest paths between other nodes that pass through a node, with $-\ln q$ as the length of an edge, and it is computed exactly from all start nodes. PageRank and betweenness follow chains of edges. Swell is not sent out again at the nodes that it passes, so these two describe the structure of the network and not the path of the swell.
 
-\pending{Milestones 7 to 11 are not started. The list states the plan.}
+\paragraph{Null models.} A number such as the clustering coefficient says little alone. Step \texttt{pipeline/09\_null\_models.py} therefore draws random networks that share chosen properties with the real one and computes the same numbers on them. Three models are used, and each keeps more than the one before. The random network (Erd\H{o}s--R\'enyi) keeps the number of nodes and edges. The configuration model keeps the out-degree and the in-degree of every node. It is built by edge swaps: two edges $a \to b$ and $c \to d$ become $a \to d$ and $c \to b$, unless this gives a self-loop or an edge that exists. The distance model keeps the out-degree of every node and the share of linked pairs in every distance class of 250 km. Every node draws new targets with a chance that depends on the distance alone, so the model has the geography of the network but no directions. \pending{Citations for the configuration model by edge swaps and for spatial null models.} Twenty networks are drawn per model from a fixed seed.
+
+\paragraph{Communities.} Step \texttt{pipeline/10\_communities.py} divides the tested nodes into communities with the Louvain method, which searches the division with the largest modularity $Q$. We use the modularity for directed networks with $q$ as weight. \pending{Citations for the Louvain method, the directed modularity and the adjusted Rand index.} The method visits the nodes in a random order, so it is run from ten fixed seeds, and the run with the largest $Q$ is reported. Two divisions are compared with the adjusted Rand index, which is 1 for identical divisions and about 0 for unrelated ones. The division is repeated on the strict network, with relative weights, without weights and at two other resolutions, and its modularity is compared with that of the null models.
+
+\pending{Milestones 8 to 11 are not started. The list states the plan.}
 
 \begin{itemize}
-\item Random graphs. Erd\H{o}s--R\'enyi and directed configuration model as null models. A null model that preserves distance is planned as an extension, because nearby cells link trivially.
-\item Communities. Swell basins, tested against the null models and across thresholds.
-\item Scale-free property. A test for heavy tails in the degree distribution.
 \item Percolation and robustness. Removal of cells at random and as an attack on the strongest sources, compared with the Molloy--Reed prediction.
 \item Epidemic spreading. An SI process seeded at a storm region that spreads along the edges with their travel times.
 \item Social networks. The k-shell of every cell and its spreading ability, and a homophily measure for links within a hemisphere.
@@ -226,7 +228,7 @@ The buoys measure the total sea state. The comparison with ERA5 therefore uses t
 
 \section{Results}
 
-Results exist for the data, event, link and network steps and for the statistical properties and the centrality of the network. \pending{Results of Milestones 7 to 11.}
+Results exist for the data, event, link and network steps and for the statistical properties, the centrality, the null models and the communities of the network. \pending{Results of Milestones 8 to 11.}
 
 \subsection{Node set}
 
@@ -599,6 +601,66 @@ This ranking does not depend on the fall of $q$ with distance. With relative wei
 PageRank gives another answer for the sources, and the difference is an effect of the method. On the reversed network it collects at the nodes that nothing leads into. Its top nodes have a median of 58 incoming edges, against 224 for all tested nodes, and they lie off Japan and at the western edge of the data box, where 26 of the 198 lie within three cells of 120 E. Swell enters the box there from the Indian Ocean, and its sources outside the box are not in the network. Out-strength and PageRank on the reversed network share none of their top nodes. For the sinks the two measures agree better (41\% shared top nodes): PageRank collects at the nodes that lead nowhere, on the coast of Central America and in the Solomon Sea. We therefore use the strength to name sources and sinks.
 
 Betweenness finds no corridors. Its value at a node agrees with the mean of the neighbouring cells at a rank correlation of 0.31, against 1.00 for the out-strength, so it jumps from cell to cell and forms no regions. The network is dense and many chains of nearly the same cost join two nodes, so small differences in $q$ decide which single node carries a path. Between the network and the strict network the rank correlation of the betweenness is 0.62 and only 54\% of the top nodes are shared.
+
+\subsection{Null models} \label{sec:res-null}
+
+Table~\ref{tab:null} compares the network with the three null models. The random network and the configuration model are far from the network in every number, which was expected for a dense network on a map. The distance model is the comparison that counts.
+
+\begin{table}[!ht]
+\centering
+\caption{The network against the mean of 20 random networks per null model. The random networks vary by less than 1\% of their mean in every number, except the correlation in the random network, which scatters around 0. Every difference in the table is far outside chance.}
+\label{tab:null}
+\begin{tabular}{lrrrr}
+\hline
+ & Network & Random & Configuration & Distance \\
+\hline
+Reciprocity & 0.024 & 0.081 & 0.051 & 0.238 \\
+Clustering coefficient & 0.294 & 0.081 & 0.130 & 0.224 \\
+Edges towards the equator & 88.0\% & 50.0\% & 79.9\% & 63.6\% \\
+Edges towards the east & 83.6\% & 50.0\% & 64.0\% & 49.7\% \\
+Median edge length & 3,095 km & 6,811 km & 6,332 km & 3,150 km \\
+Correlation of out- and in-degree & $-0.16$ & $0.00$ & $-0.16$ & $0.66$ \\
+\hline
+\end{tabular}
+\end{table}
+
+Three results hold against the distance model. First, the direction of the edges is not geography. A network in which only the distance decides who is linked has a reciprocity of 0.238, ten times that of the network, because near nodes are linked in both directions. Second, the edges point towards the equator (88\% against 64\%) and towards the east (84\% against 50\%). Third, the negative correlation of out-degree and in-degree turns positive in the distance model, where a node with many near nodes sends to many and receives from many. That sources and sinks are different places is therefore a property of the swell and not of the map.
+
+The clustering is mostly geography. The distance model reaches a clustering coefficient of 0.224, 76\% of the value of the network, and 60\% in the strict network. The rest is more than distance explains, and it fits swell fronts that reach neighbouring cells together.
+
+\subsection{Swell basins} \label{sec:res-communities}
+
+The Louvain method divides the network into five communities with a modularity of 0.525 (Fig.~\ref{fig:communities}), and a sixth of ten nodes off north-western Australia. 77\% of the link measure lies inside the communities. They are compact regions: the western North Pacific with the western tropics (1), the south-east Pacific (2), the north-east Pacific (3), the central South Pacific (4), and the Tasman Sea with the Indian Ocean sector (5).
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.75\linewidth]{../results/10_communities}
+    \caption{Communities of the network by the Louvain method with the link measure as weight, the run with the largest modularity of ten seeds. Dark grey nodes have no links.}
+    \label{fig:communities}
+\end{figure}
+
+The basins are not closed, and the swell that crosses their borders has a direction (Table~\ref{tab:basins}). Basin 5 sends out 9.3 times the link measure that it receives, basin 1 2.8 times and basin 4 2.4 times. Basins 2 and 3, the eastern Pacific in both hemispheres, receive more than they send. The swell moves from west to east: basin 5 sends 25\% of its outgoing link measure to basin 4, basin 4 sends 27\% to basin 2, and basin 1 sends 19\% to basin 3. The central South Pacific also feeds the north-east Pacific with 13\%, the one flow across the equator that is larger than 10\%.
+
+\begin{table}[!ht]
+\centering
+\caption{The five swell basins. Kept inside is the share of the link measure of the outgoing edges of a basin that ends in the same basin.}
+\label{tab:basins}
+\begin{tabular}{llrrrr}
+\hline
+Basin & Region & Nodes & Area & Kept inside & Sent over received \\
+\hline
+1 & Western North Pacific and western tropics & 964 & 26\% & 76\% & 2.76 \\
+2 & South-east Pacific & 930 & 23\% & 88\% & 0.46 \\
+3 & North-east Pacific & 849 & 22\% & 86\% & 0.34 \\
+4 & Central South Pacific & 730 & 18\% & 58\% & 2.40 \\
+5 & Tasman Sea and Indian Ocean sector & 485 & 11\% & 72\% & 9.33 \\
+\hline
+\end{tabular}
+\end{table}
+
+The number of basins is stable and their borders are less so. All ten runs give five communities of 20 nodes or more, but two runs agree at an adjusted Rand index of 0.83 in the mean and 0.71 at the lowest. With relative weights the division stays the same (0.97). In the strict network it has six communities and agrees at 0.72, and without weights it has four and agrees at 0.80. At half the resolution three communities are left, at twice the resolution nine. The basins are therefore a description at one scale, and a node near a border may belong to either side.
+
+Most of the modularity is geography. Without weights the network reaches a modularity of 0.460. The configuration model reaches 0.038, so the degrees explain nothing of the division. The distance model reaches 0.376, 82\% of the network: a network in which only the distance decides also falls into compact regions. The basins of the swell network are sharper than that, but the evidence that they are more than regions on a map is the direction of the flow between them, not the modularity.
 
 \subsection{Feasibility study}
 
