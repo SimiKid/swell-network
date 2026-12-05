@@ -146,6 +146,32 @@ def test_clustering_of_a_random_network_is_near_its_density():
     assert M.clustering(s, t, n).mean() == pytest.approx(M.density(len(s), n), rel=0.05)
 
 
+# ---- path length -------------------------------------------------------------------------------
+
+def test_path_steps_along_a_chain():
+    s, t = edge_arrays([(0, 1), (1, 2), (2, 3)])
+    steps = M.path_steps(s, t, 4)
+    assert steps[0].tolist() == [0, 1, 2, 3]
+    assert np.isinf(steps[3, 0])                    # the chain runs one way only
+
+
+def test_path_steps_take_the_shortcut():
+    s, t = edge_arrays([(0, 1), (1, 2), (2, 3), (0, 3)])
+    assert M.path_steps(s, t, 4)[0, 3] == 1
+
+
+def test_path_steps_match_networkx():
+    n = 30
+    s, t = random_edges(n, 0.1, seed=8)
+    graph = nx.DiGraph()
+    graph.add_nodes_from(range(n))
+    graph.add_edges_from(zip(s.tolist(), t.tolist()))
+    steps = M.path_steps(s, t, n)
+    for i, lengths in nx.all_pairs_shortest_path_length(graph):
+        for j in range(n):
+            assert steps[i, j] == lengths.get(j, np.inf)
+
+
 # ---- relative weights --------------------------------------------------------------------------
 
 def test_relative_weight_divides_by_the_mean_of_the_distance_class():
