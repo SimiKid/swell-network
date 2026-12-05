@@ -251,7 +251,7 @@ def main():
     column = f"spreading_full_{THRESHOLD_FACTORS[0]:g}"
     for ax, values, title, cmap in (
             (axes[0], 100 * node_table[column].to_numpy() / n,
-             f"spreading ability, full network at {THRESHOLD_FACTORS[0]:g} x threshold (% of the nodes reached)",
+             f"spreading ability at {THRESHOLD_FACTORS[0]:g} x threshold (% of the nodes reached)",
              "viridis"),
             (axes[1], node_table.k_shell_full.to_numpy(), "k-shell, full network", "magma")):
         full = np.full(len(nodes), np.nan)
