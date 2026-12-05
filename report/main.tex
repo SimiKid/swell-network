@@ -8,7 +8,7 @@
 \newcommand{\pending}[1]{\textit{[Pending. #1]}}
 
 % STATUS OF THIS DRAFT, 2 December 2026
-% - Written after Milestone 5 (filters and network). Milestones 6 to 8 added on 5 December 2026.
+% - Written after Milestone 5 (filters and network). Milestones 6 to 9 added on 5 December 2026.
 % - Every number comes from results/02_mask_summary.md, results/03_buoy_summary.md,
 %   results/03_buoy_stations.csv, results/04_event_summary.md, results/05_link_summary.md,
 %   results/05b_null_check.md, results/06_network_summary.md, results/07_statistics_summary.md,
@@ -207,18 +207,15 @@ The analysis reads the network of step 6 and applies the methods of the course. 
 
 \paragraph{Source maps.} Step \texttt{pipeline/11\_source\_maps.py} answers the research question for four coasts: the north shore of Hawaii, California, central Chile and eastern Australia. A coast is the tested node nearest to a position off the coast, and its sources are the nodes with an edge to it. Only direct edges count, because swell is not sent out again at the nodes that it passes. A source is a cell upstream of the coast and not the centre of a storm: under an active storm most of the wave energy is wind sea, and an event marks swell that passes a cell. The sources are sorted by the compass sector in which they lie as seen from the coast. The footprint of a sector is the share of the ocean area within reach of the coast that is a source, where the reach is the distance that holds 95\% of the sources. A line through the origin is fitted to the distance of the sources against their travel time, and its slope is one swell speed for the coast.
 
-\pending{Milestones 9 to 11 are not started. The list states the plan.}
+\paragraph{Robustness.} Step \texttt{pipeline/12\_robustness.py} removes nodes and follows the largest connected component, in which two nodes are joined by a chain of edges in any direction. The nodes are removed in three orders: at random (the mean of 20 orders), the strongest sources first, and the nodes with the most neighbours first. The breakdown point is the removed share at which the largest component falls below 5\% of the nodes. The full network is too dense to break, so the test runs on a backbone: every node keeps its five strongest outgoing edges. The breakdown under random failure is compared with the Molloy--Reed prediction $f_c = 1 - 1/(\kappa - 1)$ with $\kappa = \langle k^2 \rangle / \langle k \rangle$, which uses the degrees alone, and with a shuffled backbone that has the same degrees and no geography. \pending{Citations for the Molloy--Reed criterion and the breakdown under random failure.} Removing a cell of the ocean has no physical counterpart, so this describes the structure of the network. One part has a direct reading: the share of the link measure of a coast that is left when its sources are removed shows how concentrated its supply is.
 
-\begin{itemize}
-\item Percolation and robustness. Removal of cells at random and as an attack on the strongest sources, compared with the Molloy--Reed prediction.
-\item Epidemic spreading. An SI process seeded at a storm region that spreads along the edges with their travel times.
-\item Social networks. The k-shell of every cell and its spreading ability, and a homophily measure for links within a hemisphere.
-\item Seasonal layers. Separate networks for northern winter and northern summer.
-\end{itemize}
+\paragraph{Spreading.} Step \texttt{pipeline/13\_spreading.py} applies three ideas from the chapters on epidemics and social networks. All three follow chains of edges, so they also describe the structure and not the swell. First, an SI process that moves along every edge in its travel time reaches a node at the time of the fastest chain of edges. For real swell paths no chain could beat the direct edge, which follows the great circle, so the share of the edges that a chain beats measures whether the travel times of the network add up. Second, the spreading ability of a node is the mean size of the SIR outbreak that it starts, when every edge passes the infection on with the same probability. One draw of open edges gives the outbreak of every start node at once, and 200 draws are averaged. The probability is set to 1.5 and 3 times the epidemic threshold $\langle k \rangle / \langle k_{\mathrm{in}} k_{\mathrm{out}} \rangle$ of a directed network. We test which property of a node predicts its spreading ability: the out-degree, the out-strength or the k-shell, the layer of the network in which the node lies when the directions are ignored. Third, homophily is measured with the assortativity coefficient of a grouping of the nodes, which is 0 for random mixing and 1 when no edge leaves its group. \pending{Citations for the epidemic threshold of directed networks, the k-shell as a predictor of spreading and the assortativity coefficient.}
+
+\pending{Milestone 11 is not started. Seasonal layers: separate networks for northern winter and northern summer.}
 
 \subsection{Methods from outside the course}
 
-The analysis uses methods of the course. The construction of the network does not: the link measure is event synchronisation \citep{Quiroga2002}, the significance test takes its chance values from time-shifted event series, and the filters are physics and geometry. Two planned steps also come from outside the course: a null model that preserves distance, and a backbone of the network for the robustness analysis \citep{Serrano2009}.
+The analysis uses methods of the course. The construction of the network does not: the link measure is event synchronisation \citep{Quiroga2002}, the significance test takes its chance values from time-shifted event series, and the filters are physics and geometry. Two steps of the analysis also come from outside the course: a null model that preserves distance, and a backbone of the network for the robustness analysis. Our backbone keeps the five strongest outgoing edges of every node. This is simpler than the disparity filter \citep{Serrano2009}, and it gives every node the same number of outgoing edges.
 
 \subsection{Validation (planned, Milestone 10)}
 
@@ -230,7 +227,7 @@ The buoys measure the total sea state. The comparison with ERA5 therefore uses t
 
 \section{Results}
 
-Results exist for the data, event, link and network steps and for the statistical properties, the centrality, the null models, the communities and the sources of four coasts. \pending{Results of Milestones 9 to 11.}
+Results exist for the data, event, link and network steps and for the statistical properties, the centrality, the null models, the communities, the sources of four coasts, the robustness and the spreading. \pending{Results of Milestones 10 and 11.}
 
 \subsection{Node set}
 
@@ -696,6 +693,77 @@ The sources stay inside the basins of Section~\ref{sec:res-communities}. Hawaii 
 The sources lie on a line of distance against travel time, as travelling swell does. In the strict network the line explains 93\% of the variation of the distance for Hawaii, 92\% for California and 98\% for Chile. Its slope is 1,226 to 1,271 km per day, the group speed of swell with a period of 18 to 19 s. The peak period measured at the same events has a median of 15.7 to 15.9 s, whose swell travels about 1,060 km per day. The network is thus 15\% to 19\% faster than the swell that carries most of the energy. We see two possible reasons and cannot separate them: the longest waves of a swell train travel fastest and arrive first, and storms that move towards the coast shorten the delay.
 
 Two results are negative. No coast has a source on the other side of the equator, although swell from the Southern Ocean is known to reach Hawaii and California in the northern summer (Section~\ref{sec:limits}). And eastern Australia has only 23 sources, all within one day and 1,428 km, of which 12 are in the strict network. Its map shows the swell of the southern Tasman Sea and nothing beyond.
+
+\subsection{Robustness} \label{sec:res-robustness}
+
+The full network holds together until 95\% of its nodes are removed, because a node has 636 neighbours in the mean. The backbone of five edges per node has 19,452 edges and 9.8 neighbours per node, and it breaks (Fig.~\ref{fig:removal}, Table~\ref{tab:robustness}). Under random failure it breaks when 78\% of the nodes are removed. Its degrees alone predict 89\% (Molloy--Reed), and the shuffled backbone with the same degrees breaks at 87\%. The real backbone is therefore more fragile than its degrees: its edges join near nodes, so removing nodes cuts the map into pieces.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/12_removal_curves}
+    \caption{Size of the largest connected component while nodes are removed, for the backbones and the three orders of removal.}
+    \label{fig:removal}
+\end{figure}
+
+\begin{table}[!ht]
+\centering
+\caption{Share of the nodes that must be removed until the largest component falls below 5\% of the nodes. Backbone of $k$ strongest outgoing edges per node.}
+\label{tab:robustness}
+\begin{tabular}{lrrrrr}
+\hline
+Network & Random & Molloy--Reed & Shuffled & Attack on sources & Attack on hubs \\
+\hline
+Backbone, $k = 3$ & 69\% & 82\% & 80\% & 91\% & 54\% \\
+Backbone, $k = 5$ & 78\% & 89\% & 87\% & 91\% & 70\% \\
+Backbone, $k = 10$ & 87\% & 95\% & 92\% & 92\% & 85\% \\
+Backbone, $k = 20$ & 92\% & 97\% & 95\% & 94\% & 91\% \\
+Strict backbone, $k = 5$ & 78\% & 89\% & 87\% & 91\% & 70\% \\
+Full network & 95\% & 100\% & & 94\% & 93\% \\
+\hline
+\end{tabular}
+\end{table}
+
+The attack on the strongest sources breaks the backbone at 91\%, later than random failure. The strongest sources lie together in the Southern Ocean (Section~\ref{sec:res-centrality}). Removing them takes one region off the map and leaves the rest in one piece, where random removal makes holes everywhere. The attack on the hubs of the backbone works best and still needs 70\% of the nodes. The network has no small set of nodes that holds it together, in line with its degree distribution without a heavy tail (Section~\ref{sec:res-stats}). The strict backbone gives the same numbers.
+
+The supply of the coasts is equally spread. The strongest 10\% of the sources of a coast hold 25\% of its link measure at Hawaii, 24\% at California, 23\% at Chile and 16\% at eastern Australia. A coast loses half of its supply only when 65 (Hawaii), 77 (California) or 115 (Chile) of its strongest sources are removed. No coast depends on a few cells.
+
+\subsection{Spreading, best spreaders and homophily} \label{sec:res-spreading}
+
+\paragraph{Travel times do not add up.} For 85\% of the edges a chain of other edges is faster than the edge itself, and for 99\% of the edges with a travel time of two days or more (Fig.~\ref{fig:chains}). The median gain is 18 hours, or 28\% of the travel time. The strict network gives 88\%. Edges of 12 hours or less are not the cause: without them a chain still beats 65\% of the edges. The reason is the width of the speed filter, which allows 674 to 1,686 km per day. A chain of fast edges beats a slow direct edge. An SI process on the travel times would thus arrive earlier than any swell. This is why the source maps use direct edges only, and why shortest paths are not read as swell paths.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.7\linewidth]{../results/13_chain_shortcuts}
+    \caption{Travel time of every edge against the fastest chain of edges between the same two nodes. Below the line a chain beats the direct edge.}
+    \label{fig:chains}
+\end{figure}
+
+\paragraph{Best spreaders.} In the full network the out-degree predicts the spreading ability of a node best, with a rank correlation of 0.87 at 1.5 times the threshold and 0.79 at 3 times (Table~\ref{tab:spreaders}). On the backbone, where every node has at most five outgoing edges, the out-strength is best (0.54 and 0.51). The k-shell is the worst predictor in all four cases and is negatively related on the backbone. It ignores the direction of the edges: its rank correlation with the in-degree is 0.65, so a node can lie in the core because it receives from many nodes, and such a node passes little on. The best spreaders are the sources of Section~\ref{sec:res-centrality}, in the Southern Ocean and off Japan (Fig.~\ref{fig:spreading}), and the core lies in the eastern Pacific, from the tropics to the south-east. The known result that the k-shell finds the best spreaders does not carry over to this directed network.
+
+\begin{table}[!ht]
+\centering
+\caption{Rank correlation of the spreading ability of a node with three of its properties. The probability per edge is a multiple of the epidemic threshold, which is 0.0039 for the full network and 0.207 for the backbone.}
+\label{tab:spreaders}
+\begin{tabular}{llrrrr}
+\hline
+Network & Probability & Mean outbreak & Out-degree & k-shell & Out-strength \\
+\hline
+Full network & 1.5 $\times$ threshold & 0.4\% & 0.87 & 0.20 & 0.79 \\
+Full network & 3 $\times$ threshold & 4.5\% & 0.79 & 0.07 & 0.69 \\
+Backbone, $k = 5$ & 1.5 $\times$ threshold & 2.0\% & 0.23 & $-0.19$ & 0.54 \\
+Backbone, $k = 5$ & 3 $\times$ threshold & 18.9\% & 0.22 & $-0.29$ & 0.51 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/13_spreading_ability}
+    \caption{Left: spreading ability, the mean share of the nodes that an SIR outbreak from each node reaches in the full network at 1.5 times the threshold. Right: k-shell of each node in the full network.}
+    \label{fig:spreading}
+\end{figure}
+
+\paragraph{Homophily.} Of all edges, 79.1\% stay within their hemisphere (assortativity 0.57) and 53.8\% within their latitude band (0.36). Both values lie below those of the distance model, 86.9\% and 66.7\%. Position alone would keep more edges inside a hemisphere than the network does, because the edges of the network point towards the equator (Section~\ref{sec:res-null}) and so leave their band. The equator is no border in this network. For the swell basins the order is reversed: 68.9\% of the edges stay inside a basin, against 51.5\% in the distance model.
 
 \subsection{Feasibility study}
 
