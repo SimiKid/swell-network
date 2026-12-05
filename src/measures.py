@@ -31,6 +31,8 @@ Two properties of this network shape how the numbers must be read:
    comparable across distances.
 """
 import numpy as np
+from scipy import sparse
+from scipy.sparse.csgraph import shortest_path
 
 from src.geo import EARTH_RADIUS_KM
 
@@ -172,6 +174,22 @@ def clustering(sources, targets, n_nodes):
     possible = total * (total - 1) - 2 * both
     with np.errstate(invalid="ignore", divide="ignore"):
         return np.where(possible > 0, triangles / possible, 0.0)
+
+
+def path_steps(sources, targets, n_nodes):
+    """
+    Number of edges on the shortest path between every ordered pair of nodes.
+
+    Every edge counts as one step, whatever its weight. Entry [i, j] is the
+    smallest number of edges that lead from node i to node j, and infinity
+    when no chain of edges leads there. The diagonal is 0.
+
+    Read the result as a property of the network and not of the swell: swell
+    is not sent out again at the nodes that it passes, so a chain of edges is
+    not a route of swell.
+    """
+    graph = sparse.csr_matrix((np.ones(len(sources)), (sources, targets)), shape=(n_nodes, n_nodes))
+    return shortest_path(graph, directed=True, unweighted=True)
 
 
 def relative_weights(distance_km, weights, bin_km=DISTANCE_BIN_KM):
