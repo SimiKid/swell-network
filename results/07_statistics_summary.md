@@ -74,6 +74,17 @@ In a random network both values equal the density.
 - Reciprocity below the density means fewer two-way pairs than chance gives: the edges have a direction, as travelling swell has.
 - Clustering far above the density means that the neighbours of a node are linked to each other. In a network on a map this is expected, because neighbours are near each other. Whether it is more than geography is a question for the null model that keeps the distances (Milestone 7).
 
+## Path length
+
+Smallest number of edges between two tested nodes, over all ordered pairs. This is a property of the network and not of the swell: swell is not sent out again at the nodes that it passes, so a chain of edges is not a route of swell.
+
+|  | network | strict network |
+|---|---|---|
+| Pairs joined by a chain of edges | 86.5% | 84.0% |
+| Mean number of edges, joined pairs | 3.31 | 4.31 |
+| Pairs joined by one or two edges | 24.1% | 17.5% |
+| Longest shortest path | 11 edges | 17 edges |
+
 ## Link length
 
 |  | network | strict network |

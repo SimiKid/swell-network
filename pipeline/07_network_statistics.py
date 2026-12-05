@@ -23,14 +23,14 @@ Usage, from the repository root:
   python pipeline/07_network_statistics.py
 
 Writes:
-  results/07_statistics_summary.md     counts, degrees, reciprocity, clustering, link length, q by distance
+  results/07_statistics_summary.md     counts, degrees, reciprocity, clustering, path and link length, q by distance
   results/07_node_measures.csv         one row per node with its measures in both networks
   results/07_degree_distribution.png   share of nodes with at least k edges, against a random network
   results/07_link_length.png           lengths of the edges and the link measure by distance
   results/07_strength.png              maps of the outgoing and incoming strength
   results/07_clustering.png            maps of the clustering coefficient and of the mean edge length
 
-Needs step 6. Runs for about 10 seconds and needs about 1 GB of memory.
+Needs step 6. Runs for about 10 seconds and needs about 2 GB of memory.
 """
 import sys
 from pathlib import Path
@@ -87,6 +87,17 @@ def main():
     area = M.cell_area_km2(lat)
     band = latitude_band(lat)
     tables = {name: describe(e, nodes, area) for name, e in networks.items()}
+
+    idx = np.flatnonzero(tested)
+    compact = np.full(n, -1)
+    compact[idx] = np.arange(n_tested)
+    paths = {}
+    for name, e in networks.items():
+        steps = M.path_steps(compact[e.source.to_numpy()], compact[e.target.to_numpy()], n_tested)
+        steps = steps[~np.eye(n_tested, dtype=bool)]
+        joined = np.isfinite(steps)
+        paths[name] = {"joined": joined.mean(), "mean": steps[joined].mean(), "two": (steps <= 2).mean(),
+                       "longest": steps[joined].max()}
 
     def row(label, values):
         return f"| {label} | " + " | ".join(values) + " |"
@@ -200,6 +211,19 @@ def main():
         "- Clustering far above the density means that the neighbours of a node are linked to each other. In "
         "a network on a map this is expected, because neighbours are near each other. Whether it is more than "
         "geography is a question for the null model that keeps the distances (Milestone 7).",
+        "",
+        "## Path length",
+        "",
+        "Smallest number of edges between two tested nodes, over all ordered pairs. This is a property of the "
+        "network and not of the swell: swell is not sent out again at the nodes that it passes, so a chain of "
+        "edges is not a route of swell.",
+        "",
+        row("", list(networks)),
+        "|---|---|---|",
+        row("Pairs joined by a chain of edges", per_network(lambda name, e, tb: f"{100 * paths[name]['joined']:.1f}%")),
+        row("Mean number of edges, joined pairs", per_network(lambda name, e, tb: f"{paths[name]['mean']:.2f}")),
+        row("Pairs joined by one or two edges", per_network(lambda name, e, tb: f"{100 * paths[name]['two']:.1f}%")),
+        row("Longest shortest path", per_network(lambda name, e, tb: f"{paths[name]['longest']:.0f} edges")),
         "",
         "## Link length",
         "",
