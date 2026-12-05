@@ -8,12 +8,12 @@
 \newcommand{\pending}[1]{\textit{[Pending. #1]}}
 
 % STATUS OF THIS DRAFT, 2 December 2026
-% - Written after Milestone 5 (filters and network). Milestones 6 and 7 added on 5 December 2026.
+% - Written after Milestone 5 (filters and network). Milestones 6 to 8 added on 5 December 2026.
 % - Every number comes from results/02_mask_summary.md, results/03_buoy_summary.md,
 %   results/03_buoy_stations.csv, results/04_event_summary.md, results/05_link_summary.md,
 %   results/05b_null_check.md, results/06_network_summary.md, results/07_statistics_summary.md,
 %   results/08_centrality_summary.md, results/09_null_model_summary.md,
-%   results/10_community_summary.md or feasibility/README.md.
+%   results/10_community_summary.md, results/11_source_summary.md or feasibility/README.md.
 %   Rerun the steps and update the numbers if the code changes.
 % - Target length of the final report is 7,000 to 8,500 words. The built PDF of this draft
 %   has about 10,340 (pdftotext main.pdf - | wc -w, which counts tables, captions and
@@ -205,7 +205,9 @@ The analysis reads the network of step 6 and applies the methods of the course. 
 
 \paragraph{Communities.} Step \texttt{pipeline/10\_communities.py} divides the tested nodes into communities with the Louvain method, which searches the division with the largest modularity $Q$. We use the modularity for directed networks with $q$ as weight. \pending{Citations for the Louvain method, the directed modularity and the adjusted Rand index.} The method visits the nodes in a random order, so it is run from ten fixed seeds, and the run with the largest $Q$ is reported. Two divisions are compared with the adjusted Rand index, which is 1 for identical divisions and about 0 for unrelated ones. The division is repeated on the strict network, with relative weights, without weights and at two other resolutions, and its modularity is compared with that of the null models.
 
-\pending{Milestones 8 to 11 are not started. The list states the plan.}
+\paragraph{Source maps.} Step \texttt{pipeline/11\_source\_maps.py} answers the research question for four coasts: the north shore of Hawaii, California, central Chile and eastern Australia. A coast is the tested node nearest to a position off the coast, and its sources are the nodes with an edge to it. Only direct edges count, because swell is not sent out again at the nodes that it passes. A source is a cell upstream of the coast and not the centre of a storm: under an active storm most of the wave energy is wind sea, and an event marks swell that passes a cell. The sources are sorted by the compass sector in which they lie as seen from the coast. The footprint of a sector is the share of the ocean area within reach of the coast that is a source, where the reach is the distance that holds 95\% of the sources. A line through the origin is fitted to the distance of the sources against their travel time, and its slope is one swell speed for the coast.
+
+\pending{Milestones 9 to 11 are not started. The list states the plan.}
 
 \begin{itemize}
 \item Percolation and robustness. Removal of cells at random and as an attack on the strongest sources, compared with the Molloy--Reed prediction.
@@ -228,7 +230,7 @@ The buoys measure the total sea state. The comparison with ERA5 therefore uses t
 
 \section{Results}
 
-Results exist for the data, event, link and network steps and for the statistical properties, the centrality, the null models and the communities of the network. \pending{Results of Milestones 8 to 11.}
+Results exist for the data, event, link and network steps and for the statistical properties, the centrality, the null models, the communities and the sources of four coasts. \pending{Results of Milestones 9 to 11.}
 
 \subsection{Node set}
 
@@ -661,6 +663,39 @@ Basin & Region & Nodes & Area & Kept inside & Sent over received \\
 The number of basins is stable and their borders are less so. All ten runs give five communities of 20 nodes or more, but two runs agree at an adjusted Rand index of 0.83 in the mean and 0.71 at the lowest. With relative weights the division stays the same (0.97). In the strict network it has six communities and agrees at 0.72, and without weights it has four and agrees at 0.80. At half the resolution three communities are left, at twice the resolution nine. The basins are therefore a description at one scale, and a node near a border may belong to either side.
 
 Most of the modularity is geography. Without weights the network reaches a modularity of 0.460. The configuration model reaches 0.038, so the degrees explain nothing of the division. The distance model reaches 0.376, 82\% of the network: a network in which only the distance decides also falls into compact regions. The basins of the swell network are sharper than that, but the evidence that they are more than regions on a map is the direction of the flow between them, not the modularity.
+
+\subsection{Sources of four coasts} \label{sec:res-sources}
+
+Every coast is fed from one side (Fig.~\ref{fig:source-maps}, Table~\ref{tab:sources}). The north shore of Hawaii has 247 sources, 58\% of them to the north-west and 30\% to the north. California has 275, to the north-west and the west. Central Chile has 405, 69\% of them to the south-west. In the main sector almost every cell within reach is a source: the footprint is 95\% for Hawaii, 83\% for California and 98\% for Chile, and it is 0\% in the sectors on the far side. The sources are therefore not simply the nearest cells. They are the cells from which the swell of the storm belts runs towards the coast.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/11_source_maps}
+    \caption{Sources of four coasts (red star). Left: link measure $q$ of the edge from each source to the coast. Right: travel time in days. Hatched sources fail the period check and are not in the strict network.}
+    \label{fig:source-maps}
+\end{figure}
+
+\begin{table}[!ht]
+\centering
+\caption{Sources of four coasts. The fitted speed is the slope of distance against travel time in the strict network, and the ratio compares it with the group speed of the median peak period measured at the same events.}
+\label{tab:sources}
+\begin{tabular}{lrrrrrr}
+\hline
+Coast & Sources & Strict & Area (million km$^2$) & Median travel time & Fitted speed & Ratio \\
+\hline
+Hawaii (north shore) & 247 & 201 & 9.71 & 2.00 days & 1,231 km/day & 1.15 \\
+California & 275 & 200 & 10.02 & 1.75 days & 1,226 km/day & 1.16 \\
+Central Chile & 405 & 343 & 13.43 & 2.25 days & 1,271 km/day & 1.19 \\
+Eastern Australia & 23 & 12 & 0.86 & 0.50 days & 1,293 km/day & 1.50 \\
+\hline
+\end{tabular}
+\end{table}
+
+The sources stay inside the basins of Section~\ref{sec:res-communities}. Hawaii lies in the north-east Pacific basin and takes 69\% of its link measure from it and 31\% from the western North Pacific. California and Chile take all of theirs from their own basin. All sources of Hawaii lie within 4 days, all but one of the 275 of California, and 97\% of those of Chile.
+
+The sources lie on a line of distance against travel time, as travelling swell does. In the strict network the line explains 93\% of the variation of the distance for Hawaii, 92\% for California and 98\% for Chile. Its slope is 1,226 to 1,271 km per day, the group speed of swell with a period of 18 to 19 s. The peak period measured at the same events has a median of 15.7 to 15.9 s, whose swell travels about 1,060 km per day. The network is thus 15\% to 19\% faster than the swell that carries most of the energy. We see two possible reasons and cannot separate them: the longest waves of a swell train travel fastest and arrive first, and storms that move towards the coast shorten the delay.
+
+Two results are negative. No coast has a source on the other side of the equator, although swell from the Southern Ocean is known to reach Hawaii and California in the northern summer (Section~\ref{sec:limits}). And eastern Australia has only 23 sources, all within one day and 1,428 km, of which 12 are in the strict network. Its map shows the swell of the southern Tasman Sea and nothing beyond.
 
 \subsection{Feasibility study}
 
