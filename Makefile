@@ -7,7 +7,7 @@
 PYTHON ?= .venv/bin/python
 
 .PHONY: help venv lock hooks test lint check masks buoys events links network null-check pipeline \
-	derived-check far-sources
+	derived-check far-sources statistics centrality analysis
 
 help:  ## list the targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -46,6 +46,16 @@ links:  ## step 05: links and their significance (the long step)
 
 network:  ## step 06: filters and network
 	$(PYTHON) pipeline/06_filter_network.py
+
+statistics:  ## step 07: statistical properties of the network
+	$(PYTHON) pipeline/07_network_statistics.py
+
+centrality:  ## step 08: sources, sinks and corridors
+	$(PYTHON) pipeline/08_centrality.py
+
+analysis:  ## the analysis steps from 07 on, in order; they need the network of step 06
+	$(PYTHON) pipeline/07_network_statistics.py
+	$(PYTHON) pipeline/08_centrality.py
 
 null-check:  ## step 05b, optional: the chance model with shifts inside the year
 	$(PYTHON) pipeline/05b_check_null.py
