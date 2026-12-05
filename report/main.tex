@@ -8,7 +8,7 @@
 \newcommand{\pending}[1]{\textit{[Pending. #1]}}
 
 % STATUS OF THIS DRAFT, 2 December 2026
-% - Written after Milestone 5 (filters and network). Milestones 6 to 9 added on 5 December 2026.
+% - Written after Milestone 5 (filters and network). Milestones 6 to 10 added on 5 December 2026.
 % - Every number comes from results/02_mask_summary.md, results/03_buoy_summary.md,
 %   results/03_buoy_stations.csv, results/04_event_summary.md, results/05_link_summary.md,
 %   results/05b_null_check.md, results/06_network_summary.md, results/07_statistics_summary.md,
@@ -115,7 +115,7 @@ Step \texttt{pipeline/03\_clean\_buoys.py} reads all buoy files. The files come 
 
 The kept rows are assigned to the nearest full hour and averaged per hour. This handles the reporting minute, which changed several times between 2005 and 2025. The result is one hourly grid of 13 stations by 184,080 hours. For each buoy the nearest node is stored.
 
-\subsection{Quality flag for two neighbouring buoys}
+\subsection{Quality flag for two neighbouring buoys} \label{sec:flag}
 
 Stations 51001 and 51101 lie 15 km apart north-west of Hawaii and map to the same node. They should measure the same waves. In some periods they disagree. For each day $d$ we compute the relative difference
 \begin{equation} \label{eq:reldiff}
@@ -217,17 +217,21 @@ The analysis reads the network of step 6 and applies the methods of the course. 
 
 The analysis uses methods of the course. The construction of the network does not: the link measure is event synchronisation \citep{Quiroga2002}, the significance test takes its chance values from time-shifted event series, and the filters are physics and geometry. Two steps of the analysis also come from outside the course: a null model that preserves distance, and a backbone of the network for the robustness analysis. Our backbone keeps the five strongest outgoing edges of every node. This is simpler than the disparity filter \citep{Serrano2009}, and it gives every node the same number of outgoing edges.
 
-\subsection{Validation (planned, Milestone 10)}
+\subsection{Validation} \label{sec:validation}
 
-\pending{Not started.}
+The validation follows the three steps from the course, after a verification of the code. Step \texttt{pipeline/14\_validation.py} holds the parts that need data.
 
-The validation follows the three steps from the course. Face validation compares the network with swell theory. Empirical input validation compares ERA5 with the buoys. Empirical output validation compares the source maps with published source regions. The code is verified with test cases, such as simulated data with a known swell speed.
+\paragraph{Verification of the code.} Swell is simulated at a row of five nodes up to 6,000 km from a source. Eighty storms in four years start at random times, and their swell reaches every node at a fixed speed and raises the swell height there for three time steps. The event rule and the link scan of the project run on this field, and the travel times that they find are compared with distance divided by speed. The automated tests repeat the simulation and check every method on small cases with a known answer.
 
-The buoys measure the total sea state. The comparison with ERA5 therefore uses the total wave height and the peak period, and it covers 2005 to 2024, because the file for 2025 does not hold these variables. \pending{Decision of the group on these variables, and on whether station 51001 is kept with the flag or dropped.}
+\paragraph{Face validation.} The network is compared with what linear wave theory and the swell climate predict: the speed of the edges, the direction of the swell against the bearing to the source, the flow from the storm belts towards the equator, and the source regions of the coasts.
+
+\paragraph{Input validation.} ERA5 is a model and the buoys measure. The buoys measure the total sea state, so the total wave height and the peak period of ERA5 at the node of a buoy are compared with the significant wave height and the dominant period of the buoy. A buoy value is the mean of the six hours around an ERA5 time step. The comparison covers 2005 to 2024, because the file for 2025 does not hold these variables, and it uses one station per node without the hours that carry the quality flag (Section~\ref{sec:flag}). We report the bias, the root mean square error, the scatter index (the error divided by the mean of the buoy) and the correlation. The events are checked in the same way: for every event at the node of a buoy, we take the rank of the wave height that the buoy measured at that time step among all buoy values of the same calendar month. Unrelated events would have a median rank of 50.
+
+\paragraph{Output validation.} An edge between the nodes of two buoys says that swell reaches the second buoy after the first, with the travel time of the edge. The buoy records give an independent estimate. The wave height of the target buoy is correlated with that of the source buoy at every delay from $-14$ to 14 days, after the mean of the calendar month is removed, and the delay with the largest correlation is the travel time that the buoys give. No ERA5 data enter it. The source maps are also compared with published source regions. \pending{Decision of the group on whether station 51001 is kept with the flag or dropped.}
 
 \section{Results}
 
-Results exist for the data, event, link and network steps and for the statistical properties, the centrality, the null models, the communities, the sources of four coasts, the robustness and the spreading. \pending{Results of Milestones 10 and 11.}
+Results exist for the data, event, link and network steps and for the statistical properties, the centrality, the null models, the communities, the sources of four coasts, the robustness, the spreading and the validation. \pending{Results of Milestone 11.}
 
 \subsection{Node set}
 
@@ -764,6 +768,49 @@ Backbone, $k = 5$ & 3 $\times$ threshold & 18.9\% & 0.22 & $-0.29$ & 0.51 \\
 \end{figure}
 
 \paragraph{Homophily.} Of all edges, 79.1\% stay within their hemisphere (assortativity 0.57) and 53.8\% within their latitude band (0.36). Both values lie below those of the distance model, 86.9\% and 66.7\%. Position alone would keep more edges inside a hemisphere than the network does, because the edges of the network point towards the equator (Section~\ref{sec:res-null}) and so leave their band. The equator is no border in this network. For the swell basins the order is reversed: 68.9\% of the edges stay inside a basin, against 51.5\% in the distance model.
+
+\subsection{Validation} \label{sec:res-validation}
+
+\paragraph{Code.} On the simulated swell the code finds 1,196 of the 1,200 events and every travel time within 3.4 hours, less than one time step (Table~\ref{tab:simulation}). The four missed events show the rule at work: they fall into months in which swell fills more than 5\% of the time steps, so the smallest storm stays below the 95th percentile of its month. Against the direction of the swell the link measure stays at 0.20.
+
+\begin{table}[!ht]
+\centering
+\caption{Verification on simulated swell. The fitted speed is the slope of distance against the travel times that the link scan finds.}
+\label{tab:simulation}
+\begin{tabular}{rrrrr}
+\hline
+Speed (km/day) & Events found & Largest error & Fitted speed (km/day) & Smallest $q$ \\
+\hline
+800 & 400 of 400 & 3.0 h & 800 & 1.00 \\
+1,100 & 400 of 400 & 3.3 h & 1,092 & 1.00 \\
+1,400 & 396 of 400 & 3.4 h & 1,426 & 0.99 \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Face validation.} The network behaves as swell theory predicts in four respects. The median speed of the edges is 1,249 km per day, inside the range of the group speed of swell (Section~\ref{sec:res-network}). The swell at the target comes from the direction of the source for 78\% of the significant links. Of the edges, 88\% point towards the equator, against 64\% in the distance model (Section~\ref{sec:res-null}), and the strongest sources lie in the storm belt of the Southern Ocean. And the sources of a coast lie on a line of distance against travel time (Section~\ref{sec:res-sources}). The network fails in one respect: the far sources of Hawaii and California in the Southern Ocean are missing (Section~\ref{sec:limits}). \pending{Comparison with published source regions, with citations.}
+
+\paragraph{ERA5 against the buoys.} Over 265,309 time steps at 12 stations, the wave height of ERA5 has a correlation of 0.968 with the buoys, a bias of $-0.03$ m and an error of 0.31 m, which is 12\% of the mean of 2.47 m (Fig.~\ref{fig:era5-buoys}). Per station the correlation is 0.921 to 0.977 and the bias $-0.15$ to $+0.08$ m, although the centre of a node lies up to 112 km from its buoy. At the highest 5\% of the buoy values, above 4.8 m, ERA5 is 0.43 m or 7\% too low. The events use a percentile at every node and not a height in metres, so this bias moves the threshold with the data. The peak period agrees less well (correlation 0.80, error 1.8 s). It is the period of the highest peak of the spectrum and jumps between wind sea and swell when the two are of similar size.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/14_era5_buoys}
+    \caption{ERA5 at the node of a buoy against the buoy, all 12 stations, 2005 to 2024. Left: total wave height. Right: peak period.}
+    \label{fig:era5-buoys}
+\end{figure}
+
+\paragraph{Events against the buoys.} The nodes of the 12 buoys have 3,088 events at time steps with a buoy value. At 80\% of them the buoy measured a wave height at rank 90 or above of its calendar month, where 10\% would be chance, and the median rank per station is 93 to 97. The dominant period of the buoys at the events has a median of 12.5 to 14.9 s. The events of ERA5 are large long-period waves in the measurements as well.
+
+\paragraph{Edges against the buoys.} Twenty-eight edges of the network join the nodes of two buoys, over distances of 481 to 4,192 km. For all 28 the target buoy follows the source buoy, as the edge says (Fig.~\ref{fig:buoy-edges}). For 26 the delay between the buoys lies within 12 hours of the travel time of the edge, and the two are correlated with 0.78 over the edges. The two exceptions are edges of more than 3,500 km from the Gulf of Alaska to Hawaii, where the buoys give 18 hours and the edges 54 and 72 hours. The buoys give the longer delay for 19 edges and the shorter for 2, with a median difference of 6 hours. This agrees with Section~\ref{sec:res-sources}: the travel times of the network are somewhat shorter than those of the swell that carries most of the energy. The 38 pairs of buoys without an edge have a largest correlation of 0.14 in the median, against 0.37 for the pairs with an edge.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.6\linewidth]{../results/14_buoy_edges}
+    \caption{Travel time of the 28 edges between the nodes of two buoys against the delay of the largest correlation between the two buoy records. Colour: distance.}
+    \label{fig:buoy-edges}
+\end{figure}
+
+This check has two limits. The delay between two buoys comes from the total wave height, and a storm that moves from one buoy to the next raises it at both. The buoys therefore confirm the direction and the delay of the edges, but they do not separate swell from moving storms (Section~\ref{sec:limits}). And all buoys lie in the North Pacific between 17 N and 57 N, so the edges of the Southern Ocean and of the tropics are not validated.
 
 \subsection{Feasibility study}
 
