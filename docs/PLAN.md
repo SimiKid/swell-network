@@ -43,8 +43,18 @@ The research question is answered with source maps: for a few surf coasts, which
 ## Extensions beyond class
 
 - **Spatial null model (recommended):** nearby cells link trivially. A null model that preserves distance shows which structure is more than geography.
-- **Seasonal layers (recommended):** separate networks for northern winter and summer. Hawaii should switch from North Pacific to Southern Ocean sources.
-- **Optional:** flow-based communities (Infomap) vs modularity, or El Niño vs La Niña years.
+- **Networks per time slice (proposed on 5 December 2026, not agreed):** a wider version of the seasonal layers. It follows the advice from the check-in with the teaching assistant to use several networks and a time series approach.
+  - **Idea:** the network of steps 4 to 6 stays the fixed set of edges. For each time slice only the weight of every edge is counted again, from the events of that slice: the link measure q with the same window and travel time. An edge then has one weight per slice, and a node has one source strength per slice.
+  - **Slices by season:** northern winter against northern summer.
+  - **Slices by climate state:** El Niño, neutral and La Niña years. The events per year are highest in 2010, 2015 and 2016 (`results/04_event_summary.md`). Whether this is El Niño is the question to test, not a result.
+  - **Slices by year:** 21 values per coast, shown as a time series of the supply to that coast. Descriptive only, because one year holds few events per edge.
+  - **Why fixed edges and not one network per slice:** the significance test needs many events per pair, and a year has about 1/21 of them. Networks built per year would differ mostly by noise. With the same edges in every slice, a change in a measure is a change in the swell and not in which links passed a threshold. A new count on the existing edges also takes minutes, where a link scan with its 20 shifted scans takes about 20 minutes per slice.
+  - **Test for the differences:** shuffle the labels of the years (which years count as El Niño) many times with a fixed seed, and compare the real difference with the shuffled ones. Any two groups of years differ somewhat, so a difference without this test shows nothing. For the seasons the test shuffles which years supply the winter and which the summer events.
+  - **Climate state from outside:** the El Niño years come from a published index and not from our own event counts, otherwise the result is circular. Index and source are open.
+  - **Limit:** the slices keep the same events, so they do not recover the missing far sources. Hawaii is not expected to gain Southern Ocean sources in summer. A shift of the sources within the North Pacific would still be a result.
+  - **Slices on the far sources (proposed on 7 December 2026, not agreed):** the same slices on the far-source extension below. Its sources of each coast stay fixed, and their link measure is counted again per slice from the arrival events on the wave period. This can test whether Hawaii and California get more of their long-period swell from the Southern Ocean in the northern summer, which the slices of the network cannot. It covers 2005 to 2024, because the file of 2025 has no peak period. Its sources are candidates and not edges, as long as the extension has no direction filter.
+  - **Sources:** every reference for this part (the index, temporal networks, climate networks under El Niño) is checked against the publisher by a separate review before it enters `report/thesis.bib`.
+- **Optional:** flow-based communities (Infomap) vs modularity.
 - **Far sources from the wave period (built as a proposal, not agreed):** `pipeline/ext_far_sources.py` defines arrival events on the peak wave period at five coasts and looks for their sources with the link measure and the year-shift test of step 5. It finds sources south of the equator for the south side of Hawaii (508 of 855) and for California (532 of 987), where the network has none. It has no direction filter, so its sources are candidates and not edges, and it does not change the network. The group and the teaching assistants have to agree before the report uses it. Result and limits: `results/ext_far_sources.md`.
 
 ## Methods outside the course
@@ -55,7 +65,7 @@ The course asks us to say which methods are not course material. The analysis ta
 - **Significance test:** chance values from time-shifted event series (whole-year shifts), thresholds per group of similar pairs, the check on held-out shifts and the second chance model with shifts inside the year (`pipeline/05b_check_null.py`).
 - **False discovery rate** (Benjamini and Hochberg 1995): mentioned as the stricter alternative, not applied.
 - **Filters:** group speed of deep-water waves, great-circle paths over the land mask, circular mean of directions. Physics and geometry, not network methods.
-- **Planned for the analysis:** the distance-preserving null model and the thinning to a backbone (strongest k edges per node, or the disparity filter of Serrano et al. 2009). Infomap, if the optional extension is done.
+- **Planned for the analysis:** the distance-preserving null model and the thinning to a backbone (strongest k edges per node, or the disparity filter of Serrano et al. 2009). Infomap, if the optional extension is done. If the networks per time slice are done: the edge weights per slice and the test with shuffled year labels.
 
 ## Milestones
 
@@ -69,7 +79,7 @@ The course asks us to say which methods are not course material. The analysis ta
 - **Milestone 8:** Source maps for the target coasts done
 - **Milestone 9:** Robustness, spreading simulation and best spreaders done
 - **Milestone 10:** Validation done
-- **Milestone 11:** Seasonal layers done
+- **Milestone 11:** Seasonal layers done. If the group agrees to the networks per time slice (see Extensions beyond class): slices by season, climate state and year done, for the network and for the far sources
 - **Milestone 12:** Analysis frozen
 - **Milestone 13:** Report and slides complete
 - **Milestone 14:** Clean-clone rerun passed
