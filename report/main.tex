@@ -351,9 +351,45 @@ Chance does not explain the candidates. On held-out year shifts a target has 4.5
 
 Our reading is that the two definitions answer two questions. The height shows who sends the largest swell of a coast, and these sources are near. The period shows who sends the swell that has travelled far. The reading has limits. Without a direction filter a candidate is not an edge. The north side of Hawaii has only one candidate across the equator, and we did not test why it differs from the south side.
 
-\subsection{Change over time} \label{sec:res-time}
+\subsection{The far supply follows the season} \label{sec:res-time}
 
-\pending{Not computed. This section will show whether the sources of a coast shift between northern winter and summer and between El Ni\~no and La Ni\~na years, for the network and for the candidates of Section~\ref{sec:res-period}. The slices of the network keep the same events, so they are not expected to bring Southern Ocean sources to Hawaii. The slices of the candidates can test this. The events per year are highest in 2016, 2010 and 2015. Whether this is El Ni\~no is the question to test and not a result.}
+\paragraph{Season.} The coasts of the northern hemisphere have most of their events in winter. Hawaii has 16.6 events per year at the rate of October to March and 6.4 at the rate of April to September, and California has 19.9 and 10.9 (adjusted p of 0.003 and 0.005). The sources of the network hardly move. No change in their supply, distance or bearing passes the test at any of the four coasts.
+
+The candidate sources of Section~\ref{sec:res-period} do move (Fig.~\ref{fig:far-slices}, Table~\ref{tab:far-slices}). At the south side of Hawaii, 70\% of the supply by period comes from across the equator from April to September and 29\% from October to March. At California it is 56\% and 28\%. From April to September the Southern Ocean has its winter, so this is the season in which its storms are expected to send the most swell north.
+
+\begin{table}[!ht]
+\centering
+\caption{Supply by wave period per half year, for the two targets with many candidate sources across the equator. The p-values are adjusted for the 36 tests of the extension.}
+\label{tab:far-slices}
+\begin{tabular}{llrrr}
+\hline
+Target & Measure & October to March & April to September & Adjusted p \\
+\hline
+Hawaii, south side & Share from across the equator & 29\% & 70\% & 0.001 \\
+ & Mean distance of the sources & 4,277 km & 5,188 km & 0.001 \\
+California & Share from across the equator & 28\% & 56\% & 0.001 \\
+ & Mean distance of the sources & 5,226 km & 6,107 km & 0.001 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{../results/ext_far_slices}
+    \caption{Link measure of the candidate sources by wave period, from October to March (left) and from April to September (right). The star marks the target.}
+    \label{fig:far-slices}
+\end{figure}
+
+\paragraph{El Ni\~no.} No difference between El Ni\~no and La Ni\~na years passes the test at a single coast, neither for the network nor for the candidates. The largest one is at Hawaii, with 15.3 events per year in El Ni\~no and 9.4 in La Ni\~na years. Its p-value is 0.007 before and 0.054 after the adjustment, just above the limit. With the older index of NOAA the difference is similar (5.5 events per year, p of 0.012 before adjustment).
+
+Over the whole Pacific there is a change in the sinks (Fig.~\ref{fig:enso-maps}). At 12.2\% of the nodes the in-strength differs with a p-value of 0.05 or less, against 5.0\% in the mean of the shuffled maps. Only 0.7\% of the shuffled maps have as many. In El Ni\~no years the in-strength is lower in the far east of the tropical Pacific and higher in its centre. For the out-strength the share is 10.1\%, and 6.2\% of the shuffled maps reach it, so the change of the sources is not established.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\linewidth]{../results/15_enso_maps}
+    \caption{Out-strength (left) and in-strength (right) in El Ni\~no years minus La Ni\~na years. Dots mark nodes with a p-value of 0.05 or less. Dark grey nodes have no links.}
+    \label{fig:enso-maps}
+\end{figure}
 
 \subsection{Methods that say little about swell} \label{sec:res-other}
 
