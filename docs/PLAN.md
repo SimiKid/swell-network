@@ -40,6 +40,21 @@ Build a directed network of swell propagation across the Pacific from ERA5 data 
 
 The research question is answered with source maps: for a few surf coasts, which cells feed them and after how many days. Validation uses swell theory, the buoys and published source regions. It follows the three steps from the course: face validation, empirical input validation and empirical output validation. The code is verified with test cases, such as simulated data with a known swell speed.
 
+## Core of the report (proposed on 7 December 2026, not agreed)
+
+The report does not have to use every method of the course. It picks the methods that fit the data and shows what they say about swell. The proposed core is one question, where the waves of a coast come from, with four answers:
+
+1. **Directional flow:** swell runs from the south and the west towards the equator and the east. 88% of the edges point towards the equator and 84% east, against 64% and 50% in the distance model, so this is more than geography (`results/09_null_model_summary.md`).
+2. **Source maps of the coasts:** which cells feed a coast, from which side and after how many days (`results/11_source_summary.md`).
+3. **Height against period:** the events on the swell height find the near sources of the largest swell. The arrivals on the wave period find far sources, such as the Southern Ocean for the south side of Hawaii and for California (`results/ext_far_sources.md`). Needs the agreement on the far-source extension.
+4. **Change over time:** whether the supply of a coast shifts with the season or with El Niño. Needs the networks per time slice, which are not built.
+
+What this means for the other methods:
+
+- **Shortened to about one sentence each:** betweenness (noise from cell to cell), PageRank (an effect of the box edge), k-shell (ignores direction), robustness and spreading (no physical counterpart). The sentence says why the method does not fit this network. Code and results stay in the repository.
+- **Kept as support:** the basic statistics, the distance model and the validation. The swell basins stay short, because most of their modularity is geography.
+- **Length:** the text of the report has about 13,000 words without tables and figures (rough count of 7 December 2026), and the limit is 8,500. The related work, Milestone 11, the discussion and the conclusion are still missing.
+
 ## Extensions beyond class
 
 - **Spatial null model (recommended):** nearby cells link trivially. A null model that preserves distance shows which structure is more than geography.
