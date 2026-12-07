@@ -165,6 +165,10 @@ The result is a directed network. Each edge has the link measure $q$ as its weig
 
 One kind of false edge survives in part. A storm that moves from $i$ to $j$ raises events at both, and storms move at the speed of swell. We therefore compare the speed of each edge with the group speed of the peak period measured at its target events. An edge that is more than 20\% faster, with the same tolerance of one time step, fails this period check. It stays in the network and is flagged. The network without the flagged edges is called the strict network. The flow and the source maps are computed on both.
 
+\subsection{Validation} \label{sec:validation}
+
+The validation has four parts. The code runs on simulated swell with a known speed. The network is compared with swell theory and the published swell climate (face validation). ERA5 and the events are compared with the buoys (input validation). The edges are compared with the buoys (output validation). For the last part, the wave height of one buoy is correlated with that of another at every delay from $-14$ to 14 days. The delay with the largest correlation is a travel time that uses no ERA5 data.
+
 \subsection{Analysis} \label{sec:analysis}
 
 \paragraph{Directional flow.} The out-strength of a node is the sum of $q$ over its outgoing edges and marks a source. The in-strength marks a sink. To see what is more than geography, we compare the network with three null models of 20 random networks each. The random network keeps the number of nodes and edges. The configuration model keeps the out-degree and in-degree of every node by edge swaps \citep{Maslov2002}. The distance model keeps the out-degree of every node and the share of linked pairs in every distance class of 250 km, and it knows no directions. It is our own construction in the spirit of the spatial null model of \citet{Expert2011}. A dense network on a map differs from the first two models in almost any number, so the distance model is the comparison that counts. To describe the flow between regions, we divide the network into communities with the Louvain method \citep{Blondel2008} and the modularity for directed networks \citep{Leicht2008}. The adjusted Rand index \citep{Hubert1985} compares two divisions. It is 1 for identical divisions and about 0 for unrelated ones.
@@ -184,10 +188,6 @@ For each coast we compare the number of events, the supply (the sum of $q$ over 
 \subsection{Methods from outside the course}
 
 The course covers the strength, the random network, the configuration model and the communities. The link measure is event synchronisation \citep{Quiroga2002}. The significance test uses time-shifted event series. The filters are physics and geometry. The distance model, the arrival events on the period and the link measure per time slice are our own steps. The shuffle tests and the adjustment for many tests are standard statistics.
-
-\subsection{Validation} \label{sec:validation}
-
-The validation has four parts. The code runs on simulated swell with a known speed. The network is compared with swell theory and the published swell climate (face validation). ERA5 and the events are compared with the buoys (input validation). The edges are compared with the buoys (output validation). For the last part, the wave height of one buoy is correlated with that of another at every delay from $-14$ to 14 days. The delay with the largest correlation is a travel time that uses no ERA5 data.
 
 \section{Results}
 
@@ -237,6 +237,25 @@ Direction & 1,277,739 & 365,039 & 58.2\% \\
 \end{figure}
 
 The network is dense. It holds 8.1\% of the ordered pairs, and a node has 322 outgoing edges in the mean. One swell field covers many cells and passes many more on its way, and neighbouring cells share most of their events. The degrees have no heavy tail. The largest out-degree is 3.6 times the mean and the largest in-degree 4.5 times, so the network is not scale-free. This is expected on a map, where a cell can only reach the cells that its swell can reach.
+
+\subsection{Validation} \label{sec:res-validation}
+
+\paragraph{Code.} On simulated swell with a known speed, the code finds 1,196 of 1,200 events and every travel time within 3.4 hours, less than one time step.
+
+\paragraph{Face validation.} The flow from the storm belts towards the equator agrees with the published swell climate \citep{Alves2006, Semedo2011}. The eastern tropical Pacific, the main sink of the network, is a region where swell dominates the sea state \citep{Chen2002, Semedo2011}. Before the direction filter is applied, the swell at the target comes from within 45 degrees of the source for 78\% of the links that pass the speed and land filters.
+
+\paragraph{ERA5 and events against the buoys.} Over 265,309 time steps at 12 stations, the wave height of ERA5 has a correlation of 0.968 with the buoys, a bias of $-0.03$ m and an error of 0.31 m. This is close to a published comparison with 103 buoys \citep{Wang2021}. At the highest 5\% of the buoy values, ERA5 is 7\% too low. The peak period agrees less well, with a correlation of 0.80. This matters for Section~\ref{sec:res-period}, which rests on the peak period. Of the 3,088 events with a buoy value, 80\% lie at rank 90 or above of the buoy values of their month, where chance would give 10\%.
+
+\paragraph{Edges against the buoys.} Twenty-eight edges join the nodes of two buoys (Fig.~\ref{fig:buoy-edges}). For all 28 the target buoy follows the source buoy, as the edge says. For 26 the delay between the buoys lies within 12 hours of the travel time of the edge. The buoys give the longer delay for 19 edges, with a median difference of 6 hours over all edges. This agrees with the fitted speeds of Section~\ref{sec:res-sources}, which are also somewhat too high.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.55\linewidth]{../results/14_buoy_edges}
+    \caption{Travel time of the 28 edges between the nodes of two buoys against the delay of the largest correlation between the two buoy records. Colour, distance.}
+    \label{fig:buoy-edges}
+\end{figure}
+
+The check has two limits. A storm that moves from one buoy to the next raises the wave height at both, so the buoys do not separate swell from moving storms. And all buoys lie in the North Pacific, so the edges of the Southern Ocean and the tropics are not validated against measurements.
 
 \subsection{Swell flows towards the equator and the east} \label{sec:res-flow}
 
@@ -407,25 +426,6 @@ Five more methods of the course were applied. They describe the network as a str
 \item Spreading along chains of edges is not swell travel. A chain is faster than the direct edge for 85\% of the edges, which no real swell path allows.
 \item The k-shell \citep{Kitsak2010} ignores the direction of the edges and is the worst predictor of the spreading ability of a node in all four cases that we tested.
 \end{itemize}
-
-\subsection{Validation} \label{sec:res-validation}
-
-\paragraph{Code.} On simulated swell with a known speed, the code finds 1,196 of 1,200 events and every travel time within 3.4 hours, less than one time step.
-
-\paragraph{Face validation.} The flow from the storm belts towards the equator agrees with the published swell climate \citep{Alves2006, Semedo2011}. The eastern tropical Pacific, the main sink of the network, is a region where swell dominates the sea state \citep{Chen2002, Semedo2011}. Before the direction filter is applied, the swell at the target comes from within 45 degrees of the source for 78\% of the links that pass the speed and land filters.
-
-\paragraph{ERA5 and events against the buoys.} Over 265,309 time steps at 12 stations, the wave height of ERA5 has a correlation of 0.968 with the buoys, a bias of $-0.03$ m and an error of 0.31 m. This is close to a published comparison with 103 buoys \citep{Wang2021}. At the highest 5\% of the buoy values, ERA5 is 7\% too low. The peak period agrees less well, with a correlation of 0.80. This matters for Section~\ref{sec:res-period}, which rests on the peak period. Of the 3,088 events with a buoy value, 80\% lie at rank 90 or above of the buoy values of their month, where chance would give 10\%.
-
-\paragraph{Edges against the buoys.} Twenty-eight edges join the nodes of two buoys (Fig.~\ref{fig:buoy-edges}). For all 28 the target buoy follows the source buoy, as the edge says. For 26 the delay between the buoys lies within 12 hours of the travel time of the edge. The buoys give the longer delay for 19 edges, with a median difference of 6 hours over all edges. This agrees with the fitted speeds of Section~\ref{sec:res-sources}, which are also somewhat too high.
-
-\begin{figure}[!ht]
-    \centering
-    \includegraphics[width=0.55\linewidth]{../results/14_buoy_edges}
-    \caption{Travel time of the 28 edges between the nodes of two buoys against the delay of the largest correlation between the two buoy records. Colour, distance.}
-    \label{fig:buoy-edges}
-\end{figure}
-
-The check has two limits. A storm that moves from one buoy to the next raises the wave height at both, so the buoys do not separate swell from moving storms. And all buoys lie in the North Pacific, so the edges of the Southern Ocean and the tropics are not validated against measurements.
 
 \section{Discussion \& Conclusion}
 
