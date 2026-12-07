@@ -112,6 +112,18 @@ The network has no Southern Ocean sources for Hawaii and California, because swe
 
 Needs steps 2 and 4, and step 6 for the comparison with the network. Takes about 1 minute and 2 GB of memory. Writes `data/processed/far_sources.csv`, `results/ext_far_sources.md` and `results/ext_far_sources.png`.
 
+## Extension: wind-sea check (proposal)
+
+`pipeline/ext_wind_sea.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and no other step reads its output. The group and the teaching assistants have to agree before the report uses it.
+
+A storm that moves from one node to the next gives an edge although no swell travelled between the two. The extension looks for these edges with the wind sea, the part of the sea that the local wind is raising: the square root of `swh`^2 - `shts`^2. A storm was at a node when its wind sea was above the 95th percentile of the calendar month. An event is local when a storm was at its node in the 48 hours before its peak. An edge fails the wind-sea check when more than half of the target events that it counted are local. The result is a flag per edge, like the period check of step 6, and a map of the share of local events per node. `results/ext_wind_sea.md` holds the result and its limits, and `src/windsea.py` explains the method.
+
+```bash
+.venv/bin/python pipeline/ext_wind_sea.py
+```
+
+Needs steps 2, 4 and 6. Takes about 30 seconds and 7 GB of memory. Writes `data/processed/wind_sea.nc`, `results/ext_wind_sea.md`, `results/ext_wind_sea_map.png` and `results/ext_wind_sea_edges.png`. Read the flags with `src.windsea.load_wind_sea`.
+
 ## Sharing the derived files
 
 `events.nc`, `links.nc` and `network.nc` in `data/processed/` are too large for Git, with 60 to 100 MB each. There are two ways to get them:
@@ -146,7 +158,7 @@ Whoever changes steps 4 to 6 and commits new results writes the manifest again w
 .venv/bin/python -m pytest
 ```
 
-The tests in `tests/` check the great-circle distance, the non-Pacific line and the region outlines on known places, the node-set checks, both buoy header formats, the cleaning rules and the binning of the buoys onto the six-hourly ERA5 steps, the ERA5 file access, the event rule and its alternatives, the link scan and the significance test, and the speed, land and direction filters. They check the statistical measures and the centrality measures on small networks with a known answer and against networkx, that each null model keeps what it should, the community functions on planted groups, and the source-map functions on hand-made positions. The tests also cover the land masses and barriers of the land filter, the fingerprints of the derived files and the arrival events of the extension. They use small artificial cases whose answer is known and need no downloaded data. Eleven tests check the land filter on the real mask. They are marked `data` and are skipped where `data/processed/masks.nc` is missing.
+The tests in `tests/` check the great-circle distance, the non-Pacific line and the region outlines on known places, the node-set checks, both buoy header formats, the cleaning rules and the binning of the buoys onto the six-hourly ERA5 steps, the ERA5 file access, the event rule and its alternatives, the link scan and the significance test, and the speed, land and direction filters. They check the statistical measures and the centrality measures on small networks with a known answer and against networkx, that each null model keeps what it should, the community functions on planted groups, and the source-map functions on hand-made positions. The tests also cover the land masses and barriers of the land filter, the fingerprints of the derived files, the arrival events of the first extension and the wind sea, the storms and the local events of the second. They use small artificial cases whose answer is known and need no downloaded data. Eleven tests check the land filter on the real mask. They are marked `data` and are skipped where `data/processed/masks.nc` is missing.
 
 GitHub runs the linter and the tests for every pull request and every push to `main` (`.github/workflows/ci.yml`). `make check` runs the same two commands on a laptop. `CONTRIBUTING.md` describes the workflow.
 
@@ -155,8 +167,8 @@ GitHub runs the linter and the tests for every pull request and every push to `m
 | Path | Content |
 |---|---|
 | `data/` | Downloaded data, ignored by Git. The pipeline writes derived data to `data/processed/` |
-| `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `events.py` swell events, `links.py` link scan and significance, `network.py` filters and network, `measures.py` statistical properties of the network, `centrality.py` PageRank and betweenness, `nullmodels.py` random networks for comparison, `communities.py` swell basins, `sources.py` source maps of a coast, `maps.py` maps of node values for the figures, `geo.py` distances, `derived.py` fingerprints of the derived files, `arrivals.py` arrival events of the far-source extension |
-| `pipeline/` | Numbered steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/`. The other steps are listed under Pipeline. `check_derived.py` and `ext_far_sources.py` are not steps: see Sharing the derived files and Extension |
+| `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `events.py` swell events, `links.py` link scan and significance, `network.py` filters and network, `measures.py` statistical properties of the network, `centrality.py` PageRank and betweenness, `nullmodels.py` random networks for comparison, `communities.py` swell basins, `sources.py` source maps of a coast, `maps.py` maps of node values for the figures, `geo.py` distances, `derived.py` fingerprints of the derived files, `arrivals.py` arrival events of the far-source extension, `windsea.py` local events and the wind-sea check of the second extension |
+| `pipeline/` | Numbered steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/`. The other steps are listed under Pipeline. `check_derived.py`, `ext_far_sources.py` and `ext_wind_sea.py` are not steps: see Sharing the derived files and the two Extension sections |
 | `tests/` | Tests of the shared code, run with pytest (no downloaded data needed) |
 | `Makefile`, `pyproject.toml`, `.pre-commit-config.yaml`, `.github/` | Shortcuts for the commands of this page (`make help`), the settings of the linter and of pytest, optional checks before a commit, and the checks that GitHub runs on pull requests. See `CONTRIBUTING.md` |
 | `results/` | Figures and tables for the report, and the node list `02_nodes.csv` |
