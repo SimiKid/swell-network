@@ -142,7 +142,23 @@ The data is not part of the repository. The download script is the instruction t
 
 \section{Methodology}
 
-The pipeline has four steps that build the network. They define nodes, events, links and filters. The analysis then asks the four questions of the introduction.
+The method has three parts. Sections~\ref{sec:nodes} to \ref{sec:filters} build the network from nodes, events, links and filters. Sections~\ref{sec:storms} and \ref{sec:validation} check it. Section~\ref{sec:analysis} describes the analysis. Table~\ref{tab:methods} connects the four questions with the methods.
+
+\begin{table}[!ht]
+\centering
+\caption{The four questions, their methods, and what they are compared with. Methods in italics are not course material.}
+\label{tab:methods}
+\begin{tabular}{p{0.19\linewidth}p{0.37\linewidth}p{0.34\linewidth}}
+\hline
+Question & Method & Compared with \\
+\hline
+1. Directional flow & In- and out-strength, reciprocity, communities & Random network, configuration model, \textit{distance model}, strict network \\
+2. Source maps & Direct edges into a coast by compass sector, distance and travel time & \textit{Group speed of the measured period}, strict network \\
+3. Height against period & \textit{Arrival events on the wave period} & Sources by height, \textit{year shifts} \\
+4. Change over time & \textit{Link measure per time slice} on fixed edges & \textit{Shuffled years} \\
+\hline
+\end{tabular}
+\end{table}
 
 \subsection{Nodes} \label{sec:nodes}
 
@@ -215,6 +231,8 @@ For each coast we compare the number of events, the supply (the sum of $q$ over 
 The course covers the strength, the random network, the configuration model and the communities. The link measure is event synchronisation \citep{Quiroga2002}. The significance test uses time-shifted event series. The filters are physics and geometry. The distance model, the arrival events on the period and the link measure per time slice are our own steps. The shuffle tests and the adjustment for many tests are standard statistics.
 
 \section{Results}
+
+The first three subsections describe the network, test it and show what depends on our choices. The next four give the four answers. The last one lists the methods that say little about swell.
 
 \subsection{From cells to a network} \label{sec:res-network}
 
@@ -293,7 +311,7 @@ Several constants of the method were chosen by judgement. They are the 95th perc
 
 \pending[proposed: Elia]{Effect of the constants on the four answers and not only on the number of edges. Vary one constant at a time (for example the percentile at 90 and 97, the period limit at 8 and 12 s, the gap at 12 and 48 hours, the direction tolerance at 30 and 60 degrees). For each, report the share of edges towards the equator and the east, and the main sector and the number of sources of the four coasts. Result: one table and one paragraph.}
 
-\subsection{Swell flows towards the equator and the east} \label{sec:res-flow}
+\subsection{Answer 1. Swell flows towards the equator and the east} \label{sec:res-flow}
 
 The sources and the sinks of the Pacific are different places (Fig.~\ref{fig:sources-sinks}). All of the 198 nodes in the top 5\% by out-strength lie south of 20 S, with their centre at 45 S, 228 E. A second, weaker source region is the storm track of the North Pacific near 35 N. All nodes in the top 5\% by in-strength lie between 10 S and 16 N, with their centre at 3 N, 256 E, in the eastern tropical Pacific. The band south of 20 S holds 34\% of the ocean area and 58\% of the out-strength. The tropics hold 43\% of the area and 56\% of the in-strength. Of all edges, 45.7\% run from the mid-latitudes into the tropics and 0.4\% the other way.
 
@@ -335,7 +353,7 @@ Not every pattern survives this comparison. The distance model reaches 76\% of t
     \label{fig:communities}
 \end{figure}
 
-\subsection{The largest swell of a coast comes from one side} \label{sec:res-sources}
+\subsection{Answer 2. The largest swell of a coast comes from one side} \label{sec:res-sources}
 
 Fig.~\ref{fig:source-maps} and Table~\ref{tab:sources} show the sources of four coasts. The north shore of Hawaii has 247 sources, 58\% of them to the north-west and 30\% to the north. California has 275, with 52\% to the north-west and 42\% to the west. Central Chile has 405, with 69\% to the south-west. In the main sector almost every cell within reach is a source. The footprint is 95\% for Hawaii, 83\% for California and 98\% for Chile, and it is 0\% in the sectors on the far side. The sources are therefore not simply the nearest cells.
 
@@ -382,7 +400,7 @@ Two results are negative. The first is eastern Australia. It has only 23 sources
 
 The second is the equator. No coast has a source on the other side of the equator, although \citet{Snodgrass1966} followed swell from the Southern Ocean to Hawaii. The next section takes up this gap.
 
-\subsection{Height finds near sources, period finds far ones} \label{sec:res-period}
+\subsection{Answer 3. Height finds near sources, period finds far ones} \label{sec:res-period}
 
 \pending[Group]{Confirm that the far-source extension stays in the report, and tell the teaching assistants at the next checkpoint. The fourth answer uses it as well.}
 
@@ -419,7 +437,7 @@ Our reading is that the two definitions answer two questions. The height shows w
 
 \pending[proposed: Titouan]{Direction filter for the candidates. ERA5 also gives the first, second and third swell at a cell, each with its own height, period and direction. Download these partitions for the cells of a few coasts, define the arrivals on the single swells, and keep the candidates whose swell comes from the direction of the source. Report how many of the 508 candidates south of the equator at Hawaii and of the 532 at California remain. Result: two new columns in Table~\ref{tab:far} and one paragraph. If the download is not done, this point moves to the limitations.}
 
-\subsection{The far supply follows the season} \label{sec:res-time}
+\subsection{Answer 4. The far supply follows the season} \label{sec:res-time}
 
 \paragraph{Season.} The coasts of the northern hemisphere have most of their events in winter. Hawaii has 16.6 events per year at the rate of October to March and 6.4 at the rate of April to September, and California has 19.9 and 10.9 (adjusted p of 0.003 and 0.005). The sources of the network hardly move. No change in their supply, distance or bearing passes the test at any of the four coasts.
 
