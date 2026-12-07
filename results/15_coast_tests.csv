@@ -1,0 +1,65 @@
+comparison,coast,measure,a,b,difference,p,adjusted
+state,Hawaii (north shore),events,15.333,9.3636,5.9697,0.0068,0.0544
+state,Hawaii (north shore),supply,57.318,51.068,6.2501,0.2608,0.69547
+state,Hawaii (north shore),distance,1971.6,1928.2,43.459,0.4589,0.86381
+state,Hawaii (north shore),bearing,327.48,327.71,-0.23905,0.8909,0.95
+season,Hawaii (north shore),events,16.6,6.4,10.2,0.0001,0.0032
+season,Hawaii (north shore),supply,57.22,49.696,7.5243,0.1416,0.45312
+season,Hawaii (north shore),distance,1920.6,2083.8,-163.19,0.0096,0.058667
+season,Hawaii (north shore),bearing,327.05,326.65,0.40454,0.8137,0.95
+state,California,events,17.167,16.182,0.98485,0.7124,0.95
+state,California,supply,62.315,56.965,5.3502,0.4491,0.86381
+state,California,distance,2024.2,1928.7,95.415,0.2252,0.65513
+state,California,bearing,295.08,296.56,-1.4773,0.3684,0.78592
+season,California,events,19.9,10.9,9,0.0003,0.0048
+season,California,supply,62.649,46.144,16.505,0.011,0.058667
+season,California,distance,1946.6,1956.7,-10.07,0.8817,0.95
+season,California,bearing,295.88,297.25,-1.3784,0.3666,0.78592
+state,central Chile,events,21.333,20.818,0.51515,0.85,0.95
+state,central Chile,supply,92.836,95.482,-2.6451,0.7108,0.95
+state,central Chile,distance,2473.3,2493.4,-20.085,0.7054,0.95
+state,central Chile,bearing,223.99,227.05,-3.0648,0.0275,0.11
+season,central Chile,events,20.8,20.3,0.5,0.8403,0.95
+season,central Chile,supply,96.103,91.418,4.685,0.5236,0.93084
+season,central Chile,distance,2463.3,2478.2,-14.832,0.7747,0.95
+season,central Chile,bearing,225.08,227.24,-2.16,0.0248,0.11
+state,eastern Australia,events,11.333,12.909,-1.5758,0.3172,0.7808
+state,eastern Australia,supply,5.0373,3.9656,1.0716,0.0901,0.32036
+state,eastern Australia,distance,679.19,683.11,-3.9172,0.8924,0.95
+state,eastern Australia,bearing,167.49,166.38,1.112,0.5703,0.95
+season,eastern Australia,events,9.7,15,-5.3,0.0049,0.052267
+season,eastern Australia,supply,4.1077,4.1483,-0.040529,0.95,0.95
+season,eastern Australia,distance,688.76,687.16,1.6055,0.9428,0.95
+season,eastern Australia,bearing,167.32,167.18,0.13904,0.9266,0.95
+strict network,Hawaii (north shore),events,15.333,9.3636,5.9697,0.0068,
+strict network,Hawaii (north shore),supply,49.581,44.638,4.9432,0.2777,
+strict network,Hawaii (north shore),distance,1885.3,1836.3,49.05,0.4416,
+strict network,Hawaii (north shore),bearing,324.56,324.99,-0.43385,0.7839,
+index ONI,Hawaii (north shore),events,14.857,9.3333,5.5238,0.0116,
+index ONI,Hawaii (north shore),supply,58.145,50.924,7.2209,0.1957,
+index ONI,Hawaii (north shore),distance,1991.9,1940.5,51.419,0.3841,
+index ONI,Hawaii (north shore),bearing,326.59,327.73,-1.1421,0.4993,
+strict network,California,events,17.167,16.182,0.98485,0.7124,
+strict network,California,supply,47.303,44.016,3.2864,0.5405,
+strict network,California,distance,1904.9,1832.2,72.709,0.2937,
+strict network,California,bearing,298.77,299.82,-1.0545,0.3451,
+index ONI,California,events,16,15.556,0.44444,0.8691,
+index ONI,California,supply,59.302,54.53,4.7725,0.4961,
+index ONI,California,distance,2016.1,1871.5,144.53,0.0586,
+index ONI,California,bearing,295.52,297.44,-1.9202,0.2393,
+strict network,central Chile,events,21.333,20.818,0.51515,0.85,
+strict network,central Chile,supply,84.219,84.819,-0.60062,0.9303,
+strict network,central Chile,distance,2440.5,2448.5,-7.9728,0.8868,
+strict network,central Chile,bearing,221.98,224.48,-2.4942,0.0288,
+index ONI,central Chile,events,20.857,21.889,-1.0317,0.7012,
+index ONI,central Chile,supply,91.506,98.989,-7.4827,0.2845,
+index ONI,central Chile,distance,2467,2519.4,-52.411,0.3227,
+index ONI,central Chile,bearing,224.57,226.69,-2.125,0.1339,
+strict network,eastern Australia,events,11.333,12.909,-1.5758,0.3172,
+strict network,eastern Australia,supply,3.418,2.5983,0.81964,0.0574,
+strict network,eastern Australia,distance,551.95,542.07,9.8832,0.5537,
+strict network,eastern Australia,bearing,173.94,173.63,0.30535,0.8876,
+index ONI,eastern Australia,events,11.571,13.222,-1.6508,0.2817,
+index ONI,eastern Australia,supply,4.6473,3.9013,0.74602,0.2445,
+index ONI,eastern Australia,distance,688.1,699.48,-11.38,0.6927,
+index ONI,eastern Australia,bearing,168.58,166.27,2.3068,0.2402,
