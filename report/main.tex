@@ -13,17 +13,17 @@
 \textcolor{todoframe}{\textbf{To do (#1).}} #2}}\endgroup\par\smallskip}
 
 % STATUS OF THIS DRAFT, 7 December 2026
-% - Structure: the core of the report as proposed on 7 December 2026. One question with four
-%   answers. The group has not agreed to it yet.
+% - Structure: one question with four answers, proposed on 7 December 2026. The network and its
+%   tests come first, then one section per answer.
 % - The longer version with every method is in the Git history of this file (main, pull request 5).
-% - Every number comes from a file in results/ (02, 03, 04, 05, 05b, 06 to 15, ext_far_sources, ext_far_slices).
-%   Rerun the steps and update the numbers if the code changes.
-% - Target length of the final report is 7,000 to 8,500 words. This draft leaves room for the
-%   related work and the final discussion.
+% - Every number comes from a file in results/ (02, 03, 04, 05, 05b, 06 to 15, ext_far_sources,
+%   ext_far_slices, ext_wind_sea). Rerun the steps and update the numbers if the code changes.
+% - Target length of the final report is 7,000 to 8,500 words. Each open box names the size of its
+%   result, so that the final text stays below the limit.
 % - Spelling is British.
-% - Remove Table tab:status before submission.
-% - Open before submission: matriculation numbers, author contributions of all four members,
-%   related work, and a check of the course rules on declaring AI tools.
+% - Before submission: no \pending box left, remove Table tab:status and the paragraph before it,
+%   matriculation numbers, confirmation of the author contributions by all four members, and the
+%   course rules on declaring AI tools.
 
 \subjectarea{Network Science}
 
@@ -39,7 +39,7 @@
 \maketitle
 
 \begin{abstract}
-We ask which ocean regions generate the swell that reaches a given coast, and whether a network of synchronised swell events can recover these source regions and travel times. We build a directed network of swell across the Pacific from ERA5 reanalysis data for 2005 to 2025. Nodes are 4,136 ocean cells of 2 degrees. An edge runs from one cell to another when large-swell events at the first are followed by large-swell events at the second more often than chance allows, at a speed, along a path and from a direction that swell can have. The network has 1,277,739 edges. It gives four answers. First, swell has a direction that geography does not explain. 88\% of the edges point towards the equator and 84\% to the east, against 64\% and 50\% in a null model that keeps the distances. Second, the largest swell of a coast comes from one side. The north shore of Hawaii receives its largest swell from the north-west and north within four days, and central Chile from the south-west. Third, the answer depends on what counts as an arrival. Events on the swell height find no source across the equator for any coast. Arrivals on the wave period find candidate sources south of the equator for the south side of Hawaii and for California. In buoy records that were not used to build the network, all 28 edges between two buoys have the same direction as in the network. Fourth, the far supply follows the season. At the south side of Hawaii 70\% of the supply by period comes from across the equator from April to September and 29\% from October to March. Between El Ni\~no and La Ni\~na years no difference at a coast passes the test. \pending{The third answer and the far supply of the fourth rest on an extension that the group and the teaching assistants have not agreed to.}
+Which ocean regions generate the swell that reaches a given coast? Can a network of synchronised swell events recover these source regions and the travel times? We build a directed network of swell across the Pacific from ERA5 reanalysis data for 2005 to 2025. Nodes are 4,136 ocean cells. An edge runs from one cell to another when large swell at the first is followed by large swell at the second more often than chance allows, at a speed, along a path and from a direction that swell can have. The network has 1,277,739 edges. It gives four answers. First, 88\% of the edges point towards the equator and 84\% to the east, against 64\% and 50\% in a null model that keeps the distances. The flow of swell is more than geography. Second, the largest swell of a coast comes from one side, at Hawaii from the north-west and north within four days and at central Chile from the south-west. Third, the sources depend on what counts as an arrival. Events on the swell height find no source across the equator, and arrivals on the wave period find candidates there for the south side of Hawaii and for California. Fourth, this far supply follows the season. At the south side of Hawaii 70\% of it comes from across the equator from April to September and 29\% from October to March. No difference between El Ni\~no and La Ni\~na years passes the test at a single coast. In buoy records that were not used to build the network, all 28 edges between two buoys have the same direction, and 26 have a travel time within 12 hours. The travel times of the network are somewhat too short.
 \end{abstract}
 
 
@@ -537,7 +537,9 @@ Titouan Bregnard reviewed and corrected the data, event, link and network steps.
 
 Elia Aeberhard was responsible for the construction of the network. This covers the event rule and its tested alternatives, the link scan with the chance values from whole-year shifts and the thresholds per latitude band, and the filters for speed, land and direction. The tests of these steps and their first description in the report are also by Elia Aeberhard.
 
-\pending{Contributions of Ali Elborady. Contributions of all members to the video and the slides, and work that is not in the Git history. Confirmation by all members. Declaration of AI tools according to the course rules.}
+\pending[proposed: Ali]{Contributions of Ali Elborady.}
+
+\pending[Group]{Contributions of all members to the open work, the video and the slides, and work that is not in the Git history. Confirmation by all members. Declaration of the AI tools that were used for code and text, according to the course rules.}
 
 
 \bibliographystyle{plainnat}  % or another style you like
