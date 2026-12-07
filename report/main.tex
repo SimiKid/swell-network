@@ -282,6 +282,8 @@ The network is dense. It holds 8.1\% of the ordered pairs, and a node has 322 ou
 
 The comparison has two limits. A storm that moves from one buoy to the next raises the wave height at both, so the buoys do not separate swell from moving storms. And all buoys lie in the North Pacific, so the edges of the Southern Ocean and the tropics are not validated against measurements.
 
+\pending[proposed: Ali]{Validation in the south. Find wave records near Chile, Australia or the Pacific islands that are free to use, clean them with the rules of Section~\ref{sec:flag}, and repeat the comparison of ERA5 and of the edges. If no suitable record exists, state what was searched. Result: rows in a table and one paragraph.}
+
 \paragraph{Moving storms.} The edges are 21\% faster than the swell of their events in the median, and 32\% within the mid-latitudes, where the storms move. This is the pattern that storm motion would give. The period check flags 30.2\% of the edges. In the wind-sea check 49.0\% of the events are local, against 18.9\% for random times, and 10.4\% of the edges fail. The two checks use different data and point at the same edges. Among the edges that travel at the speed of their swell (ratio 0.9 to 1.1) 1.0\% fail the wind-sea check, and among those that are at least 40\% too fast 29.0\% do. Without the failing edges the strongest 5\% of the sources still lie south of 20 S. Hawaii and California keep all their sources, and Chile loses one of 405. Moving storms are therefore a part of the network, and the main results do not rest on them.
 \pending[Group]{Decide whether the wind-sea check stays in the report. It is built as an extension (\texttt{pipeline/ext\_wind\_sea.py}) and reported to the teaching assistants at the next checkpoint.}
 
@@ -363,6 +365,8 @@ Eastern Australia & 23 & 12 & 0.50 & 1.00 & 1,293 & 1.50 \\
 
 The sources lie on a line of distance against travel time, as travelling swell does (Fig.~\ref{fig:travel-times}). In the strict network the line explains 93\% of the variation of the distance for Hawaii, 92\% for California and 98\% for Chile. Part of this follows from the speed filter, which removes every link outside the range of swell speeds. The fitted speed is an independent check, because the filter does not use the measured period. It is 15\% to 19\% higher than the group speed of the peak period measured at the same events, so the travel times of the network are somewhat too short. We see two possible reasons and cannot separate them. The longest waves of a swell train travel fastest and arrive first. Storms that move towards the coast also shorten the delay.
 
+\pending[proposed: Elia]{Travel times. Show how the gap depends on the distance and on the two checks for moving storms, and compare the most common delay with the mean delay. Give each coast a range of travel times and not one number. Result: one figure or table and one paragraph.}
+
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=0.85\linewidth]{../results/11_travel_times}
@@ -380,7 +384,7 @@ The second is the equator. No coast has a source on the other side of the equato
 
 \subsection{Height finds near sources, period finds far ones} \label{sec:res-period}
 
-\pending{This section uses an extension that is built but not agreed. The group and the teaching assistants have to agree before it stays in the report.}
+\pending[Group]{Confirm that the far-source extension stays in the report, and tell the teaching assistants at the next checkpoint. The fourth answer uses it as well.}
 
 The network uses the largest swell at a coast. The node north of Hawaii has only 11 events from June to August in 21 years, so the summer swell from the south is almost absent from its events. With arrivals defined by the wave period, the picture changes (Table~\ref{tab:far}, Fig.~\ref{fig:far}). The south side of Hawaii has 855 candidate sources, 508 of them south of the equator. California has 987, with 532 south of the equator. In the network both have none there. The farthest candidate of California lies 12,077 km away.
 
@@ -412,6 +416,8 @@ Eastern Australia & 23 & 0 & 0 & 108 & 2 & 2 \\
 Chance does not explain the candidates. On held-out year shifts a target has 4.5 to 4.8 significant sources in the mean and 22 at most, against 277 to 1,544 in the data, before the filters. The far candidates are consistent with travelling swell. Over the candidates at 5,000 km or more, the correlation of travel time and distance is 0.88 for the south side of Hawaii and 0.95 for California. The speed filter applies here as well and gives part of this correlation. Their median speed is 1.16 and 1.15 times the group speed of the period at the arrivals. A ratio above 1 is expected here, because the delay runs from the largest height at the source to the longest period at the target, and the longest waves arrive first.
 
 Our reading is that the two definitions answer two questions. The height shows who sends the largest swell of a coast, and these sources are near. The period shows who sends the swell that has travelled far. The reading has limits. Without a direction filter a candidate is not an edge. The north side of Hawaii has only one candidate across the equator, and we did not test why it differs from the south side.
+
+\pending[proposed: Titouan]{Direction filter for the candidates. ERA5 also gives the first, second and third swell at a cell, each with its own height, period and direction. Download these partitions for the cells of a few coasts, define the arrivals on the single swells, and keep the candidates whose swell comes from the direction of the source. Report how many of the 508 candidates south of the equator at Hawaii and of the 532 at California remain. Result: two new columns in Table~\ref{tab:far} and one paragraph. If the download is not done, this point moves to the limitations.}
 
 \subsection{The far supply follows the season} \label{sec:res-time}
 
@@ -445,6 +451,8 @@ California & Share from across the equator & 28\% & 56\% & 0.001 \\
 \paragraph{El Ni\~no.} No difference between El Ni\~no and La Ni\~na years passes the test at a single coast, neither for the network nor for the candidates. The largest one is at Hawaii, with 15.3 events per year in El Ni\~no and 9.4 in La Ni\~na years. Its p-value is 0.007 before and 0.054 after the adjustment, just above the limit. With the older index of NOAA the difference is similar (5.5 events per year, p of 0.012 before adjustment).
 
 Over the whole Pacific there is a change in the sinks (Fig.~\ref{fig:enso-maps}). At 12.2\% of the nodes the in-strength differs with a p-value of 0.05 or less, against 5.0\% in the mean of the shuffled maps. Only 0.7\% of the shuffled maps have as many. In El Ni\~no years the in-strength is lower in the far east of the tropical Pacific and higher in its centre. For the out-strength the share is 10.1\%, and 6.2\% of the shuffled maps reach it, so the change of the sources is not established.
+
+\pending[proposed: Simone]{El Ni\~no in depth. Repeat the test of the maps on the strict network and with the strength of El Ni\~no as a number instead of two groups of years. Test how much the result depends on single strong years such as 2015/16. Find which source regions give the change of the sinks, and whether the number of events or their timing changes. Compare with the literature of Section~\ref{sec:related}. Result: one figure and two paragraphs.}
 
 \begin{figure}[!ht]
     \centering
@@ -482,7 +490,7 @@ The season decides where the far swell of Hawaii and California comes from, and 
 \begin{itemize}
 \item Moving storms. A storm that moves from one node to another gives an edge that is not travelling swell. The two checks of Section~\ref{sec:storms} find such edges and do not prove which ones they are. The flow and the sources of Hawaii, California and Chile hold without them.
 \item Upstream cells. Under an active storm most of the wave energy is wind sea and not swell. The sources are cells that the swell passes, and they do not locate the storm.
-\item Mean values of ERA5. Swell period and direction are means over all swell at a node. When two swells are present, the mean can describe neither. The separate swell partitions of ERA5 would give each swell its own height, period and direction, and they would allow a direction filter for the candidates of Section~\ref{sec:res-period}. \pending{Whether to download them is an open decision of the group.}
+\item Mean values of ERA5. Swell period and direction are means over all swell at a node. When two swells are present, the mean can describe neither. The separate swell partitions of ERA5 would give each swell its own height, period and direction, and they would allow a direction filter for the candidates of Section~\ref{sec:res-period}.
 \item Constants chosen by judgement. Section~\ref{sec:res-sensitivity} lists them. Their effect on the number of edges is known, and their effect on the four answers is not yet.
 \item Time slices. The edges come from all years and seasons. A source that matters in one slice only can be missing, because it was not significant over all events. The edges of the northern coasts mostly describe winter swell.
 \item Chance links. About 15,800 of the 2.2 million significant links are expected by chance. Single links must not be trusted on their own.
