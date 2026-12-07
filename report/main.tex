@@ -49,9 +49,38 @@ Which ocean regions generate the swell that reaches a given coast? Can a network
 
 Swell is the part of the sea state that has left the storm that generated it. It crosses ocean basins and arrives at coasts days later. A surfer in Hawaii and a harbour in Chile both depend on storms that are thousands of kilometres away. The research question of this project has two parts. Which ocean regions generate the swell that reaches a given coast? Can a network of synchronised swell events recover these source regions and the travel times?
 
-\subsection{Approach and four answers}
+\subsection{What the network represents} \label{sec:meaning}
 
-We do not track individual waves. We build a network from the timing of large-swell events. Nodes are ocean cells. A directed edge runs from A to B when events at A are followed by events at B more often than chance allows and when swell could have made the trip. An edge states that two cells have large swell in a fixed order with a fixed delay. It does not state that a wave was observed on its way.
+The real system is the surface of the Pacific and the swell that crosses it. Its environment is the atmosphere above, whose storms raise the waves, the land that stops them, and the oceans outside the data box. The environment acts on the network and is not a part of it. Storms are not nodes.
+
+A node is a piece of ocean of 2 by 2 degrees, about 220 km wide at the equator. An edge from A to B means that large swell at A is regularly followed by large swell at B, after a typical travel time and in a way that swell can travel. An edge is a pattern over 21 years and not a single wave that was followed on its way. Table~\ref{tab:meaning} gives the meaning of each element.
+
+\begin{table}[!ht]
+\centering
+\caption{The elements of the network and their meaning in the ocean.}
+\label{tab:meaning}
+\begin{tabular}{p{0.21\linewidth}p{0.71\linewidth}}
+\hline
+In the network & In the ocean \\
+\hline
+Node & A cell of ocean, with its position, area and swell events \\
+Edge from A to B & Large swell at A is regularly followed by large swell at B \\
+Direction & The way the swell travels \\
+Weight $q$ & How reliably B follows A. It is not a wave height or an energy \\
+Travel time & The most common delay between the events at A and at B \\
+No edge & No regular sequence was found. Single swells can still make the trip \\
+Out-degree, out-strength & How many cells large swell reaches after this cell, and how reliably. High values mark a source \\
+In-degree, in-strength & From how many cells large swell arrives, and how reliably. High values mark a sink \\
+Pair of edges A to B and B to A & Large swell runs both ways between two cells \\
+Community & A region whose cells exchange more swell with each other than with the rest \\
+Chain A to B to C & No physical meaning. Swell crosses B and is not sent out again there \\
+\hline
+\end{tabular}
+\end{table}
+
+All nodes are of the same kind, and the edges have a direction and a weight. It is a one-mode, directed and weighted network. It is also a spatial network, because every node has a fixed place on the map. A source in this report is a cell upstream of a coast and not the centre of a storm.
+
+\subsection{Approach and four answers}
 
 We answer the research question in four steps. Each has its own section in the results.
 
