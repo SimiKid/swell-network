@@ -228,7 +228,7 @@ A significant link shows that the events of two nodes are related. It does not s
 \item Direction. The mean swell direction at the target, over the events that the link counted, has to lie within 45 degrees of the bearing to the source.
 \end{itemize}
 
-The result is a directed network. Each edge has the link measure $q$ as its weight and a travel time, a distance and a speed.
+The result is the network $G = (V, E)$ with the meaning of Table~\ref{tab:meaning}. $V$ is the set of nodes of Section~\ref{sec:nodes}, and $E$ holds the links that pass the test and the three filters. The adjacency matrix has the entry $a_{ij} = q_{ij}$ for an edge from $i$ to $j$ and 0 otherwise. It is not symmetric. A node has no edge to itself. Each edge also has a travel time, a distance and a speed.
 
 \subsection{Checks for moving storms} \label{sec:storms}
 
