@@ -4,8 +4,13 @@
 % :::~ This is the configuration for the bibliography. DO NOT CHANGE
 \usepackage[authoryear]{natbib}
 
-% Marks text that is still missing. Search for \pending before submission.
-\newcommand{\pending}[1]{\textit{[Pending. #1]}}
+% Marks work that is still missing, as an orange box with the proposed owner:
+% \pending[Name]{what is missing}. Search for \pending before submission: none may be left.
+\definecolor{todoframe}{RGB}{184,65,15}
+\definecolor{todoback}{RGB}{253,241,234}
+\newcommand{\pending}[2][Group]{\par\smallskip\noindent\begingroup\setlength{\fboxsep}{6pt}%
+\fcolorbox{todoframe}{todoback}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+\textcolor{todoframe}{\textbf{To do (#1).}} #2}}\endgroup\par\smallskip}
 
 % STATUS OF THIS DRAFT, 7 December 2026
 % - Structure: the core of the report as proposed on 7 December 2026. One question with four
