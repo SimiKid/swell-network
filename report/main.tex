@@ -45,34 +45,43 @@ We ask which ocean regions generate the swell that reaches a given coast, and wh
 
 \section{Introduction}
 
+\subsection{Research question}
+
 Swell is the part of the sea state that has left the storm that generated it. It crosses ocean basins and arrives at coasts days later. A surfer in Hawaii and a harbour in Chile both depend on storms that are thousands of kilometres away. The research question of this project has two parts. Which ocean regions generate the swell that reaches a given coast? Can a network of synchronised swell events recover these source regions and the travel times?
+
+\subsection{Approach and four answers}
 
 We do not track individual waves. We build a network from the timing of large-swell events. Nodes are ocean cells. A directed edge runs from A to B when events at A are followed by events at B more often than chance allows and when swell could have made the trip. An edge states that two cells have large swell in a fixed order with a fixed delay. It does not state that a wave was observed on its way.
 
-The report does not apply every method of the course. It uses the methods that fit a dense, directed network on a map, and it states briefly why the others do not (Section~\ref{sec:res-other}). We answer the research question in four steps.
+We answer the research question in four steps. Each has its own section in the results.
 
 \begin{enumerate}
-\item Directional flow. Where does swell start and end, and is this more than geography?
-\item Source maps. Which cells feed a given coast, from which side and after how many days?
-\item Height against period. Do the sources change when an arrival is defined by the wave period and not by the height?
-\item Change over time. Does the supply of a coast shift with the season or with El Ni\~no?
+\item Directional flow. Where does swell start and end, and is this more than geography? (Section~\ref{sec:res-flow})
+\item Source maps. Which cells feed a given coast, from which side and after how many days? (Section~\ref{sec:res-sources})
+\item Height against period. Do the sources change when an arrival is defined by the wave period and not by the height? (Section~\ref{sec:res-period})
+\item Change over time. Does the supply of a coast shift with the season or with El Ni\~no? (Section~\ref{sec:res-time})
 \end{enumerate}
 
-Table~\ref{tab:status} gives the state of each step.
+The report does not apply every method of the course. It uses the methods that fit a dense, directed network on a map, and it states briefly why the others do not (Section~\ref{sec:res-other}). The project contributes three things. It builds a network from raw data in which every edge passed a test against chance and three physical filters. It separates what swell adds from what distance alone gives. And it checks the edges against buoys that were not used to build it.
+
+Table~\ref{tab:status} lists the work that is still open. The orange boxes in the text stand where each result will go.
 
 \begin{table}[!ht]
 \centering
-\caption{State of this draft on 7 December 2026.}
+\caption{Open work on 7 December 2026. The owners are a proposal. The table is removed before submission.}
 \label{tab:status}
 \begin{tabular}{lll}
 \hline
-Step & State & Section \\
+Open work & Proposed owner & Section \\
 \hline
-Network and validation & Computed & \ref{sec:res-network}, \ref{sec:res-validation} \\
-1. Directional flow & Computed & \ref{sec:res-flow} \\
-2. Source maps & Computed & \ref{sec:res-sources} \\
-3. Height against period & Computed as a proposal, not agreed & \ref{sec:res-period} \\
-4. Change over time & Computed, far sources as a proposal & \ref{sec:res-time} \\
+El Ni\~no in depth & Simone & \ref{sec:res-time} \\
+Swell partitions and the direction filter for far sources & Titouan & \ref{sec:res-period} \\
+Effect of the chosen constants on the four answers & Elia & \ref{sec:res-sensitivity} \\
+Why the travel times are short, and a range for them & Elia & \ref{sec:res-sources} \\
+Validation in the southern hemisphere & Ali & \ref{sec:res-validation} \\
+The case of eastern Australia & Ali & \ref{sec:res-sources} \\
+Related work & Ali & \ref{sec:related} \\
+Agreement on the two extensions, station 51001, final conclusion & Group & \ref{sec:res-period}, \ref{sec:flag}, \ref{sec:conclusion} \\
 \hline
 \end{tabular}
 \end{table}
@@ -276,6 +285,12 @@ The comparison has two limits. A storm that moves from one buoy to the next rais
 \paragraph{Moving storms.} The edges are 21\% faster than the swell of their events in the median, and 32\% within the mid-latitudes, where the storms move. This is the pattern that storm motion would give. The period check flags 30.2\% of the edges. In the wind-sea check 49.0\% of the events are local, against 18.9\% for random times, and 10.4\% of the edges fail. The two checks use different data and point at the same edges. Among the edges that travel at the speed of their swell (ratio 0.9 to 1.1) 1.0\% fail the wind-sea check, and among those that are at least 40\% too fast 29.0\% do. Without the failing edges the strongest 5\% of the sources still lie south of 20 S. Hawaii and California keep all their sources, and Chile loses one of 405. Moving storms are therefore a part of the network, and the main results do not rest on them.
 \pending[Group]{Decide whether the wind-sea check stays in the report. It is built as an extension (\texttt{pipeline/ext\_wind\_sea.py}) and reported to the teaching assistants at the next checkpoint.}
 
+\subsection{Sensitivity to the chosen constants} \label{sec:res-sensitivity}
+
+Several constants of the method were chosen by judgement. They are the 95th percentile, the period limit of 10 s, the gap of 24 hours, the constants of the filters and the margin of 20\% of the period check. Among the speed range, the land margin and the direction tolerance, only the direction tolerance changes the number of edges much. The network has 1,277,739 edges with 45 degrees, 1,019,301 with 30 degrees and 1,427,947 with 60 degrees.
+
+\pending[proposed: Elia]{Effect of the constants on the four answers and not only on the number of edges. Vary one constant at a time (for example the percentile at 90 and 97, the period limit at 8 and 12 s, the gap at 12 and 48 hours, the direction tolerance at 30 and 60 degrees). For each, report the share of edges towards the equator and the east, and the main sector and the number of sources of the four coasts. Result: one table and one paragraph.}
+
 \subsection{Swell flows towards the equator and the east} \label{sec:res-flow}
 
 The sources and the sinks of the Pacific are different places (Fig.~\ref{fig:sources-sinks}). All of the 198 nodes in the top 5\% by out-strength lie south of 20 S, with their centre at 45 S, 228 E. A second, weaker source region is the storm track of the North Pacific near 35 N. All nodes in the top 5\% by in-strength lie between 10 S and 16 N, with their centre at 3 N, 256 E, in the eastern tropical Pacific. The band south of 20 S holds 34\% of the ocean area and 58\% of the out-strength. The tropics hold 43\% of the area and 56\% of the in-strength. Of all edges, 45.7\% run from the mid-latitudes into the tropics and 0.4\% the other way.
@@ -468,14 +483,14 @@ The season decides where the far swell of Hawaii and California comes from, and 
 \item Moving storms. A storm that moves from one node to another gives an edge that is not travelling swell. The two checks of Section~\ref{sec:storms} find such edges and do not prove which ones they are. The flow and the sources of Hawaii, California and Chile hold without them.
 \item Upstream cells. Under an active storm most of the wave energy is wind sea and not swell. The sources are cells that the swell passes, and they do not locate the storm.
 \item Mean values of ERA5. Swell period and direction are means over all swell at a node. When two swells are present, the mean can describe neither. The separate swell partitions of ERA5 would give each swell its own height, period and direction, and they would allow a direction filter for the candidates of Section~\ref{sec:res-period}. \pending{Whether to download them is an open decision of the group.}
-\item Constants chosen by judgement. They are the 95th percentile, the limit of 10 s, the gap of 24 hours, the constants of the filters and the margin of 20\% of the period check. Among the speed range, the land margin and the direction tolerance, only the direction tolerance changes the number of edges much. With 30 degrees the network has 1,019,301 edges and with 60 degrees 1,427,947. \pending{Effect of the constants on the four answers.}
+\item Constants chosen by judgement. Section~\ref{sec:res-sensitivity} lists them. Their effect on the number of edges is known, and their effect on the four answers is not yet.
 \item Time slices. The edges come from all years and seasons. A source that matters in one slice only can be missing, because it was not significant over all events. The edges of the northern coasts mostly describe winter swell.
 \item Chance links. About 15,800 of the 2.2 million significant links are expected by chance. Single links must not be trusted on their own.
 \item The data box. Nodes near 60 S and 120 E lose sources outside the box. Cells become smaller towards the poles, so counts of nodes are not counts of area.
 \item Weak nodes. 168 nodes have fewer than two events per year and are not tested. An empty row in the network does not prove that no swell arrives.
 \end{itemize}
 
-\subsection{Conclusion}
+\subsection{Conclusion} \label{sec:conclusion}
 
 The largest swell of a coast comes from one side and from the nearer storms. Across the Pacific the swell runs from the storm belts towards the equator and the east, and this direction is not a product of the map. Candidate sources across the equator appear at Hawaii and California only when an arrival is defined by the period. These candidates supply most of the long-period swell in the northern summer, when the Southern Ocean has its winter. An effect of El Ni\~no on single coasts is not established with the 20 years of data. \pending{Final conclusion, once the group has agreed on the extension.}
 
