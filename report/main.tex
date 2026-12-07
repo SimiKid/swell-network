@@ -98,20 +98,6 @@ ERA5 is the global reanalysis of the European Centre for Medium-Range Weather Fo
 
 The National Data Buoy Center publishes hourly records of moored buoys \citep{NDBC}. We use 13 stations in the North Pacific. Three lie on the storm track near Alaska, six off the west coast of the United States and four around Hawaii. They measure the height and the dominant period of the total sea state. The 246 files hold 5,146,792 rows.
 
-\subsection{Access and reproducibility}
-
-The data is not part of the repository. The download script is the instruction to obtain it. Every script is written to run from a clean clone once the data is in place, package versions are pinned, and every random step has a fixed seed. Automated tests check the methods on small cases with a known answer. A committed list of fingerprints lets every member check the local events, links and network against the reported ones.
-
-\section{Methodology}
-
-The pipeline has four steps that build the network. They define nodes, events, links and filters. The analysis then asks the four questions of the introduction.
-
-\subsection{Nodes} \label{sec:nodes}
-
-A cell is a node when at least 99\% of its time steps have a swell height, period and direction, when it lies on the Pacific side of the Americas, and when it is connected to the main body of nodes. The first test removes land and seasonal sea ice. The second is needed because the data box also holds the Gulf of Mexico, the Caribbean and a strip of the Atlantic. A line drawn by hand over land removes them. A search for connected water cannot replace the line, because the land bridge at Panama is narrower than one cell and the two oceans touch on the grid.
-
-The set of sea-ice cells depends on the years that are read. The masks are therefore always built from all 21 years, and the node list is committed to the repository. Loading the masks fails if the local list differs. Every node also carries a region label for open Pacific, marginal sea or Indian Ocean sector, with the Indian Ocean limits taken from the \citet{IHO1953}. The label does not decide what is a node.
-
 \subsection{Buoy cleaning and quality flag} \label{sec:flag}
 
 Buoy rows are removed only for reasons that the buoy data shows by itself. ERA5 plays no part, so the later comparison stays independent. Four rules remove rows.
@@ -130,6 +116,20 @@ r_d = \frac{\sqrt{\frac{1}{|H_d|}\sum_{h \in H_d} \left(a_h - b_h\right)^2}}{\fr
 where $a_h$ and $b_h$ are the hourly wave heights of the two buoys and $H_d$ is the set of hours in which both are valid. A day is suspect when the median of $r$ over 31 days around it is above 0.12. The constants were chosen by hand after inspection of the record.
 
 The flag shows that the two buoys disagree and not which one is right. ERA5 must not decide this, because a buoy that was chosen by its agreement with ERA5 would make the validation circular. The flag is therefore set at both stations, and the validation ignores flagged hours. Station 51101 represents the node that the two share. \pending{Decision of the group on whether station 51001 is kept with the flag or dropped.}
+
+\subsection{Access and reproducibility}
+
+The data is not part of the repository. The download script is the instruction to obtain it. Every script is written to run from a clean clone once the data is in place, package versions are pinned, and every random step has a fixed seed. Automated tests check the methods on small cases with a known answer. A committed list of fingerprints lets every member check the local events, links and network against the reported ones.
+
+\section{Methodology}
+
+The pipeline has four steps that build the network. They define nodes, events, links and filters. The analysis then asks the four questions of the introduction.
+
+\subsection{Nodes} \label{sec:nodes}
+
+A cell is a node when at least 99\% of its time steps have a swell height, period and direction, when it lies on the Pacific side of the Americas, and when it is connected to the main body of nodes. The first test removes land and seasonal sea ice. The second is needed because the data box also holds the Gulf of Mexico, the Caribbean and a strip of the Atlantic. A line drawn by hand over land removes them. A search for connected water cannot replace the line, because the land bridge at Panama is narrower than one cell and the two oceans touch on the grid.
+
+The set of sea-ice cells depends on the years that are read. The masks are therefore always built from all 21 years, and the node list is committed to the repository. Loading the masks fails if the local list differs. Every node also carries a region label for open Pacific, marginal sea or Indian Ocean sector, with the Indian Ocean limits taken from the \citet{IHO1953}. The label does not decide what is a node.
 
 \subsection{Events} \label{sec:events}
 
