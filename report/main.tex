@@ -34,17 +34,17 @@
 \maketitle
 
 \begin{abstract}
-We ask where the waves of a coast come from. We build a directed network of swell across the Pacific from ERA5 reanalysis data for 2005 to 2025. Nodes are 4,136 ocean cells of 2 degrees. An edge runs from one cell to another when large-swell events at the first are followed by large-swell events at the second more often than chance allows, at a speed, along a path and from a direction that swell can have. The network has 1,277,739 edges. It gives three answers so far. First, swell has a direction that geography does not explain. 88\% of the edges point towards the equator and 84\% to the east, against 64\% and 50\% in a null model that keeps the distances. Second, the largest swell of a coast comes from one side. The north shore of Hawaii receives its largest swell from the north-west and north within four days, and central Chile from the south-west. Third, the answer depends on what counts as an arrival. Events on the swell height find no source across the equator for any coast. Arrivals on the wave period find candidate sources south of the equator for the south side of Hawaii and for California. In buoy records that were not used to build the network, all 28 edges between two buoys have the same direction as in the network. \pending{The fourth answer, the change with season and El Ni\~no, is not computed. The third rests on an extension that the group and the teaching assistants have not agreed to.}
+We ask which ocean regions generate the swell that reaches a given coast, and whether a network of synchronised swell events can recover these source regions and travel times. We build a directed network of swell across the Pacific from ERA5 reanalysis data for 2005 to 2025. Nodes are 4,136 ocean cells of 2 degrees. An edge runs from one cell to another when large-swell events at the first are followed by large-swell events at the second more often than chance allows, at a speed, along a path and from a direction that swell can have. The network has 1,277,739 edges. It gives three answers so far. First, swell has a direction that geography does not explain. 88\% of the edges point towards the equator and 84\% to the east, against 64\% and 50\% in a null model that keeps the distances. Second, the largest swell of a coast comes from one side. The north shore of Hawaii receives its largest swell from the north-west and north within four days, and central Chile from the south-west. Third, the answer depends on what counts as an arrival. Events on the swell height find no source across the equator for any coast. Arrivals on the wave period find candidate sources south of the equator for the south side of Hawaii and for California. In buoy records that were not used to build the network, all 28 edges between two buoys have the same direction as in the network. \pending{The fourth answer, the change with season and El Ni\~no, is not computed. The third rests on an extension that the group and the teaching assistants have not agreed to.}
 \end{abstract}
 
 
 \section{Introduction}
 
-Swell is the part of the sea state that has left the storm that generated it. It crosses ocean basins and arrives at coasts days later. A surfer in Hawaii and a harbour in Chile both depend on storms that are thousands of kilometres away. The question of this project is where the waves of a coast come from, and whether a network of swell events can recover the source regions and the travel times.
+Swell is the part of the sea state that has left the storm that generated it. It crosses ocean basins and arrives at coasts days later. A surfer in Hawaii and a harbour in Chile both depend on storms that are thousands of kilometres away. The research question of this project has two parts. Which ocean regions generate the swell that reaches a given coast? Can a network of synchronised swell events recover these source regions and the travel times?
 
 We do not track individual waves. We build a network from the timing of large-swell events. Nodes are ocean cells. A directed edge runs from A to B when events at A are followed by events at B more often than chance allows and when swell could have made the trip. An edge states that two cells have large swell in a fixed order with a fixed delay. It does not state that a wave was observed on its way.
 
-The report does not apply every method of the course. It uses the methods that fit a dense, directed network on a map, and it states briefly why the others do not (Section~\ref{sec:res-other}). The question has four parts.
+The report does not apply every method of the course. It uses the methods that fit a dense, directed network on a map, and it states briefly why the others do not (Section~\ref{sec:res-other}). We answer the research question in four steps.
 
 \begin{enumerate}
 \item Directional flow. Where does swell start and end, and is this more than geography?
@@ -53,7 +53,7 @@ The report does not apply every method of the course. It uses the methods that f
 \item Change over time. Does the supply of a coast shift with the season or with El Ni\~no?
 \end{enumerate}
 
-Table~\ref{tab:status} gives the state of each part.
+Table~\ref{tab:status} gives the state of each step.
 
 \begin{table}[!ht]
 \centering
@@ -61,7 +61,7 @@ Table~\ref{tab:status} gives the state of each part.
 \label{tab:status}
 \begin{tabular}{lll}
 \hline
-Part & State & Section \\
+Step & State & Section \\
 \hline
 Network and validation & Computed & \ref{sec:res-network}, \ref{sec:res-validation} \\
 1. Directional flow & Computed & \ref{sec:res-flow} \\
