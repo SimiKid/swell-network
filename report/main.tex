@@ -493,15 +493,21 @@ Five more methods of the course were applied. They describe the network as a str
 
 \section{Discussion \& Conclusion}
 
-\subsection{What the network shows}
+\subsection{Answer to the research question}
 
-The network recovers the main features of swell from the timing of events. Swell starts in the storm belts, runs towards the equator and the east, and the largest swell reaches each coast from one side. The directions are the part of this that geography does not explain. The clustering and the basins are mostly geography, and we do not use them as evidence for swell.
+\paragraph{Which regions generate the swell of a coast?} The network names the regions upstream of a coast. The largest swell of Hawaii comes from the north-west and north, that of California from the north-west and west, and that of central Chile from the south-west. At the scale of the ocean these regions belong to the storm belts, from which swell runs towards the equator and the east. The directions are the part of this that geography does not explain. The clustering and the basins are mostly geography, and we do not use them as evidence for swell.
 
 The definition of an event decides which sources appear. A threshold on the height selects the largest swell of a coast, which comes from the nearer storms. Swell from the other hemisphere reaches Hawaii and California, but it arrives low and is missing from the network. The arrivals on the period bring it back as candidates. A source map is therefore an answer to a stated question, and the question has to name what counts as an arrival.
 
-Several methods of the course assume that something is passed on from node to node. Swell is not. It crosses a cell and is not sent out again there. Measures on direct edges have a physical reading in this network, and measures on chains of edges do not.
+\paragraph{Can a network of events recover source regions and travel times?} For the regions and the order of arrival the answer is yes, as far as we can test it. All 28 edges between two buoys have the direction that the buoys show. For the travel times the answer is yes with a bias. They grow with the distance and lie within 12 hours of the buoys for 26 of the 28 edges. At Hawaii, California and Chile the fitted speed is 15\% to 19\% too high, so the times are too short. The tests with buoys cover the North Pacific only.
 
-The season decides where the far swell of Hawaii and California comes from, and the climate state does not show at single coasts. With six El Ni\~no and eleven La Ni\~na years only large differences can be found, so the result does not exclude an effect. The larger number of events at Hawaii in El Ni\~no years is a candidate for a test on a longer period.
+\paragraph{Does the supply change?} The season decides where the far swell of Hawaii and California comes from. The climate state does not show at single coasts, although the map of the sinks changes as a whole. With six El Ni\~no and eleven La Ni\~na years only large differences can be found, so the result does not exclude an effect at a coast.
+
+\subsection{What network methods add, and where they stop}
+
+Two steps of network science carry the results. The first is the null model. Without the distance model the clustering and the communities would look like findings about swell. The second is the strength of a node, which turns 1.28 million edges into one map of sources and one of sinks.
+
+Several other methods assume that something is passed on from node to node. Swell is not. It crosses a cell and is not sent out again there. Measures on direct edges have a physical reading in this network, and measures on chains of edges do not. This holds for any network that is built from the timing of events along a path, and it is the reason why betweenness, shortest paths and spreading say little here.
 
 \subsection{Limitations} \label{sec:limits}
 
@@ -518,7 +524,9 @@ The season decides where the far swell of Hawaii and California comes from, and 
 
 \subsection{Conclusion} \label{sec:conclusion}
 
-The largest swell of a coast comes from one side and from the nearer storms. Across the Pacific the swell runs from the storm belts towards the equator and the east, and this direction is not a product of the map. Candidate sources across the equator appear at Hawaii and California only when an arrival is defined by the period. These candidates supply most of the long-period swell in the northern summer, when the Southern Ocean has its winter. An effect of El Ni\~no on single coasts is not established with the 20 years of data. \pending{Final conclusion, once the group has agreed on the extension.}
+We asked where the waves of a coast come from and whether a network of events can show it. It can for the regions, and with a known bias for the travel times. Swell runs from the storm belts towards the equator and the east, and this direction is not a product of the map. The largest swell of a coast comes from one side and from the nearer storms. Candidate sources across the equator appear at Hawaii and California only when an arrival is defined by the period, and they supply most of the long-period swell from April to September. An effect of El Ni\~no on single coasts is not established with 20 years of data.
+
+\pending[Group]{Final conclusion and outlook, once the open analyses are done. At most 150 words more. State what each new result changes in the four answers.}
 
 
 \section*{Author Contributions}
