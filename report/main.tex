@@ -8,10 +8,12 @@
 \newcommand{\pending}[1]{\textit{[Pending. #1]}}
 
 % STATUS OF THIS DRAFT, 2 December 2026
-% - Written after Milestone 5 (filters and network). Milestones 6 to 16 are open.
+% - Written after Milestone 5 (filters and network). Milestones 6 to 10 added on 5 December 2026.
 % - Every number comes from results/02_mask_summary.md, results/03_buoy_summary.md,
 %   results/03_buoy_stations.csv, results/04_event_summary.md, results/05_link_summary.md,
-%   results/05b_null_check.md, results/06_network_summary.md or feasibility/README.md.
+%   results/05b_null_check.md, results/06_network_summary.md, results/07_statistics_summary.md,
+%   results/08_centrality_summary.md, results/09_null_model_summary.md,
+%   results/10_community_summary.md, results/11_source_summary.md or feasibility/README.md.
 %   Rerun the steps and update the numbers if the code changes.
 % - Target length of the final report is 7,000 to 8,500 words. The built PDF of this draft
 %   has about 10,340 (pdftotext main.pdf - | wc -w, which counts tables, captions and
@@ -34,7 +36,7 @@
 \maketitle
 
 \begin{abstract}
-We ask which ocean regions generate the swell that reaches a given coast, and whether a network of synchronised swell events can recover these source regions and travel times. The network is built from ERA5 reanalysis fields of the Pacific from 2005 to 2025. Nodes are ocean grid cells of 2 degrees. A directed edge runs from cell A to cell B when large-swell events at A are followed by large-swell events at B within 14 days more often than chance allows. This draft reports the state after the network step. Of the 5,246 cells in the data box, 4,136 are nodes. The records of 13 buoys are cleaned and give 1,737,668 usable station hours for the later comparison with ERA5. The nodes have 1,422,891 swell events, a median of 15.3 per node and year. Of 15.7 million ordered pairs of nodes, 2.2 million are linked significantly. Filters for swell speed, land and swell direction keep 1.28 million of them as edges of the swell network, with a median travel time of 2.25 days and a median speed of 1,249 km per day. Regions upstream of the coasts, along the storm tracks of the Southern Ocean and the North Pacific, are the main sources, and the eastern tropical Pacific is the main sink. About 30\% of the edges are faster than the swell measured at their target and are flagged. \pending{The analysis and the validation follow in Milestones 6 to 11. Replace this abstract when the results exist.}
+We ask which ocean regions generate the swell that reaches a given coast, and whether a network of synchronised swell events can recover these source regions and travel times. The network is built from ERA5 reanalysis fields of the Pacific from 2005 to 2025. Nodes are ocean grid cells of 2 degrees. A directed edge runs from cell A to cell B when large-swell events at A are followed by large-swell events at B within 14 days more often than chance allows. This draft reports the state after the network step. Of the 5,246 cells in the data box, 4,136 are nodes. The records of 13 buoys are cleaned and give 1,737,668 usable station hours for the later comparison with ERA5. The nodes have 1,422,891 swell events, a median of 15.3 per node and year. Of 15.7 million ordered pairs of nodes, 2.2 million are linked significantly. Filters for swell speed, land and swell direction keep 1.28 million of them as edges of the swell network, with a median travel time of 2.25 days and a median speed of 1,249 km per day. Regions upstream of the coasts, along the storm tracks of the Southern Ocean and the North Pacific, are the main sources, and the eastern tropical Pacific is the main sink. About 30\% of the edges are faster than the swell measured at their target and are flagged. \pending{This abstract describes the state after the network step. The analysis and the validation of Milestones 6 to 10 are in the report and not yet in the abstract. Replace it when Milestone 11 and the discussion exist.}
 \end{abstract}
 
 
@@ -113,7 +115,7 @@ Step \texttt{pipeline/03\_clean\_buoys.py} reads all buoy files. The files come 
 
 The kept rows are assigned to the nearest full hour and averaged per hour. This handles the reporting minute, which changed several times between 2005 and 2025. The result is one hourly grid of 13 stations by 184,080 hours. For each buoy the nearest node is stored.
 
-\subsection{Quality flag for two neighbouring buoys}
+\subsection{Quality flag for two neighbouring buoys} \label{sec:flag}
 
 Stations 51001 and 51101 lie 15 km apart north-west of Hawaii and map to the same node. They should measure the same waves. In some periods they disagree. For each day $d$ we compute the relative difference
 \begin{equation} \label{eq:reldiff}
@@ -169,7 +171,7 @@ A significant link shows that the events of two nodes are related. It does not s
 \begin{equation} \label{eq:speed}
 c_g = \frac{g\,T}{4\pi},
 \end{equation}
-which is 674 km per day for 10 s and 1,686 km per day for 25 s. \pending{Citation for linear wave theory.} Events need a mean swell period of at least 10 s, and longer periods than 25 s hardly occur. A link passes when its great-circle distance $d$ and travel time $\tau$ satisfy
+which is 674 km per day for 10 s and 1,686 km per day for 25 s. \citep{Holthuijsen2007}. Events need a mean swell period of at least 10 s, and longer periods than 25 s hardly occur. A link passes when its great-circle distance $d$ and travel time $\tau$ satisfy
 \begin{equation} \label{eq:speed-filter}
 c_g(10~\text{s})\,(\tau - \Delta) \le d \le c_g(25~\text{s})\,(\tau + \Delta),
 \end{equation}
@@ -191,37 +193,45 @@ d \le 1.2\, c_g(T_p)\,(\tau + \Delta),
 \end{equation}
 and fails when it is more than 20\% faster than the swell of its own events. The margin of 20\% is a choice. The check is a flag and not a filter: the edges that fail stay in the network and are marked. The strict network is the network without them, and results that rest on travel times are checked on it.
 
-\subsection{Analysis (planned, Milestones 6 to 11)}
+\subsection{Analysis} \label{sec:analysis}
 
-\pending{Not started. The list states the plan.}
+The analysis reads the network of step 6 and applies the methods of the course. Every measure is computed on the network and on the strict network, so that a result that rests on the doubtful edges shows. Two properties of the network shape all of it. The grid cells shrink towards the poles: a cell covers 49,455 km$^2$ at the equator and 24,727 km$^2$ at 60 degrees, so averages over nodes are also given as averages over the ocean area. And the link measure $q$ falls with distance, so a sum of $q$ favours nodes with many near neighbours. The relative weight of an edge is therefore its $q$ divided by the mean $q$ of the edges in the same distance class of 500 km.
 
-\begin{itemize}
-\item Statistical properties. In and out degree, strength, link length, reciprocity and clustering, weighted by the area of a cell, which shrinks with latitude.
-\item Centrality. Sources by out-strength and by PageRank on the reversed graph, sinks, and corridors by betweenness.
-\item Random graphs. Erd\H{o}s--R\'enyi and directed configuration model as null models. A null model that preserves distance is planned as an extension, because nearby cells link trivially.
-\item Communities. Swell basins, tested against the null models and across thresholds.
-\item Scale-free property. A test for heavy tails in the degree distribution.
-\item Percolation and robustness. Removal of cells at random and as an attack on the strongest sources, compared with the Molloy--Reed prediction.
-\item Epidemic spreading. An SI process seeded at a storm region that spreads along the edges with their travel times.
-\item Social networks. The k-shell of every cell and its spreading ability, and a homophily measure for links within a hemisphere.
-\item Seasonal layers. Separate networks for northern winter and northern summer.
-\end{itemize}
+\paragraph{Statistical properties.} Step \texttt{pipeline/07\_network\_statistics.py} computes the out-degree and in-degree of every node, the strength (the sum of $q$ over its edges), the reciprocity (the share of the edges with a reverse edge), the clustering coefficient for directed networks \citep{Fagiolo2007} as networkx computes it \citep{Hagberg2008}, the number of edges on the shortest path between two nodes, and the length of the edges. A random network with the same number of nodes and edges is the first comparison: its reciprocity and its clustering equal the density, and its degrees follow a Poisson distribution.
+
+\paragraph{Centrality.} Step \texttt{pipeline/08\_centrality.py} ranks the nodes in three ways. The strength looks one step far: a source has a large out-strength, a sink a large in-strength. PageRank \citep{Brin1998} also counts what lies beyond the direct neighbours. A random walker follows the edges downstream, so PageRank ranks the sinks, and on the reversed network it ranks the sources. Betweenness is the share of the shortest paths between other nodes that pass through a node, with $-\ln q$ as the length of an edge, and it is computed exactly from all start nodes with the algorithm of \citet{Brandes2001}. PageRank and betweenness follow chains of edges. Swell is not sent out again at the nodes that it passes, so these two describe the structure of the network and not the path of the swell.
+
+\paragraph{Null models.} A number such as the clustering coefficient says little alone. Step \texttt{pipeline/09\_null\_models.py} therefore draws random networks that share chosen properties with the real one and computes the same numbers on them. Three models are used, and each keeps more than the one before. The random network (Erd\H{o}s--R\'enyi) keeps the number of nodes and edges. The configuration model keeps the out-degree and the in-degree of every node. It is built by edge swaps: two edges $a \to b$ and $c \to d$ become $a \to d$ and $c \to b$, unless this gives a self-loop or an edge that exists. The distance model keeps the out-degree of every node and the share of linked pairs in every distance class of 250 km. Every node draws new targets with a chance that depends on the distance alone, so the model has the geography of the network but no directions. The edge swaps follow \citet{Maslov2002}. The distance model is our own construction in the spirit of the spatial null model of \citet{Expert2011}, who let the expected number of links between two places depend on their distance as measured in the data. Twenty networks are drawn per model from a fixed seed.
+
+\paragraph{Communities.} Step \texttt{pipeline/10\_communities.py} divides the tested nodes into communities with the Louvain method, which searches the division with the largest modularity $Q$. The method is that of \citet{Blondel2008}, and we use the modularity for directed networks \citep{Leicht2008} with $q$ as weight. The method visits the nodes in a random order, so it is run from ten fixed seeds, and the run with the largest $Q$ is reported. Two divisions are compared with the adjusted Rand index \citep{Hubert1985}, which is 1 for identical divisions and about 0 for unrelated ones. The division is repeated on the strict network, with relative weights, without weights and at two other resolutions, and its modularity is compared with that of the null models.
+
+\paragraph{Source maps.} Step \texttt{pipeline/11\_source\_maps.py} answers the research question for four coasts: the north shore of Hawaii, California, central Chile and eastern Australia. A coast is the tested node nearest to a position off the coast, and its sources are the nodes with an edge to it. Only direct edges count, because swell is not sent out again at the nodes that it passes. A source is a cell upstream of the coast and not the centre of a storm: under an active storm most of the wave energy is wind sea, and an event marks swell that passes a cell. The sources are sorted by the compass sector in which they lie as seen from the coast. The footprint of a sector is the share of the ocean area within reach of the coast that is a source, where the reach is the distance that holds 95\% of the sources. A line through the origin is fitted to the distance of the sources against their travel time, and its slope is one swell speed for the coast.
+
+\paragraph{Robustness.} Step \texttt{pipeline/12\_robustness.py} removes nodes and follows the largest connected component, in which two nodes are joined by a chain of edges in any direction. The nodes are removed in three orders: at random (the mean of 20 orders), the strongest sources first, and the nodes with the most neighbours first. The breakdown point is the removed share at which the largest component falls below 5\% of the nodes. The full network is too dense to break, so the test runs on a backbone: every node keeps its five strongest outgoing edges. The breakdown under random failure is compared with the Molloy--Reed prediction $f_c = 1 - 1/(\kappa - 1)$ with $\kappa = \langle k^2 \rangle / \langle k \rangle$, which uses the degrees alone, and with a shuffled backbone that has the same degrees and no geography. The criterion for a large component is that of \citet{Molloy1995}, the formula for the breakdown is from \citet{Cohen2000}, and the comparison of random failure with an attack follows \citet{Albert2000}. Removing a cell of the ocean has no physical counterpart, so this describes the structure of the network. One part has a direct reading: the share of the link measure of a coast that is left when its sources are removed shows how concentrated its supply is.
+
+\paragraph{Spreading.} Step \texttt{pipeline/13\_spreading.py} applies three ideas from the chapters on epidemics and social networks. All three follow chains of edges, so they also describe the structure and not the swell. First, an SI process that moves along every edge in its travel time reaches a node at the time of the fastest chain of edges. For real swell paths no chain could beat the direct edge, which follows the great circle, so the share of the edges that a chain beats measures whether the travel times of the network add up. Second, the spreading ability of a node is the mean size of the SIR outbreak that it starts, when every edge passes the infection on with the same probability. One draw of open edges gives the outbreak of every start node at once, and 200 draws are averaged. The probability is set to 1.5 and 3 times the epidemic threshold $\langle k \rangle / \langle k_{\mathrm{in}} k_{\mathrm{out}} \rangle$ of a directed network. We test which property of a node predicts its spreading ability: the out-degree, the out-strength or the k-shell, the layer of the network in which the node lies when the directions are ignored. Third, homophily is measured with the assortativity coefficient of a grouping of the nodes, which is 0 for random mixing and 1 when no edge leaves its group. The outbreak as the set of nodes that open edges reach is the mapping of the SIR model onto bond percolation \citep{Newman2002}. The threshold is the percolation threshold of a directed network \citep{Schwartz2002}; reading it as an epidemic threshold is our own step, because \citet{Newman2002} treats undirected networks. The k-shell as a predictor of spreading is from \citet{Kitsak2010}, and the assortativity coefficient from \citet{Newman2003}.
+
+\pending{Milestone 11 is not started. Seasonal layers: separate networks for northern winter and northern summer.}
 
 \subsection{Methods from outside the course}
 
-The analysis uses methods of the course. The construction of the network does not: the link measure is event synchronisation \citep{Quiroga2002}, the significance test takes its chance values from time-shifted event series, and the filters are physics and geometry. Two planned steps also come from outside the course: a null model that preserves distance, and a backbone of the network for the robustness analysis \citep{Serrano2009}.
+The analysis uses methods of the course. The construction of the network does not: the link measure is event synchronisation \citep{Quiroga2002}, the significance test takes its chance values from time-shifted event series, and the filters are physics and geometry. Two steps of the analysis also come from outside the course: a null model that preserves distance, and a backbone of the network for the robustness analysis. Our backbone keeps the five strongest outgoing edges of every node. This is simpler than the disparity filter \citep{Serrano2009}, and it gives every node the same number of outgoing edges.
 
-\subsection{Validation (planned, Milestone 10)}
+\subsection{Validation} \label{sec:validation}
 
-\pending{Not started.}
+The validation follows the three steps from the course, after a verification of the code. Step \texttt{pipeline/14\_validation.py} holds the parts that need data.
 
-The validation follows the three steps from the course. Face validation compares the network with swell theory. Empirical input validation compares ERA5 with the buoys. Empirical output validation compares the source maps with published source regions. The code is verified with test cases, such as simulated data with a known swell speed.
+\paragraph{Verification of the code.} Swell is simulated at a row of five nodes up to 6,000 km from a source. Eighty storms in four years start at random times, and their swell reaches every node at a fixed speed and raises the swell height there for three time steps. The event rule and the link scan of the project run on this field, and the travel times that they find are compared with distance divided by speed. The automated tests repeat the simulation and check every method on small cases with a known answer.
 
-The buoys measure the total sea state. The comparison with ERA5 therefore uses the total wave height and the peak period, and it covers 2005 to 2024, because the file for 2025 does not hold these variables. \pending{Decision of the group on these variables, and on whether station 51001 is kept with the flag or dropped.}
+\paragraph{Face validation.} The network is compared with what linear wave theory and the swell climate predict: the speed of the edges, the direction of the swell against the bearing to the source, the flow from the storm belts towards the equator, and the source regions of the coasts.
+
+\paragraph{Input validation.} ERA5 is a model and the buoys measure. The buoys measure the total sea state, so the total wave height and the peak period of ERA5 at the node of a buoy are compared with the significant wave height and the dominant period of the buoy. A buoy value is the mean of the six hours around an ERA5 time step. The comparison covers 2005 to 2024, because the file for 2025 does not hold these variables, and it uses one station per node without the hours that carry the quality flag (Section~\ref{sec:flag}). We report the bias, the root mean square error, the scatter index (the error divided by the mean of the buoy) and the correlation. The events are checked in the same way: for every event at the node of a buoy, we take the rank of the wave height that the buoy measured at that time step among all buoy values of the same calendar month. Unrelated events would have a median rank of 50.
+
+\paragraph{Output validation.} An edge between the nodes of two buoys says that swell reaches the second buoy after the first, with the travel time of the edge. The buoy records give an independent estimate. The wave height of the target buoy is correlated with that of the source buoy at every delay from $-14$ to 14 days, after the mean of the calendar month is removed, and the delay with the largest correlation is the travel time that the buoys give. No ERA5 data enter it. The source maps are also compared with published source regions. \pending{Decision of the group on whether station 51001 is kept with the flag or dropped.}
 
 \section{Results}
 
-Results exist for the data, event, link and network steps. \pending{Results of Milestones 6 to 11.}
+Results exist for the data, event, link and network steps and for the statistical properties, the centrality, the null models, the communities, the sources of four coasts, the robustness, the spreading and the validation. \pending{Results of Milestone 11.}
 
 \subsection{Node set}
 
@@ -536,6 +546,271 @@ Strict network (period check) & 892,345 \\
 \hline
 \end{tabular}
 \end{table}
+
+\subsection{Statistical properties} \label{sec:res-stats}
+
+The network is dense. Its 1,277,739 edges are 8.1\% of the ordered pairs of tested nodes, and a node has 322 outgoing and 322 incoming edges in the mean (Table~\ref{tab:stats}). The degrees spread far more widely than in a random network of the same density: the standard deviation of the out-degree is 273, where a Poisson distribution gives 18. The network still has no heavy tail. The largest out-degree is 3.6 times the mean and the largest in-degree 4.5 times, and the distribution bends down on logarithmic axes (Fig.~\ref{fig:degree-distribution}). The network is not scale-free, as expected for a network on a map, where no node can reach beyond the ocean.
+
+\begin{table}[!ht]
+\centering
+\caption{Statistical properties of the network and of the strict network, over the 3,968 tested nodes.}
+\label{tab:stats}
+\begin{tabular}{lrr}
+\hline
+ & Network & Strict network \\
+\hline
+Edges & 1,277,739 & 892,345 \\
+Density & 8.12\% & 5.67\% \\
+Mean degree & 322 & 225 \\
+Median out-degree (by area) & 246 (219) & 154 (145) \\
+Median in-degree (by area) & 224 (246) & 125 (153) \\
+Reciprocity & 0.024 & 0.021 \\
+Reciprocity over density & 0.29 & 0.37 \\
+Mean clustering coefficient & 0.294 & 0.254 \\
+Clustering over density & 3.6 & 4.5 \\
+Pairs joined by a chain of edges & 86.5\% & 84.0\% \\
+Mean number of edges on the shortest path & 3.31 & 4.31 \\
+Median edge length & 3,095 km & 3,318 km \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/07_degree_distribution}
+    \caption{Share of the tested nodes with at least $k$ outgoing (left) and incoming edges (right), for the network and the strict network. The dotted lines are random networks with the same mean degree.}
+    \label{fig:degree-distribution}
+\end{figure}
+
+The edges have a direction. Only 2.4\% of them have a reverse edge, which is 0.29 times the density, so two-way pairs are rarer than chance gives. Out-degree and in-degree are negatively correlated (rank correlation $-0.16$): the nodes that send swell to many nodes receive it from few. The bands show where. A node north of 20 N has a median of 396 outgoing and 165 incoming edges, a node south of 20 S 414 and 196, and a node in the tropics 104 and 442. Of all edges, 45.7\% run from the mid-latitudes into the tropics and 0.4\% the other way. The network recovers the known picture of swell that is generated in the storm belts and runs towards the equator \citep{Alves2006, Semedo2011}.
+
+The clustering coefficient is 0.294, 3.6 times the density: the neighbours of a node are linked to each other far more often than in a random network. On a map this is expected, because the neighbours of a node are near each other. Whether it is more than geography is the question for the null model that keeps the distances.
+
+The strict network gives the same picture with fewer edges. The rank correlation of the node measures between the two networks is 0.97 for the out-degree, 0.95 for the in-degree and 0.75 for the clustering coefficient.
+
+\subsection{Sources, sinks and corridors} \label{sec:res-centrality}
+
+By out-strength the sources of the Pacific lie in the Southern Ocean (Fig.~\ref{fig:sources-sinks}). All of the 198 nodes in the top 5\% lie south of 20 S, between 56 S and 34 S, with their centre at 45 S 228 E. A second, weaker source region is the storm track of the North Pacific near 35 N. The band south of 20 S holds 34\% of the tested ocean area and 58\% of the out-strength. The sinks lie in the eastern tropical Pacific: all nodes in the top 5\% of the in-strength lie between 10 S and 16 N, with their centre at 3 N 256 E. The tropics hold 43\% of the area, 16\% of the out-strength and 56\% of the in-strength.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/08_sources_sinks}
+    \caption{Sources and sinks of the network. Top: out-strength and in-strength, the sum of the link measure over the outgoing and the incoming edges of a node. Bottom: PageRank on the reversed network and on the network, as a multiple of the value of a node in a network of equal nodes. Dark grey nodes have no links.}
+    \label{fig:sources-sinks}
+\end{figure}
+
+This ranking does not depend on the fall of $q$ with distance. With relative weights the out-strength keeps 86\% of its top nodes and the in-strength 93\%, and the rank correlations are 1.00. It also holds in the strict network, with rank correlations of 0.97 and 0.95.
+
+PageRank gives another answer for the sources, and the difference is an effect of the method. On the reversed network it collects at the nodes that nothing leads into. Its top nodes have a median of 58 incoming edges, against 224 for all tested nodes, and they lie off Japan and at the western edge of the data box, where 26 of the 198 lie within three cells of 120 E. Swell enters the box there from the Indian Ocean, and its sources outside the box are not in the network. Out-strength and PageRank on the reversed network share none of their top nodes. For the sinks the two measures agree better (41\% shared top nodes): PageRank collects at the nodes that lead nowhere, on the coast of Central America and in the Solomon Sea. We therefore use the strength to name sources and sinks.
+
+Betweenness finds no corridors. Its value at a node agrees with the mean of the neighbouring cells at a rank correlation of 0.31, against 1.00 for the out-strength, so it jumps from cell to cell and forms no regions. The network is dense and many chains of nearly the same cost join two nodes, so small differences in $q$ decide which single node carries a path. Between the network and the strict network the rank correlation of the betweenness is 0.62 and only 54\% of the top nodes are shared.
+
+\subsection{Null models} \label{sec:res-null}
+
+Table~\ref{tab:null} compares the network with the three null models. The random network and the configuration model are far from the network in every number, which was expected for a dense network on a map. The distance model is the comparison that counts.
+
+\begin{table}[!ht]
+\centering
+\caption{The network against the mean of 20 random networks per null model. The random networks vary by less than 1\% of their mean in every number, except the correlation in the random network, which scatters around 0. Every difference in the table is far outside chance.}
+\label{tab:null}
+\begin{tabular}{lrrrr}
+\hline
+ & Network & Random & Configuration & Distance \\
+\hline
+Reciprocity & 0.024 & 0.081 & 0.051 & 0.238 \\
+Clustering coefficient & 0.294 & 0.081 & 0.130 & 0.224 \\
+Edges towards the equator & 88.0\% & 50.0\% & 79.9\% & 63.6\% \\
+Edges towards the east & 83.6\% & 50.0\% & 64.0\% & 49.7\% \\
+Median edge length & 3,095 km & 6,811 km & 6,332 km & 3,150 km \\
+Correlation of out- and in-degree & $-0.16$ & $0.00$ & $-0.16$ & $0.66$ \\
+\hline
+\end{tabular}
+\end{table}
+
+Three results hold against the distance model. First, the direction of the edges is not geography. A network in which only the distance decides who is linked has a reciprocity of 0.238, ten times that of the network, because near nodes are linked in both directions. Second, the edges point towards the equator (88\% against 64\%) and towards the east (84\% against 50\%). Third, the negative correlation of out-degree and in-degree turns positive in the distance model, where a node with many near nodes sends to many and receives from many. That sources and sinks are different places is therefore a property of the swell and not of the map.
+
+The clustering is mostly geography. The distance model reaches a clustering coefficient of 0.224, 76\% of the value of the network, and 60\% in the strict network. The rest is more than distance explains, and it fits swell fronts that reach neighbouring cells together.
+
+\subsection{Swell basins} \label{sec:res-communities}
+
+The Louvain method divides the network into five communities with a modularity of 0.525 (Fig.~\ref{fig:communities}), and a sixth of ten nodes off north-western Australia. 77\% of the link measure lies inside the communities. They are compact regions: the western North Pacific with the western tropics (1), the south-east Pacific (2), the north-east Pacific (3), the central South Pacific (4), and the Tasman Sea with the Indian Ocean sector (5).
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.75\linewidth]{../results/10_communities}
+    \caption{Communities of the network by the Louvain method with the link measure as weight, the run with the largest modularity of ten seeds. Dark grey nodes have no links.}
+    \label{fig:communities}
+\end{figure}
+
+The basins are not closed, and the swell that crosses their borders has a direction (Table~\ref{tab:basins}). Basin 5 sends out 9.3 times the link measure that it receives, basin 1 2.8 times and basin 4 2.4 times. Basins 2 and 3, the eastern Pacific in both hemispheres, receive more than they send. The swell moves from west to east: basin 5 sends 25\% of its outgoing link measure to basin 4, basin 4 sends 27\% to basin 2, and basin 1 sends 19\% to basin 3. The central South Pacific also feeds the north-east Pacific with 13\%, the one flow across the equator that is larger than 10\%.
+
+\begin{table}[!ht]
+\centering
+\caption{The five swell basins. Kept inside is the share of the link measure of the outgoing edges of a basin that ends in the same basin.}
+\label{tab:basins}
+\begin{tabular}{llrrrr}
+\hline
+Basin & Region & Nodes & Area & Kept inside & Sent over received \\
+\hline
+1 & Western North Pacific and western tropics & 964 & 26\% & 76\% & 2.76 \\
+2 & South-east Pacific & 930 & 23\% & 88\% & 0.46 \\
+3 & North-east Pacific & 849 & 22\% & 86\% & 0.34 \\
+4 & Central South Pacific & 730 & 18\% & 58\% & 2.40 \\
+5 & Tasman Sea and Indian Ocean sector & 485 & 11\% & 72\% & 9.33 \\
+\hline
+\end{tabular}
+\end{table}
+
+The number of basins is stable and their borders are less so. All ten runs give five communities of 20 nodes or more, but two runs agree at an adjusted Rand index of 0.83 in the mean and 0.71 at the lowest. With relative weights the division stays the same (0.97). In the strict network it has six communities and agrees at 0.72, and without weights it has four and agrees at 0.80. At half the resolution three communities are left, at twice the resolution nine. The basins are therefore a description at one scale, and a node near a border may belong to either side.
+
+Most of the modularity is geography. Without weights the network reaches a modularity of 0.460. The configuration model reaches 0.038, so the degrees explain nothing of the division. The distance model reaches 0.376, 82\% of the network: a network in which only the distance decides also falls into compact regions. The basins of the swell network are sharper than that, but the evidence that they are more than regions on a map is the direction of the flow between them, not the modularity.
+
+\subsection{Sources of four coasts} \label{sec:res-sources}
+
+Every coast is fed from one side (Fig.~\ref{fig:source-maps}, Table~\ref{tab:sources}). The north shore of Hawaii has 247 sources, 58\% of them to the north-west and 30\% to the north. California has 275, to the north-west and the west. Central Chile has 405, 69\% of them to the south-west. In the main sector almost every cell within reach is a source: the footprint is 95\% for Hawaii, 83\% for California and 98\% for Chile, and it is 0\% in the sectors on the far side. The sources are therefore not simply the nearest cells. They are the cells from which the swell of the storm belts runs towards the coast.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/11_source_maps}
+    \caption{Sources of four coasts (red star). Left: link measure $q$ of the edge from each source to the coast. Right: travel time in days. Hatched sources fail the period check and are not in the strict network.}
+    \label{fig:source-maps}
+\end{figure}
+
+\begin{table}[!ht]
+\centering
+\caption{Sources of four coasts. The fitted speed is the slope of distance against travel time in the strict network, and the ratio compares it with the group speed of the median peak period measured at the same events.}
+\label{tab:sources}
+\begin{tabular}{lrrrrrr}
+\hline
+Coast & Sources & Strict & Area (million km$^2$) & Median travel time & Fitted speed & Ratio \\
+\hline
+Hawaii (north shore) & 247 & 201 & 9.71 & 2.00 days & 1,231 km/day & 1.15 \\
+California & 275 & 200 & 10.02 & 1.75 days & 1,226 km/day & 1.16 \\
+Central Chile & 405 & 343 & 13.43 & 2.25 days & 1,271 km/day & 1.19 \\
+Eastern Australia & 23 & 12 & 0.86 & 0.50 days & 1,293 km/day & 1.50 \\
+\hline
+\end{tabular}
+\end{table}
+
+The sources stay inside the basins of Section~\ref{sec:res-communities}. Hawaii lies in the north-east Pacific basin and takes 69\% of its link measure from it and 31\% from the western North Pacific. California and Chile take all of theirs from their own basin. All sources of Hawaii lie within 4 days, all but one of the 275 of California, and 97\% of those of Chile.
+
+The sources lie on a line of distance against travel time, as travelling swell does. In the strict network the line explains 93\% of the variation of the distance for Hawaii, 92\% for California and 98\% for Chile. Its slope is 1,226 to 1,271 km per day, the group speed of swell with a period of 18 to 19 s. The peak period measured at the same events has a median of 15.7 to 15.9 s, whose swell travels about 1,060 km per day. The network is thus 15\% to 19\% faster than the swell that carries most of the energy. We see two possible reasons and cannot separate them: the longest waves of a swell train travel fastest and arrive first, and storms that move towards the coast shorten the delay.
+
+Two results are negative. No coast has a source on the other side of the equator, although swell from the Southern Ocean is known to reach Hawaii and California in the northern summer (Section~\ref{sec:limits}). And eastern Australia has only 23 sources, all within one day and 1,428 km, of which 12 are in the strict network. Its map shows the swell of the southern Tasman Sea and nothing beyond.
+
+\subsection{Robustness} \label{sec:res-robustness}
+
+The full network holds together until 95\% of its nodes are removed, because a node has 636 neighbours in the mean. The backbone of five edges per node has 19,452 edges and 9.8 neighbours per node, and it breaks (Fig.~\ref{fig:removal}, Table~\ref{tab:robustness}). Under random failure it breaks when 78\% of the nodes are removed. Its degrees alone predict 89\% (Molloy--Reed), and the shuffled backbone with the same degrees breaks at 87\%. The real backbone is therefore more fragile than its degrees: its edges join near nodes, so removing nodes cuts the map into pieces.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/12_removal_curves}
+    \caption{Size of the largest connected component while nodes are removed, for the backbones and the three orders of removal.}
+    \label{fig:removal}
+\end{figure}
+
+\begin{table}[!ht]
+\centering
+\caption{Share of the nodes that must be removed until the largest component falls below 5\% of the nodes. Backbone of $k$ strongest outgoing edges per node.}
+\label{tab:robustness}
+\begin{tabular}{lrrrrr}
+\hline
+Network & Random & Molloy--Reed & Shuffled & Attack on sources & Attack on hubs \\
+\hline
+Backbone, $k = 3$ & 69\% & 82\% & 80\% & 91\% & 54\% \\
+Backbone, $k = 5$ & 78\% & 89\% & 87\% & 91\% & 70\% \\
+Backbone, $k = 10$ & 87\% & 95\% & 92\% & 92\% & 85\% \\
+Backbone, $k = 20$ & 92\% & 97\% & 95\% & 94\% & 91\% \\
+Strict backbone, $k = 5$ & 78\% & 89\% & 87\% & 91\% & 70\% \\
+Full network & 95\% & 100\% & & 94\% & 93\% \\
+\hline
+\end{tabular}
+\end{table}
+
+The attack on the strongest sources breaks the backbone at 91\%, later than random failure. The strongest sources lie together in the Southern Ocean (Section~\ref{sec:res-centrality}). Removing them takes one region off the map and leaves the rest in one piece, where random removal makes holes everywhere. The attack on the hubs of the backbone works best and still needs 70\% of the nodes. The network has no small set of nodes that holds it together, in line with its degree distribution without a heavy tail (Section~\ref{sec:res-stats}). The strict backbone gives the same numbers.
+
+The supply of the coasts is equally spread. The strongest 10\% of the sources of a coast hold 25\% of its link measure at Hawaii, 24\% at California, 23\% at Chile and 16\% at eastern Australia. A coast loses half of its supply only when 65 (Hawaii), 77 (California) or 115 (Chile) of its strongest sources are removed. No coast depends on a few cells.
+
+\subsection{Spreading, best spreaders and homophily} \label{sec:res-spreading}
+
+\paragraph{Travel times do not add up.} For 85\% of the edges a chain of other edges is faster than the edge itself, and for 99\% of the edges with a travel time of two days or more (Fig.~\ref{fig:chains}). The median gain is 18 hours, or 28\% of the travel time. The strict network gives 88\%. Edges of 12 hours or less are not the cause: without them a chain still beats 65\% of the edges. The reason is the width of the speed filter, which allows 674 to 1,686 km per day. A chain of fast edges beats a slow direct edge. An SI process on the travel times would thus arrive earlier than any swell. This is why the source maps use direct edges only, and why shortest paths are not read as swell paths.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.7\linewidth]{../results/13_chain_shortcuts}
+    \caption{Travel time of every edge against the fastest chain of edges between the same two nodes. Below the line a chain beats the direct edge.}
+    \label{fig:chains}
+\end{figure}
+
+\paragraph{Best spreaders.} In the full network the out-degree predicts the spreading ability of a node best, with a rank correlation of 0.87 at 1.5 times the threshold and 0.79 at 3 times (Table~\ref{tab:spreaders}). On the backbone, where every node has at most five outgoing edges, the out-strength is best (0.54 and 0.51). The k-shell is the worst predictor in all four cases and is negatively related on the backbone. It ignores the direction of the edges: its rank correlation with the in-degree is 0.65, so a node can lie in the core because it receives from many nodes, and such a node passes little on. The best spreaders are the sources of Section~\ref{sec:res-centrality}, in the Southern Ocean and off Japan (Fig.~\ref{fig:spreading}), and the core lies in the eastern Pacific, from the tropics to the south-east. The result of \citet{Kitsak2010}, found on undirected networks, that the k-shell marks the best spreaders does not carry over to this directed network.
+
+\begin{table}[!ht]
+\centering
+\caption{Rank correlation of the spreading ability of a node with three of its properties. The probability per edge is a multiple of the epidemic threshold, which is 0.0039 for the full network and 0.207 for the backbone.}
+\label{tab:spreaders}
+\begin{tabular}{llrrrr}
+\hline
+Network & Probability & Mean outbreak & Out-degree & k-shell & Out-strength \\
+\hline
+Full network & 1.5 $\times$ threshold & 0.4\% & 0.87 & 0.20 & 0.79 \\
+Full network & 3 $\times$ threshold & 4.5\% & 0.79 & 0.07 & 0.69 \\
+Backbone, $k = 5$ & 1.5 $\times$ threshold & 2.0\% & 0.23 & $-0.19$ & 0.54 \\
+Backbone, $k = 5$ & 3 $\times$ threshold & 18.9\% & 0.22 & $-0.29$ & 0.51 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/13_spreading_ability}
+    \caption{Left: spreading ability, the mean share of the nodes that an SIR outbreak from each node reaches in the full network at 1.5 times the threshold. Right: k-shell of each node in the full network.}
+    \label{fig:spreading}
+\end{figure}
+
+\paragraph{Homophily.} Of all edges, 79.1\% stay within their hemisphere (assortativity 0.57) and 53.8\% within their latitude band (0.36). Both values lie below those of the distance model, 86.9\% and 66.7\%. Position alone would keep more edges inside a hemisphere than the network does, because the edges of the network point towards the equator (Section~\ref{sec:res-null}) and so leave their band. The equator is no border in this network. For the swell basins the order is reversed: 68.9\% of the edges stay inside a basin, against 51.5\% in the distance model.
+
+\subsection{Validation} \label{sec:res-validation}
+
+\paragraph{Code.} On the simulated swell the code finds 1,196 of the 1,200 events and every travel time within 3.4 hours, less than one time step (Table~\ref{tab:simulation}). The four missed events show the rule at work: they fall into months in which swell fills more than 5\% of the time steps, so the smallest storm stays below the 95th percentile of its month. Against the direction of the swell the link measure stays at 0.20.
+
+\begin{table}[!ht]
+\centering
+\caption{Verification on simulated swell. The fitted speed is the slope of distance against the travel times that the link scan finds.}
+\label{tab:simulation}
+\begin{tabular}{rrrrr}
+\hline
+Speed (km/day) & Events found & Largest error & Fitted speed (km/day) & Smallest $q$ \\
+\hline
+800 & 400 of 400 & 3.0 h & 800 & 1.00 \\
+1,100 & 400 of 400 & 3.3 h & 1,092 & 1.00 \\
+1,400 & 396 of 400 & 3.4 h & 1,426 & 0.99 \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Face validation.} The network behaves as swell theory predicts in four respects. The median speed of the edges is 1,249 km per day, inside the range of the group speed of swell (Section~\ref{sec:res-network}). The swell at the target comes from the direction of the source for 78\% of the significant links. Of the edges, 88\% point towards the equator, against 64\% in the distance model (Section~\ref{sec:res-null}), and the strongest sources lie in the storm belt of the Southern Ocean. And the sources of a coast lie on a line of distance against travel time (Section~\ref{sec:res-sources}). The network fails in one respect: the far sources of Hawaii and California in the Southern Ocean are missing (Section~\ref{sec:limits}). The published swell climate agrees with the network in its main features. Swell is generated in the storm belts of the mid and high latitudes and spreads towards the equator \citep{Alves2006, Semedo2011}, as the sources and the direction of the edges show. The eastern tropical Pacific, the main sink of the network (Section~\ref{sec:res-centrality}), is a region where swell dominates the sea state \citep{Chen2002, Semedo2011}. The missing far sources are a real gap: \citet{Snodgrass1966} followed swell from Southern Ocean storms across the equator to Hawaii and Alaska.
+
+\paragraph{ERA5 against the buoys.} Over 265,309 time steps at 12 stations, the wave height of ERA5 has a correlation of 0.968 with the buoys, a bias of $-0.03$ m and an error of 0.31 m, which is 12\% of the mean of 2.47 m (Fig.~\ref{fig:era5-buoys}). Per station the correlation is 0.921 to 0.977 and the bias $-0.15$ to $+0.08$ m, although the centre of a node lies up to 112 km from its buoy. At the highest 5\% of the buoy values, above 4.8 m, ERA5 is 0.43 m or 7\% too low. The events use a percentile at every node and not a height in metres, so this bias moves the threshold with the data. The peak period agrees less well (correlation 0.80, error 1.8 s). It is the period of the highest peak of the spectrum and jumps between wind sea and swell when the two are of similar size. The values for the height are close to a published comparison of ERA5 with 103 NDBC buoys, which gives a bias of $-0.06$ m, an error of 0.33 m and a correlation of 0.96 \citep{Wang2021}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{../results/14_era5_buoys}
+    \caption{ERA5 at the node of a buoy against the buoy, all 12 stations, 2005 to 2024. Left: total wave height. Right: peak period.}
+    \label{fig:era5-buoys}
+\end{figure}
+
+\paragraph{Events against the buoys.} The nodes of the 12 buoys have 3,088 events at time steps with a buoy value. At 80\% of them the buoy measured a wave height at rank 90 or above of its calendar month, where 10\% would be chance, and the median rank per station is 93 to 97. The dominant period of the buoys at the events has a median of 12.5 to 14.9 s. The events of ERA5 are large long-period waves in the measurements as well.
+
+\paragraph{Edges against the buoys.} Twenty-eight edges of the network join the nodes of two buoys, over distances of 481 to 4,192 km. For all 28 the target buoy follows the source buoy, as the edge says (Fig.~\ref{fig:buoy-edges}). For 26 the delay between the buoys lies within 12 hours of the travel time of the edge, and the two are correlated with 0.78 over the edges. The two exceptions are edges of more than 3,500 km from the Gulf of Alaska to Hawaii, where the buoys give 18 hours and the edges 54 and 72 hours. The buoys give the longer delay for 19 edges and the shorter for 2, with a median difference of 6 hours. This agrees with Section~\ref{sec:res-sources}: the travel times of the network are somewhat shorter than those of the swell that carries most of the energy. The 38 pairs of buoys without an edge have a largest correlation of 0.14 in the median, against 0.37 for the pairs with an edge.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.6\linewidth]{../results/14_buoy_edges}
+    \caption{Travel time of the 28 edges between the nodes of two buoys against the delay of the largest correlation between the two buoy records. Colour: distance.}
+    \label{fig:buoy-edges}
+\end{figure}
+
+This check has two limits. The delay between two buoys comes from the total wave height, and a storm that moves from one buoy to the next raises it at both. The buoys therefore confirm the direction and the delay of the edges, but they do not separate swell from moving storms (Section~\ref{sec:limits}). And all buoys lie in the North Pacific between 17 N and 57 N, so the edges of the Southern Ocean and of the tropics are not validated.
 
 \subsection{Feasibility study}
 

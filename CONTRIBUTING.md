@@ -14,10 +14,10 @@ Optional: `pre-commit` runs the checks before every commit. Install it outside t
 
 ## Branches and pull requests
 
-- One branch per milestone or per fix, started from `main`: `milestone-6-statistics`, `fix-land-filter`. No commits directly on `main`.
+- One branch per milestone, per group of milestones or per fix, started from `main`: `milestone-6-statistics`, `fix-land-filter`. No commits directly on `main`.
 - Open a pull request and fill in the template. Ask one other member to review it.
 - Merge when the checks on GitHub are green and the review is done.
-- Keep a pull request to one milestone, so that it can be reviewed in one sitting.
+- A pull request may hold several milestones when they build on each other, as the analysis of Milestones 6 to 10 does: `milestones-6-10-analysis`. It then has one commit per topic, in the order of the milestones, so that it can be reviewed commit by commit.
 
 ## Commits
 
@@ -39,7 +39,7 @@ This runs ruff and the tests, the same commands as on GitHub.
 
 ## Pipeline and results
 
-- The steps run from the repository root, in order: `make pipeline` runs steps 02 to 06, and `make events`, `make links` and `make network` run single steps. Run times and memory are in the README.
+- The steps run from the repository root, in order: `make pipeline` runs steps 02 to 06, and `make events`, `make links` and `make network` run single steps. `make analysis` runs the analysis steps from 07 on, which read the network of step 06 and write to `results/` only. Run times and memory are in the README.
 - When the code of a step changes, or the code that it imports from `src/`, rerun this step and every step after it (events, links, network). Commit the changed files in `results/` in the same pull request. After a rerun of steps 04 to 06, also rewrite the manifest of the derived files with `python pipeline/check_derived.py --write` and commit it. `make derived-check` tells whether your local files are those of the manifest.
 - Numbers in `README.md`, `CLAUDE.md`, `docs/` and `report/main.tex` are copied from the files in `results/`.
 - A new dependency goes into `requirements.txt`. Install it and run `make lock` to refresh `requirements-lock.txt`.
