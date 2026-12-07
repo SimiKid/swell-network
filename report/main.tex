@@ -163,7 +163,13 @@ A significant link shows that the events of two nodes are related. It does not s
 
 The result is a directed network. Each edge has the link measure $q$ as its weight and a travel time, a distance and a speed.
 
-One kind of false edge survives in part. A storm that moves from $i$ to $j$ raises events at both, and storms move at the speed of swell. We therefore compare the speed of each edge with the group speed of the peak period measured at its target events. An edge that is more than 20\% faster, with the same tolerance of one time step, fails this period check. It stays in the network and is flagged. The network without the flagged edges is called the strict network. The flow and the source maps are computed on both.
+\subsection{Checks for moving storms} \label{sec:storms}
+
+One kind of false edge survives the filters in part. A storm that moves from $i$ to $j$ raises events at both, and storms move at the speed of swell. Two checks look for such edges. Neither removes an edge from the network.
+
+The period check compares the speed of each edge with the group speed of the peak period measured at its target events. An edge that is more than 20\% faster, with the same tolerance of one time step, fails. The network without the flagged edges is called the strict network. The flow and the source maps are computed on both.
+
+The wind-sea check does not use the speed. The wind sea is the part of the sea state that the local wind still drives. Its height is $\sqrt{H^2 - h^2}$, with the total wave height $H$ and the swell height $h$. A storm is at a node when the wind sea lies above its 95th percentile for the node and month. An event is local when a storm was at its node at the peak or in the 48 hours before it. An edge fails when more than half of the target events that it counted are local. The check covers 2005 to 2024, the years with a total wave height.
 
 \subsection{Validation} \label{sec:validation}
 
@@ -255,7 +261,10 @@ The network is dense. It holds 8.1\% of the ordered pairs, and a node has 322 ou
     \label{fig:buoy-edges}
 \end{figure}
 
-The check has two limits. A storm that moves from one buoy to the next raises the wave height at both, so the buoys do not separate swell from moving storms. And all buoys lie in the North Pacific, so the edges of the Southern Ocean and the tropics are not validated against measurements.
+The comparison has two limits. A storm that moves from one buoy to the next raises the wave height at both, so the buoys do not separate swell from moving storms. And all buoys lie in the North Pacific, so the edges of the Southern Ocean and the tropics are not validated against measurements.
+
+\paragraph{Moving storms.} The edges are 21\% faster than the swell of their events in the median, and 32\% within the mid-latitudes, where the storms move. This is the pattern that storm motion would give. The period check flags 30.2\% of the edges. In the wind-sea check 49.0\% of the events are local, against 18.9\% for random times, and 10.4\% of the edges fail. The two checks use different data and point at the same edges. Among the edges that travel at the speed of their swell (ratio 0.9 to 1.1) 1.0\% fail the wind-sea check, and among those that are at least 40\% too fast 29.0\% do. Without the failing edges the strongest 5\% of the sources still lie south of 20 S. Hawaii and California keep all their sources, and Chile loses one of 405. Moving storms are therefore a part of the network, and the main results do not rest on them.
+\pending[Group]{Decide whether the wind-sea check stays in the report. It is built as an extension (\texttt{pipeline/ext\_wind\_sea.py}) and reported to the teaching assistants at the next checkpoint.}
 
 \subsection{Swell flows towards the equator and the east} \label{sec:res-flow}
 
@@ -442,7 +451,7 @@ The season decides where the far swell of Hawaii and California comes from, and 
 \subsection{Limitations} \label{sec:limits}
 
 \begin{itemize}
-\item Moving storms. A storm that moves from one node to another gives an edge that is not travelling swell. The edges are 21\% faster than the swell of their events in the median, and 32\% within the mid-latitudes, where the storms move. This is the pattern that storm motion would give, and it is not a proof. The flow and the sources of Hawaii, California and Chile hold in the strict network. \pending{A second check on the wind sea exists as a proposal (\texttt{pipeline/ext\_wind\_sea.py}) and is not agreed.}
+\item Moving storms. A storm that moves from one node to another gives an edge that is not travelling swell. The two checks of Section~\ref{sec:storms} find such edges and do not prove which ones they are. The flow and the sources of Hawaii, California and Chile hold without them.
 \item Upstream cells. Under an active storm most of the wave energy is wind sea and not swell. The sources are cells that the swell passes, and they do not locate the storm.
 \item Mean values of ERA5. Swell period and direction are means over all swell at a node. When two swells are present, the mean can describe neither. The separate swell partitions of ERA5 would give each swell its own height, period and direction, and they would allow a direction filter for the candidates of Section~\ref{sec:res-period}. \pending{Whether to download them is an open decision of the group.}
 \item Constants chosen by judgement. They are the 95th percentile, the limit of 10 s, the gap of 24 hours, the constants of the filters and the margin of 20\% of the period check. Among the speed range, the land margin and the direction tolerance, only the direction tolerance changes the number of edges much. With 30 degrees the network has 1,019,301 edges and with 60 degrees 1,427,947. \pending{Effect of the constants on the four answers.}
