@@ -197,6 +197,11 @@ def compare(matched, n_source, n_target, select_a, select_b, years_a, years_b, d
     measure: the value in a, the value in b, the difference and the p-value.
     When one of the real slices has fewer than `min_events` events at the
     coast, only the number of events is compared.
+
+    A shuffled slice can be empty, and its measures are then not a number.
+    Such shuffles are left out of the p-value. The real difference must be a
+    number: without it the first shuffle would take its place and the
+    p-value would be wrong, so the function stops with an error.
     """
     n_target = np.asarray(n_target, np.float32)
     n_a, n_b = n_target @ select_a, n_target @ select_b
@@ -208,6 +213,10 @@ def compare(matched, n_source, n_target, select_a, select_b, years_a, years_b, d
     out = {}
     for name, (a, b) in values.items():
         d = difference(name, a, b)
+        if not np.isfinite(d[0]):
+            raise ValueError(f"The real difference of the measure '{name}' is not a number "
+                             f"(value {float(a[0])} in the first slice, {float(b[0])} in the second). "
+                             "One of the two slices has no supply, so the slices cannot be compared.")
         out[name] = (float(a[0]), float(b[0]), float(d[0]), shuffle_p(d[np.isfinite(d)]))
     return out
 
