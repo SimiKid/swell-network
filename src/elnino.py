@@ -61,6 +61,10 @@ from itertools import combinations
 import numpy as np
 
 from src import slices as T
+from src.era5 import PROJECT_YEARS
+from src.events import load_events
+from src.links import latitude_band
+from src.network import load_network
 
 SEED = 20261208             # seed of all shuffles of this step
 N_SHUFFLES = 999            # shuffles of the index per test in the checks
@@ -68,6 +72,44 @@ DECIDING_SHUFFLES = 9999    # shuffles in the two runs that decide the verdict, 
 LIMIT = 0.05                # limit of the p-values, for a node and for a test
 PAIR_SHUFFLES = 499         # shuffles per run when every pair of years is removed in turn
 MIN_YEAR_EVENTS = 5         # events in every year that a node needs in the check on nodes with enough events
+YEARS = np.arange(PROJECT_YEARS[0], PROJECT_YEARS[-1])      # years from July to June that the data covers in full
+WEST_OF, FAR_EAST_FROM = 180, 240   # degrees east: borders of west, centre and far east in the tropics
+
+
+def load_year_counts():
+    """
+    Load the network and count the matches of every edge per year from July to June.
+
+    The common start of steps 16 and 17. Returns a dictionary:
+    - `years`: the first calendar year of every year from July to June,
+    - `nodes`: the node table of the network,
+    - `edges`: the edge table sorted by target, with `pass_period` for the
+      strict network,
+    - `matched`: matches, edges x years,
+    - `year_events`: events, nodes x years,
+    - `largest`: the check of `slices.count_edges`, the largest difference
+      to the link measure of the network.
+    """
+    edges, nodes = load_network()
+    edges = edges[["source", "target", "q", "window_steps", "pass_period"]]
+    events, _, times = load_events()
+    first = PROJECT_YEARS[0]
+    counted = T.count_edges(edges, events[["node_id", "step"]], times, len(nodes), first, 4 * len(PROJECT_YEARS))
+    quarters = T.year_quarters(YEARS, first)
+    return {"years": YEARS, "nodes": nodes, "edges": counted["edges"], "matched": T.group(counted["counts"], quarters),
+            "year_events": T.group(counted["node_events"], quarters), "largest": counted["largest"]}
+
+
+def tropical_sectors(latitude, longitude):
+    """
+    The three parts of the tropics (20 S to 20 N) by longitude: west, centre and far east.
+
+    Returns three arrays of True/False, one entry per node. The borders are
+    `WEST_OF` and `FAR_EAST_FROM`, round numbers that were set before the
+    first run of step 16.
+    """
+    tropics, lon = latitude_band(latitude) == 1, np.asarray(longitude, float)
+    return tropics & (lon < WEST_OF), tropics & (lon >= WEST_OF) & (lon < FAR_EAST_FROM), tropics & (lon >= FAR_EAST_FROM)
 
 
 def year_strength(matched, year_events, source, target, n_nodes, keep=None):
@@ -274,3 +316,4 @@ def is_finding(main, strict, limit=LIMIT):
     checks do not enter the rule.
     """
     return all(result[key] <= limit for result in (main, strict) for key in ("p_map", "p_prediction"))
+

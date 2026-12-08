@@ -51,22 +51,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import elnino as E  # noqa: E402
 from src import enso  # noqa: E402
 from src import slices as T  # noqa: E402
-from src.era5 import PROJECT_YEARS, RESULTS  # noqa: E402
-from src.events import load_events  # noqa: E402
+from src.era5 import RESULTS  # noqa: E402
 from src.links import latitude_band  # noqa: E402
 from src.maps import draw_map  # noqa: E402
 from src.masks import load_masks  # noqa: E402
-from src.network import load_network  # noqa: E402
 
-FIRST = PROJECT_YEARS[0]
-YEARS = np.arange(FIRST, PROJECT_YEARS[-1])     # years from July to June that the data covers in full
+YEARS = E.YEARS                                 # years from July to June that the data covers in full
 STRONG_FROM = 1.4                               # RONI from which a year counts as a strong El Niño in the checks
 # every run has its own stream of random numbers, so that a new run does not change the shuffles of the others
 STREAM = {"main": 0, "strict": 1, "enough": 2, "no_first": 3, "no_third": 4, "no_oni_pair": 5, "detrend": 6,
           "no_roni_pair": 7, "no_strong": 8}
 DECIDING = ("main", "strict")                   # the runs that decide the verdict
 ONI_PAIR = (2015, 2023)                         # the two strongest El Niño years by the older ONI, see main()
-WEST_OF, FAR_EAST_FROM = 180, 240               # degrees east: borders of west, centre and far east in the tropics
+WEST_OF, FAR_EAST_FROM = E.WEST_OF, E.FAR_EAST_FROM     # degrees east: borders of the three parts of the tropics
 
 
 def label(year):
@@ -109,22 +106,15 @@ def region_rows(result, groups):
 def main():
     RESULTS.mkdir(parents=True, exist_ok=True)
     masks = load_masks()
-    edges, nodes = load_network()
-    edges = edges[["source", "target", "q", "window_steps", "pass_period"]]
-    events, _, times = load_events()
-    n_nodes = len(nodes)
-    lat, lon, tested = nodes.latitude.to_numpy(), nodes.longitude.to_numpy(), nodes.tested.to_numpy(bool)
-
     # ---- in-strength of every node in every year ---------------------------------------------------
     try:
-        counted = T.count_edges(edges, events[["node_id", "step"]], times, n_nodes, FIRST, 4 * len(PROJECT_YEARS))
+        counted = E.load_year_counts()
     except ValueError as error:
         sys.exit(str(error))
-    edges = counted["edges"]
+    nodes, edges, matched, year_events = (counted[key] for key in ("nodes", "edges", "matched", "year_events"))
+    n_nodes = len(nodes)
+    lat, lon, tested = nodes.latitude.to_numpy(), nodes.longitude.to_numpy(), nodes.tested.to_numpy(bool)
     src, tgt = edges.source.to_numpy(np.int64), edges.target.to_numpy(np.int64)
-    quarters = T.year_quarters(YEARS, FIRST)
-    matched = T.group(counted["counts"], quarters)
-    year_events = T.group(counted["node_events"], quarters)
     ids = np.flatnonzero(tested)
     full = E.year_strength(matched, year_events, src, tgt, n_nodes)[ids].T              # years x tested nodes
     strict = E.year_strength(matched, year_events, src, tgt, n_nodes, keep=edges.pass_period.to_numpy(bool))[ids].T
@@ -198,11 +188,10 @@ def main():
     # ---- summary -----------------------------------------------------------------------------------
     band = latitude_band(lat[ids])
     tropics = band == 1
+    west, centre, far_east = E.tropical_sectors(lat[ids], lon[ids])
     groups = [("North of 20 N", band == 0), ("Tropics, 20 S to 20 N", tropics), ("South of 20 S", band == 2),
-              (f"Tropics, west of {WEST_OF} E", tropics & (lon[ids] < WEST_OF)),
-              (f"Tropics, centre, {WEST_OF} to {FAR_EAST_FROM} E",
-               tropics & (lon[ids] >= WEST_OF) & (lon[ids] < FAR_EAST_FROM)),
-              (f"Tropics, far east, from {FAR_EAST_FROM} E", tropics & (lon[ids] >= FAR_EAST_FROM))]
+              (f"Tropics, west of {WEST_OF} E", west), (f"Tropics, centre, {WEST_OF} to {FAR_EAST_FROM} E", centre),
+              (f"Tropics, far east, from {FAR_EAST_FROM} E", far_east)]
     region_head = ["| Region | Nodes | Nodes with p of 0.05 or less | Of these: positive / negative | "
                    "Mean correlation | Nodes with a positive correlation |", "|---|---|---|---|---|---|"]
 

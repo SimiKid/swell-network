@@ -124,3 +124,13 @@ def test_removing_pairs_of_years_shows_which_pair_carries_a_result():
     assert pairs["passed"][neither].mean() > 0.75                               # most pairs without them pass
     again = E.remove_pairs(values, index, n_shuffles=99)
     assert (again["p_map"] == pairs["p_map"]).all()                             # fixed seed
+
+
+def test_sectors_of_the_tropics():
+    lat = np.array([0.0, 0.0, 0.0, 30.0, -30.0, 10.0])
+    lon = np.array([150.0, 180.0, 240.0, 200.0, 250.0, 238.0])
+    west, centre, far_east = E.tropical_sectors(lat, lon)
+    assert west.tolist() == [True, False, False, False, False, False]
+    assert centre.tolist() == [False, True, False, False, False, True]
+    assert far_east.tolist() == [False, False, True, False, False, False]
+
