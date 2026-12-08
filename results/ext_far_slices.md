@@ -30,7 +30,7 @@ The candidates stay fixed and their link measure is counted again per slice, wit
 | central Chile | share from across the equator | 0.02 | 0.01 | +0.01 | 0.0178 | 0.083 |
 | central Chile | sum of q from across the equator | 2.7 | 1.7 | +1.0 | 0.0798 | 0.209 |
 
-The share from across the equator can rise only because the supply from the own hemisphere falls. The sum of q from across the equator is therefore tested on its own. The supply from the own hemisphere is the sum of q minus this value.
+The share from across the equator can also rise when only the supply from the own hemisphere falls. The sum of q from across the equator is therefore tested on its own. The supply from the own hemisphere is the sum of q minus this value.
 
 | Target | Supply from | October to March | April to September |
 |---|---|---|---|

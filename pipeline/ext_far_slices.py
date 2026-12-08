@@ -15,7 +15,7 @@ coast is an arrival here, a peak of the wave period and not of the height.
 
 Besides the share of the supply from across the equator, the step tests the
 supply from across the equator itself, the sum of q over the candidates on
-the other side. A share can rise only because the supply from the own
+the other side. A share can also rise when only the supply from the own
 hemisphere falls. The sum shows whether the far supply rises as well.
 
 Usage, from the repository root, after steps 2, 4 and 6 and the far-source extension:
@@ -206,7 +206,7 @@ def main():
         "",
         *lines_of("season", "October to March", "April to September"),
         "",
-        "The share from across the equator can rise only because the supply from the own hemisphere falls. The sum of "
+        "The share from across the equator can also rise when only the supply from the own hemisphere falls. The sum of "
         "q from across the equator is therefore tested on its own. The supply from the own hemisphere is the sum of q "
         "minus this value.",
         "",
