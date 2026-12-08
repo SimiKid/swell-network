@@ -23,7 +23,12 @@ runs are checks and do not change the verdict: only nodes with at least 5
 events in every year, five runs without strong El Niño years, and one with
 the straight line over the years removed. By the RONI the strongest years
 are 2015/16 (2.3), 2009/10 (1.5) and 2023/24 (1.4). By the older ONI the two
-strongest are 2015/16 and 2023/24.
+strongest are 2015/16 and 2023/24. As a description, every one of the 190
+pairs of years is also removed in turn.
+
+The two runs that decide the verdict use 9,999 shuffles and the checks 999.
+The number was raised after the first run, in which the strict network
+passed close to the limit. The summary keeps the p-values of the first run.
 
 Usage, from the repository root:
   python pipeline/16_el_nino.py
@@ -32,7 +37,7 @@ Writes:
   results/16_el_nino_summary.md    the rule, the tests, the checks, the verdict and the limits
   results/16_el_nino_map.png       correlation of in-strength and index per node, network and strict network
 
-Needs steps 4 and 6. Runs for about 15 seconds and needs about 1.5 GB of memory.
+Needs steps 4 and 6. Runs for about 1 minute and needs about 4.5 GB of memory.
 """
 import sys
 from pathlib import Path
