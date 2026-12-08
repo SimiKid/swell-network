@@ -150,7 +150,7 @@ def main():
         out = [f"| Target | Measure | {first} | {second} | Difference | p | Adjusted p |", "|---|---|---|---|---|---|---|"]
         for r in result[result.comparison == label].itertuples():
             f, bold = DIGITS[r.measure], "**" if r.adjusted <= T.FDR else ""
-            out.append(f"| {r.target} | {UNITS[r.measure]} | {r.a:{f}} | {r.b:{f}} | {r.difference:+{f}} | {r.p:.4f} | "
+            out.append(f"| {r.target} | {UNITS[r.measure]} | {r.a:{f}} | {r.b:{f}} | {r.difference:+{f}} | {T.p_text(r.p)} | "
                        f"{bold}{r.adjusted:.3f}{bold} |")
         return out
 

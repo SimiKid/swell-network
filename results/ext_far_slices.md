@@ -10,15 +10,15 @@ The candidates stay fixed and their link measure is counted again per slice, wit
 |---|---|---|---|---|---|---|
 | California | arrivals per year | 26.1 | 21.8 | +4.3 | 0.0734 | 0.203 |
 | California | sum of q | 134.1 | 125.8 | +8.3 | 0.3701 | 0.533 |
-| California | km | 5,226 | 6,107 | -881 | 0.0001 | **0.001** |
-| California | share from across the equator | 0.28 | 0.56 | -0.28 | 0.0001 | **0.001** |
+| California | km | 5,226 | 6,107 | -881 | at most 0.0001 | **0.001** |
+| California | share from across the equator | 0.28 | 0.56 | -0.28 | at most 0.0001 | **0.001** |
 | Hawaii, north side | arrivals per year | 27.1 | 18.9 | +8.1 | 0.0024 | **0.014** |
 | Hawaii, north side | sum of q | 94.4 | 64.2 | +30.3 | 0.0003 | **0.002** |
 | Hawaii, north side | km | 3,190 | 3,099 | +92 | 0.1552 | 0.364 |
 | Hawaii, south side | arrivals per year | 25.7 | 19.4 | +6.3 | 0.0347 | 0.137 |
 | Hawaii, south side | sum of q | 120.6 | 135.7 | -15.1 | 0.0464 | 0.152 |
-| Hawaii, south side | km | 4,277 | 5,188 | -911 | 0.0001 | **0.001** |
-| Hawaii, south side | share from across the equator | 0.29 | 0.70 | -0.41 | 0.0001 | **0.001** |
+| Hawaii, south side | km | 4,277 | 5,188 | -911 | at most 0.0001 | **0.001** |
+| Hawaii, south side | share from across the equator | 0.29 | 0.70 | -0.41 | at most 0.0001 | **0.001** |
 | eastern Australia | arrivals per year | 20.0 | 21.9 | -1.9 | 0.2268 | 0.460 |
 | eastern Australia | sum of q | 19.4 | 18.0 | +1.3 | 0.4254 | 0.556 |
 | eastern Australia | km | 1,829 | 1,885 | -56 | 0.3388 | 0.533 |

@@ -137,6 +137,12 @@ def test_a_real_difference_that_is_not_a_number_stops_the_comparison():
                   min_events=1)
 
 
+def test_p_value_at_the_limit_of_the_shuffles_is_written_as_at_most():
+    assert T.p_text(1 / 10000, n_shuffles=9999) == "at most 0.0001"
+    assert T.p_text(2 / 10000, n_shuffles=9999) == "0.0002"
+    assert T.p_text(T.shuffle_p([5.0] + [1.0] * 999), n_shuffles=999, digits=3) == "at most 0.001"
+
+
 def test_adjusted_p_values():
     assert T.adjust([0.01, 0.04, 0.03, 0.5]) == pytest.approx([0.04, 0.16 / 3, 0.16 / 3, 0.5])
     assert T.adjust([0.9, 1.0]).max() <= 1
