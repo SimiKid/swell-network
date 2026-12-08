@@ -32,9 +32,15 @@ First run, 999 shuffles: network A p 0.006 and B p 0.007, strict network A p 0.0
 - Network: A p 0.0065, B r +0.58 with p 0.0063: both pass.
 - Strict network: A p 0.0274, B r +0.44 with p 0.0360: both pass.
 
-**By the rule this is a finding:** the map of the in-strength follows the strength of El Niño, in the network and in the strict network.
+**By the rule this is a finding:** the map of the in-strength is linked to the El Niño index of the year, in the network and in the strict network.
 
-The runs without strong El Niño years are listed under the checks: 3 of 5 pass both tests.
+## What the finding rests on
+
+- The strongest year alone does not carry it: without 2015/16 (2.3) both tests pass, and without 2015/16 (2.3) and 2009/10 (1.5), the two strongest years by the RONI, both tests pass.
+- Without 2023/24 (1.4) both tests pass. Without 2015/16 (2.3) and 2023/24 (1.4) the two tests do not both pass, and without all 3 years with a RONI of 1.4 or more the two tests do not both pass.
+- Of all 190 pairs of years, 172 can be removed and both tests still pass (499 shuffles each). Of the 18 pairs where they do not, 1 contain 2015/16, 8 contain 2009/10, 9 contain 2023/24.
+- The pair 2015/16 and 2023/24 was removed in the exploratory check, as the two strongest years by the older ONI. Among all 190 pairs it is at place 1 by the p-value of test A, counted from the largest, and at place 2 by the correlation of test B, counted from the smallest. It is close to the worst case for the result and not a typical pair.
+- Together: the result holds for most sets of 18 years. It fails mostly when 2009/10 or 2023/24 is among the removed years (16 of the 18 pairs that fail). The 17 years without the 3 strong El Niño years do not show it. The data cannot tell whether this is because the arrival of swell shifts only in strong episodes, or because a few unusual years carry the result.
 
 ## All runs
 
@@ -74,6 +80,7 @@ The runs above remove years that were picked by hand. Here each of the 190 pairs
 - Of the 18 pairs that do not pass both, 1 contain 2015/16, 8 contain 2009/10, 9 contain 2023/24. Each year is part of 19 pairs.
 - 2015/16 and 2023/24, the two strongest by the ONI: A p 0.196 (place 1 of 190, counted from the largest p), B r +0.26 with p 0.132 (place 2 of 190, counted from the smallest r).
 - 2015/16 and 2009/10, the two strongest by the RONI: A p at most 0.002 (place 180 of 190, counted from the largest p), B r +0.64 with p at most 0.002 (place 180 of 190, counted from the smallest r).
+- Pairs with the same value share a place.
 - Median over all pairs: A p 0.014, B r +0.55.
 
 The ten pairs with the lowest correlation of predicted and real index:
@@ -147,9 +154,10 @@ These numbers describe the map. The regions were not tested one by one, and abou
 ## Limits
 
 - The tests were chosen after the exploratory checks named above. This run confirms and reproduces them.
+- The result does not show that the shift grows with the strength of El Niño. The strongest year 2015/16 is predicted at +0.13 for a real 2.3 (strict network -0.07). The predicted and the real index go up and down together over the years, which is what the correlation of test B measures. The size of the predicted value says little.
 - The edges and their windows come from all 20 years. The left-out year of test B took part in finding them, so it is not fully unseen. The pattern and the scaling of the nodes are fitted without it.
 - The in-strength measures how reliably swell from the known sources arrives at a node, not how much swell arrives or how high it is. The link measure is divided by the number of events, so a year with more events does not have a higher in-strength for that reason alone.
-- 20 years are few, and the few strong El Niño years carry much of the spread of the index. The runs without them show how much.
+- 20 years are few, and the few strong El Niño years carry much of the spread of the index. The section on what the finding rests on shows how much.
 - Nodes without variation: 16 in the network and 16 in the strict network have the same in-strength in every year (16 and 16 of them have 0 in every year: no edge leads into them, or none of their edges has a match). They get the correlation 0 and the p-value 1 and stay in the count of the nodes. In test B a node without variation in the 19 other years is left out of that fit.
 - Nodes without events in a year: the in-strength is then 0, because no edge has a match. This is the case for 308 of 79,360 pairs of node and year, at 197 of 3,968 tested nodes. These zeros stay in. The check on nodes with at least 5 events in every year shows the result without them.
 - An edge whose source has no event in a year also counts 0 in that year.

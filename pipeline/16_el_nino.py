@@ -204,8 +204,35 @@ def main():
 
     strong_keys = ("no_first", "no_third", "no_oni_pair", "no_roni_pair", "no_strong")
     names = {key: name for key, name, *_ in runs}
-    strong_text = ("The runs without strong El Niño years are listed under the checks: "
-                   f"{sum(passed(results[key]) for key in strong_keys)} of {len(strong_keys)} pass both tests.")
+
+    def outcome(key):
+        return "both tests pass" if passed(results[key]) else "the two tests do not both pass"
+
+    in_failed = {y: int((failed & (pair_years == y).any(1)).sum()) for y in strong}
+    _, oni_place_a, oni_place_b = pair_place(first, third)
+    per_year = np.array([int((failed & (pair_years == y).any(1)).sum()) for y in YEARS])
+    often = np.sort(YEARS[np.argsort(-per_year, kind="stable")[:2]])                # the two years in most failing pairs
+    with_often = int((failed & np.isin(pair_years, often).any(1)).sum())
+    rests_on = [
+        f"- The strongest year alone does not carry it: without {named(first)} {outcome('no_first')}, and without "
+        f"{named(first, second)}, the two strongest years by the RONI, {outcome('no_roni_pair')}.",
+        f"- Without {named(third)} {outcome('no_third')}. Without {named(first, third)} {outcome('no_oni_pair')}, "
+        f"and without all {len(strong)} years with a RONI of {STRONG_FROM:g} or more {outcome('no_strong')}.",
+        f"- Of all {n_pairs} pairs of years, {int(pairs['passed'].sum())} can be removed and both tests still pass "
+        f"({E.PAIR_SHUFFLES} shuffles each). Of the {int(failed.sum())} pairs where they do not, "
+        + ", ".join(f"{in_failed[y]} contain {label(y)}" for y in strong) + ".",
+        f"- The pair {label(first)} and {label(third)} was removed in the exploratory check, as the two strongest "
+        f"years by the older ONI. Among all {n_pairs} pairs it is at place {oni_place_a} by the p-value of test A, "
+        f"counted from the largest, and at place {oni_place_b} by the correlation of test B, counted from the "
+        "smallest. It is close to the worst case for the result and not a typical pair.",
+        f"- Together: the result holds for most sets of {len(YEARS) - 2} years. It fails mostly when "
+        f"{label(often[0])} or {label(often[1])} is among the removed years ({with_often} of the "
+        f"{int(failed.sum())} pairs that fail)."
+        + ("" if passed(results["no_strong"]) else
+           f" The {len(YEARS) - len(strong)} years without the {len(strong)} strong El Niño years do not show it. "
+           "The data cannot tell whether this is because the arrival of swell shifts only in strong episodes, or "
+           "because a few unusual years carry the result."),
+    ]
     lines = [
         "# El Niño in depth: where swell arrives",
         "",
@@ -267,12 +294,14 @@ def main():
         f"- Network: {verdict('main')}.",
         f"- Strict network: {verdict('strict')}.",
         "",
-        ("**By the rule this is a finding:** the map of the in-strength follows the strength of El Niño, in the "
-         "network and in the strict network." if finding else
+        ("**By the rule this is a finding:** the map of the in-strength is linked to the El Niño index of the year, "
+         "in the network and in the strict network." if finding else
          "**By the rule this is not a finding:** the four tests of the network and the strict network do not all "
          f"have a p-value of {E.LIMIT:g} or less."),
         "",
-        strong_text,
+        "## What the finding rests on",
+        "",
+        *rests_on,
         "",
         "## All runs",
         "",
@@ -323,6 +352,7 @@ def main():
           for (a, b), why in (((first, third), "the two strongest by the ONI"),
                               ((first, second), "the two strongest by the RONI"))
           for k, place_a, place_b in [pair_place(a, b)]),
+        "- Pairs with the same value share a place.",
         f"- Median over all pairs: A p {np.median(pairs['p_map']):.3f}, B r {np.median(pairs['r_prediction']):+.2f}.",
         "",
         "The ten pairs with the lowest correlation of predicted and real index:",
@@ -360,13 +390,18 @@ def main():
         "## Limits",
         "",
         "- The tests were chosen after the exploratory checks named above. This run confirms and reproduces them.",
+        f"- The result does not show that the shift grows with the strength of El Niño. The strongest year "
+        f"{label(first)} is predicted at {main_run['predicted'][YEARS == first][0]:+.2f} for a real "
+        f"{index[YEARS == first][0]:.1f} (strict network {strict_run['predicted'][YEARS == first][0]:+.2f}). The "
+        "predicted and the real index go up and down together over the years, which is what the correlation of "
+        "test B measures. The size of the predicted value says little.",
         "- The edges and their windows come from all 20 years. The left-out year of test B took part in finding "
         "them, so it is not fully unseen. The pattern and the scaling of the nodes are fitted without it.",
         "- The in-strength measures how reliably swell from the known sources arrives at a node, not how much swell "
         "arrives or how high it is. The link measure is divided by the number of events, so a year with more events "
         "does not have a higher in-strength for that reason alone.",
         f"- {len(YEARS)} years are few, and the few strong El Niño years carry much of the spread of the index. "
-        "The runs without them show how much.",
+        "The section on what the finding rests on shows how much.",
         f"- Nodes without variation: {main_run['flat']} in the network and {strict_run['flat']} in the strict "
         f"network have the same in-strength in every year ({always_zero[0]} and {always_zero[1]} of them have 0 in "
         "every year: no edge leads into them, or none of their edges has a match). They get the correlation 0 and "
