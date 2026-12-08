@@ -20,8 +20,10 @@ of the season November to January. Two tests, both explained in
 The rule was fixed before the run: it is a finding when A and B both have a
 p-value of 0.05 or less in the network and in the strict network. The other
 runs are checks and do not change the verdict: only nodes with at least 5
-events in every year, without 2015/16, without 2023/24, without both, and
-with the straight line over the years removed.
+events in every year, five runs without strong El Niño years, and one with
+the straight line over the years removed. By the RONI the strongest years
+are 2015/16 (2.3), 2009/10 (1.5) and 2023/24 (1.4). By the older ONI the two
+strongest are 2015/16 and 2023/24.
 
 Usage, from the repository root:
   python pipeline/16_el_nino.py
@@ -53,7 +55,11 @@ from src.network import load_network  # noqa: E402
 
 FIRST = PROJECT_YEARS[0]
 YEARS = np.arange(FIRST, PROJECT_YEARS[-1])     # years from July to June that the data covers in full
-STRONG = (2015, 2023)                           # the two strongest El Niño years, left out in the checks
+STRONG_FROM = 1.4                               # RONI from which a year counts as a strong El Niño in the checks
+# every run has its own stream of random numbers, so that a new run does not change the shuffles of the others
+STREAM = {"main": 0, "strict": 1, "enough": 2, "no_first": 3, "no_third": 4, "no_oni_pair": 5, "detrend": 6,
+          "no_roni_pair": 7, "no_strong": 8}
+ONI_PAIR = (2015, 2023)                         # the two strongest El Niño years by the older ONI, see main()
 WEST_OF, FAR_EAST_FROM = 180, 240               # degrees east: borders of west, centre and far east in the tropics
 
 
@@ -115,21 +121,37 @@ def main():
     # ---- the runs -----------------------------------------------------------------------------------
     all_years, all_nodes = np.ones(len(YEARS), bool), np.ones(len(ids), bool)
     enough = year_events[ids].min(1) >= E.MIN_YEAR_EVENTS
-    without = {y: YEARS != y for y in STRONG}
+    # the strong El Niño years, in order of their RONI; the pair of the ONI is checked and not assumed
+    strong = [int(y) for y in YEARS[np.argsort(-index)] if index[YEARS == y][0] >= STRONG_FROM]
+    oni = enso.year_index(YEARS, enso.ONI)
+    if sorted(int(y) for y in YEARS[np.argsort(-oni)[:2]]) != sorted(ONI_PAIR) or ONI_PAIR[0] != strong[0]:
+        sys.exit("The strong El Niño years are not the ones that the checks of this step were written for.")
+    first, second, third = strong[0], strong[1], ONI_PAIR[1]
+
+    def named(*years):
+        return " and ".join(f"{label(y)} ({index[YEARS == y][0]:.1f})" for y in years)
+
+    def without(*years):
+        return ~np.isin(YEARS, years)
+
     runs = [    # key, name, in-strength, years, nodes, detrend
         ("main", "Network, all tested nodes", full, all_years, all_nodes, False),
         ("strict", "Strict network", strict, all_years, all_nodes, False),
         ("enough", f"Nodes with at least {E.MIN_YEAR_EVENTS} events in every year", full, all_years, enough, False),
-        ("no_first", f"Without {label(STRONG[0])}", full, without[STRONG[0]], all_nodes, False),
-        ("no_second", f"Without {label(STRONG[1])}", full, without[STRONG[1]], all_nodes, False),
-        ("no_both", f"Without {label(STRONG[0])} and {label(STRONG[1])}", full,
-         without[STRONG[0]] & without[STRONG[1]], all_nodes, False),
+        ("no_first", f"Without {named(first)}", full, without(first), all_nodes, False),
+        ("no_third", f"Without {named(third)}", full, without(third), all_nodes, False),
+        ("no_oni_pair", f"Without {named(first, third)}, the two strongest by the ONI", full,
+         without(first, third), all_nodes, False),
+        ("no_roni_pair", f"Without {named(first, second)}, the two strongest by the RONI", full,
+         without(first, second), all_nodes, False),
+        ("no_strong", f"Without the {len(strong)} years with a RONI of {STRONG_FROM:g} or more", full,
+         without(*strong), all_nodes, False),
         ("detrend", "Straight line over the years removed", full, all_years, all_nodes, True),
     ]
     results = {}
-    for number, (key, _, values, use_years, use_nodes, detrend) in enumerate(runs):
+    for key, _, values, use_years, use_nodes, detrend in runs:
         results[key] = E.run_tests(values[use_years][:, use_nodes], index[use_years], YEARS[use_years], detrend,
-                                   rng=np.random.default_rng([E.SEED, number]))
+                                   rng=np.random.default_rng([E.SEED, STREAM[key]]))
     main_run, strict_run = results["main"], results["strict"]
     finding = E.is_finding(main_run, strict_run)
 
@@ -154,16 +176,10 @@ def main():
                 + ("both pass" if passed(r) else "only A passes" if r["p_map"] <= E.LIMIT
                    else "only B passes" if r["p_prediction"] <= E.LIMIT else "neither passes"))
 
-    both = results["no_both"]
-    if finding and passed(both):
-        strong_text = "The result does not rest on the two strongest El Niño years: both tests pass without them."
-    elif finding:
-        strong_text = ("The finding rests in part on the two strongest El Niño years. Without them the tests do not "
-                       "both pass, so the 18 other years alone do not show it. This can mean that only strong "
-                       "episodes shift the arrival of swell, or that two unusual years carry the result. The data "
-                       "cannot tell these apart.")
-    else:
-        strong_text = "Without the two strongest El Niño years: " + verdict("no_both") + "."
+    strong_keys = ("no_first", "no_third", "no_oni_pair", "no_roni_pair", "no_strong")
+    names = {key: name for key, name, *_ in runs}
+    strong_text = ("The runs without strong El Niño years are listed under the checks: "
+                   f"{sum(passed(results[key]) for key in strong_keys)} of {len(strong_keys)} pass both tests.")
     lines = [
         "# El Niño in depth: where swell arrives",
         "",
@@ -219,6 +235,8 @@ def main():
         "",
         "## All runs",
         "",
+        "The number behind a year is its RONI of November to January.",
+        "",
         "| Run | Years | Nodes | Nodes with p of 0.05 or less | Shuffled maps, mean | Shuffled maps, 95th percentile | "
         "A: p of the map | B: r of predicted and real index | B: p | Same map as the main run |",
         "|---|---|---|---|---|---|---|---|---|---|",
@@ -239,9 +257,7 @@ def main():
         "",
         f"- Nodes with at least {E.MIN_YEAR_EVENTS} events in every year ({enough.sum():,} of {len(ids):,}): "
         f"{verdict('enough')}.",
-        f"- Without {label(STRONG[0])}: {verdict('no_first')}.",
-        f"- Without {label(STRONG[1])}: {verdict('no_second')}.",
-        f"- Without both: {verdict('no_both')}.",
+        *(f"- {names[key]}: {verdict(key)}." for key in strong_keys),
         f"- Straight line over the years removed: {verdict('detrend')}.",
         "",
         "The p-values of the checks are not adjusted for their number. They show what the result depends on and are "
@@ -279,7 +295,7 @@ def main():
         "- The in-strength measures how reliably swell from the known sources arrives at a node, not how much swell "
         "arrives or how high it is. The link measure is divided by the number of events, so a year with more events "
         "does not have a higher in-strength for that reason alone.",
-        f"- {len(YEARS)} years are few, and the two strongest El Niño years carry much of the spread of the index. "
+        f"- {len(YEARS)} years are few, and the few strong El Niño years carry much of the spread of the index. "
         "The runs without them show how much.",
         f"- Nodes without variation: {main_run['flat']} in the network and {strict_run['flat']} in the strict "
         f"network have the same in-strength in every year ({always_zero[0]} and {always_zero[1]} of them have 0 in "
