@@ -38,7 +38,7 @@ First run, 999 shuffles: network A p 0.006 and B p 0.007, strict network A p 0.0
 
 - The strongest year alone does not carry it: without 2015/16 (2.3) both tests pass, and without 2015/16 (2.3) and 2009/10 (1.5), the two strongest years by the RONI, both tests pass.
 - Without 2023/24 (1.4) both tests pass. Without 2015/16 (2.3) and 2023/24 (1.4) the two tests do not both pass, and without all 3 years with a RONI of 1.4 or more the two tests do not both pass.
-- Of all 190 pairs of years, 172 can be removed and both tests still pass (499 shuffles each). Of the 18 pairs where they do not, 1 contain 2015/16, 8 contain 2009/10, 9 contain 2023/24.
+- Of all 190 pairs of years, 172 can be removed and both tests still pass (499 shuffles each). Of the 18 pairs where they do not, 1 contains 2015/16, 8 contain 2009/10, 9 contain 2023/24.
 - The pair 2015/16 and 2023/24 was removed in the exploratory check, as the two strongest years by the older ONI. Among all 190 pairs it is at place 1 by the p-value of test A, counted from the largest, and at place 2 by the correlation of test B, counted from the smallest. It is close to the worst case for the result and not a typical pair.
 - Together: the result holds for most sets of 18 years. It fails mostly when 2009/10 or 2023/24 is among the removed years (16 of the 18 pairs that fail). The 17 years without the 3 strong El Niño years do not show it. The data cannot tell whether this is because the arrival of swell shifts only in strong episodes, or because a few unusual years carry the result.
 
@@ -77,7 +77,7 @@ The p-values of the checks are not adjusted for their number. They show what the
 The runs above remove years that were picked by hand. Here each of the 190 pairs of years is removed in turn, and tests A and B run on the other 18 years of the network, with 499 shuffles per pair instead of 999. The smallest possible p-value is then 0.002, and a p-value near 0.05 can fall on either side of the limit.
 
 - 172 of 190 pairs pass both tests. Test A passes for 179 pairs and test B for 176.
-- Of the 18 pairs that do not pass both, 1 contain 2015/16, 8 contain 2009/10, 9 contain 2023/24. Each year is part of 19 pairs.
+- Of the 18 pairs that do not pass both, 1 contains 2015/16, 8 contain 2009/10, 9 contain 2023/24. Each year is part of 19 pairs.
 - 2015/16 and 2023/24, the two strongest by the ONI: A p 0.196 (place 1 of 190, counted from the largest p), B r +0.26 with p 0.132 (place 2 of 190, counted from the smallest r).
 - 2015/16 and 2009/10, the two strongest by the RONI: A p at most 0.002 (place 180 of 190, counted from the largest p), B r +0.64 with p at most 0.002 (place 180 of 190, counted from the smallest r).
 - Pairs with the same value share a place.

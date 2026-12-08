@@ -89,6 +89,11 @@ def pp(value):
     return T.p_text(value, E.PAIR_SHUFFLES, digits=3)
 
 
+def contains(count):
+    """A count of pairs with the verb in the right form: "1 contains", "8 contain"."""
+    return f"{count} contain{'s' if count == 1 else ''}"
+
+
 def region_rows(result, groups):
     """Rows of the description by region: nodes, share with a small p-value, and the sign of their correlation."""
     lines = []
@@ -225,7 +230,7 @@ def main():
         f"and without all {len(strong)} years with a RONI of {STRONG_FROM:g} or more {outcome('no_strong')}.",
         f"- Of all {n_pairs} pairs of years, {int(pairs['passed'].sum())} can be removed and both tests still pass "
         f"({E.PAIR_SHUFFLES} shuffles each). Of the {int(failed.sum())} pairs where they do not, "
-        + ", ".join(f"{in_failed[y]} contain {label(y)}" for y in strong) + ".",
+        + ", ".join(f"{contains(in_failed[y])} {label(y)}" for y in strong) + ".",
         f"- The pair {label(first)} and {label(third)} was removed in the exploratory check, as the two strongest "
         f"years by the older ONI. Among all {n_pairs} pairs it is at place {oni_place_a} by the p-value of test A, "
         f"counted from the largest, and at place {oni_place_b} by the correlation of test B, counted from the "
@@ -349,7 +354,7 @@ def main():
         f"{int((pairs['p_map'] <= E.LIMIT).sum())} pairs and test B for "
         f"{int((pairs['p_prediction'] <= E.LIMIT).sum())}.",
         f"- Of the {int(failed.sum())} pairs that do not pass both, "
-        + ", ".join(f"{int((failed & (pair_years == y).any(1)).sum())} contain {label(y)}" for y in strong)
+        + ", ".join(f"{contains(int((failed & (pair_years == y).any(1)).sum()))} {label(y)}" for y in strong)
         + f". Each year is part of {len(YEARS) - 1} pairs.",
         *(f"- {label(a)} and {label(b)}, {why}: A p {pp(pairs['p_map'][k])} (place {place_a} of {n_pairs}, counted "
           f"from the largest p), B r {pairs['r_prediction'][k]:+.2f} with p {pp(pairs['p_prediction'][k])} (place "
