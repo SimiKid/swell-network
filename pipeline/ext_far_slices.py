@@ -13,6 +13,11 @@ candidates. This step counts their link measure again per time slice, with
 the method and the shuffle test of step 15 (`src/slices.py`). An event at the
 coast is an arrival here, a peak of the wave period and not of the height.
 
+Besides the share of the supply from across the equator, the step tests the
+supply from across the equator itself, the sum of q over the candidates on
+the other side. A share can also rise when only the supply from the own
+hemisphere falls. The sum shows whether the far supply rises as well.
+
 Usage, from the repository root, after steps 2, 4 and 6 and the far-source extension:
   python pipeline/ext_far_sources.py
   python pipeline/ext_far_slices.py
@@ -48,8 +53,9 @@ FIRST = PROJECT_YEARS[0]
 MIN_ACROSS = 10                 # candidates across the equator that a target needs before their share is tested
 SHOWN = ("Hawaii, south side", "California")
 UNITS = {"events": "arrivals per year", "supply": "sum of q", "distance": "km", "bearing": "degrees",
-         "across": "share from across the equator"}
-DIGITS = {"events": ".1f", "supply": ".1f", "distance": ",.0f", "bearing": ".0f", "across": ".2f"}
+         "across": "share from across the equator", "across_supply": "sum of q from across the equator"}
+DIGITS = {"events": ".1f", "supply": ".1f", "distance": ",.0f", "bearing": ".0f", "across": ".2f",
+          "across_supply": ".1f"}
 
 
 def period_at(masks, node_ids):
@@ -81,6 +87,23 @@ def best_windows(source_events, target_steps):
     best = window.argmax(0)
     norm = np.sqrt(source_events.sum(0) * float(len(target_steps)))
     return best + 1, window[best, np.arange(window.shape[1])] / norm
+
+
+def supply_across(matched, n_source, n_target, select_a, select_b, across):
+    """
+    Supply from across the equator in two slices: the sum of q over the candidates on the other side.
+
+    `T.compare` gives the share of the supply from across the equator. The
+    share rises when the far supply rises, and also when the supply from the
+    own hemisphere falls. This function tests the far supply itself, with the
+    same shuffles. Returns the value in a, the value in b, the difference and
+    the p-value, like an entry of `T.compare`.
+    """
+    far = np.asarray(across, np.float32)
+    a = far @ T.slice_weight(matched, n_source, n_target, select_a)
+    b = far @ T.slice_weight(matched, n_source, n_target, select_b)
+    d = a - b
+    return float(a[0]), float(b[0]), float(d[0]), T.shuffle_p(d)
 
 
 def main():
@@ -130,8 +153,10 @@ def main():
         for label, quarters, select, lengths in (
                 ("season", q_half, select_season, (len(years) / 2, len(years) / 2)),
                 ("state", q_year, select_state, (n_el, n_la))):
-            result = T.compare(T.group(counts, quarters), T.group(n_source, quarters), T.group(n_target, quarters)[0],
-                               *select, *lengths, mine.distance_km.to_numpy(), bearing, across)
+            grouped = (T.group(counts, quarters), T.group(n_source, quarters), T.group(n_target, quarters)[0])
+            result = T.compare(*grouped, *select, *lengths, mine.distance_km.to_numpy(), bearing, across)
+            if across.sum() >= MIN_ACROSS:
+                result["across_supply"] = supply_across(*grouped, *select, across)
             rows += [{"comparison": label, "target": name, "measure": m, "a": a, "b": b, "difference": d, "p": p}
                      for m, (a, b, d, p) in result.items()
                      # a mean bearing says nothing when the sources lie on two sides of the coast
@@ -146,11 +171,22 @@ def main():
     result = pd.DataFrame(rows)
     result["adjusted"] = T.adjust(result.p)
 
+    def value(label, name, measure):
+        """Values of one measure in the two slices of a comparison."""
+        r = result[(result.comparison == label) & (result.target == name) & (result.measure == measure)].iloc[0]
+        return r.a, r.b
+
+    halves = []
+    for name in SHOWN:
+        (all_a, all_b), (far_a, far_b) = value("season", name, "supply"), value("season", name, "across_supply")
+        halves += [f"| {name} | across the equator | {far_a:.1f} | {far_b:.1f} |",
+                   f"| {name} | own hemisphere | {all_a - far_a:.1f} | {all_b - far_b:.1f} |"]
+
     def lines_of(label, first, second):
         out = [f"| Target | Measure | {first} | {second} | Difference | p | Adjusted p |", "|---|---|---|---|---|---|---|"]
         for r in result[result.comparison == label].itertuples():
             f, bold = DIGITS[r.measure], "**" if r.adjusted <= T.FDR else ""
-            out.append(f"| {r.target} | {UNITS[r.measure]} | {r.a:{f}} | {r.b:{f}} | {r.difference:+{f}} | {r.p:.4f} | "
+            out.append(f"| {r.target} | {UNITS[r.measure]} | {r.a:{f}} | {r.b:{f}} | {r.difference:+{f}} | {T.p_text(r.p)} | "
                        f"{bold}{r.adjusted:.3f}{bold} |")
         return out
 
@@ -170,6 +206,14 @@ def main():
         "",
         *lines_of("season", "October to March", "April to September"),
         "",
+        "The share from across the equator can also rise when only the supply from the own hemisphere falls. The sum of "
+        "q from across the equator is therefore tested on its own. The supply from the own hemisphere is the sum of q "
+        "minus this value.",
+        "",
+        "| Target | Supply from | October to March | April to September |",
+        "|---|---|---|---|",
+        *halves,
+        "",
         "## El Niño against La Niña",
         "",
         *lines_of("state", "El Niño", "La Niña"),
@@ -180,7 +224,10 @@ def main():
         "by long-period arrivals, and not a proven source.",
         "- An arrival is defined per calendar month, so every month has arrivals by construction. The slices can show "
         "where the arrivals of a season come from and not whether a season has more long-period swell.",
-        f"- The share from across the equator is tested only for targets with at least {MIN_ACROSS} such candidates.",
+        f"- The share and the sum of q from across the equator are tested only for targets with at least {MIN_ACROSS} "
+        "such candidates.",
+        "- The sum of q says how reliably the events of the candidates are followed by arrivals in a slice. It is "
+        "not an amount of wave energy.",
     ]
     text = "\n".join(lines) + "\n"
     (RESULTS / "ext_far_slices.md").write_text(text)

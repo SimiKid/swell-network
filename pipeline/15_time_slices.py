@@ -75,7 +75,7 @@ def table_lines(rows, first, second):
     for r in rows.itertuples():
         bold = "**" if r.adjusted <= T.FDR else ""
         lines.append(f"| {r.coast} | {r.measure} ({UNITS[r.measure]}) | {number(r.measure, r.a)} | "
-                     f"{number(r.measure, r.b)} | {number(r.measure, r.difference, True)} | {r.p:.4f} | "
+                     f"{number(r.measure, r.b)} | {number(r.measure, r.difference, True)} | {T.p_text(r.p)} | "
                      f"{bold}{r.adjusted:.3f}{bold} |")
     return lines
 

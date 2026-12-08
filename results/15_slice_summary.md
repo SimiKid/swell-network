@@ -41,7 +41,7 @@ A year runs from July to June. The data covers 20 of them, 2005/06 to 2024/25. T
 
 | Coast | Measure | October to March | April to September | Difference | p | Adjusted p |
 |---|---|---|---|---|---|---|
-| Hawaii (north shore) | events (per year) | 16.6 | 6.4 | +10.2 | 0.0001 | **0.003** |
+| Hawaii (north shore) | events (per year) | 16.6 | 6.4 | +10.2 | at most 0.0001 | **0.003** |
 | Hawaii (north shore) | supply (sum of q) | 57.2 | 49.7 | +7.5 | 0.1416 | 0.453 |
 | Hawaii (north shore) | distance (km) | 1,921 | 2,084 | -163 | 0.0096 | 0.059 |
 | Hawaii (north shore) | bearing (degrees) | 327 | 327 | +0 | 0.8137 | 0.950 |

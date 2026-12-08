@@ -40,7 +40,8 @@ shuffled many times, and the real difference is compared with the differences
 after shuffling. For the climate state the labels move between the years. For
 the season the two halves of a year are swapped at random, year by year. The
 p-value is the share of shuffles with a difference at least as large in
-either direction. The edges and their windows were found from all years
+either direction. It cannot fall below 1 / (shuffles + 1), and a value at
+this limit is written as "at most" (`p_text`). The edges and their windows were found from all years
 together, which favours no label, so the shuffling accounts for it. Whole
 years are shuffled and not events, because the events of one winter are not
 independent.
@@ -186,6 +187,18 @@ def shuffle_p(differences):
     return float((d >= d[0] * (1 - 1e-6)).mean())
 
 
+def p_text(p, n_shuffles=N_SHUFFLES, digits=4):
+    """
+    A p-value of the shuffle test as text.
+
+    With n shuffles the smallest possible p-value is 1 / (n + 1): no shuffle
+    reached the real difference. More shuffles could give a smaller value, so
+    this case is written as "at most" the limit and not as an exact value.
+    """
+    lowest = 1 / (n_shuffles + 1)
+    return f"at most {lowest:.{digits}f}" if p <= lowest * (1 + 1e-9) else f"{p:.{digits}f}"
+
+
 def compare(matched, n_source, n_target, select_a, select_b, years_a, years_b, distance, bearing, across,
             min_events=MIN_SLICE_EVENTS):
     """
@@ -197,6 +210,11 @@ def compare(matched, n_source, n_target, select_a, select_b, years_a, years_b, d
     measure: the value in a, the value in b, the difference and the p-value.
     When one of the real slices has fewer than `min_events` events at the
     coast, only the number of events is compared.
+
+    A shuffled slice can be empty, and its measures are then not a number.
+    Such shuffles are left out of the p-value. The real difference must be a
+    number: without it the first shuffle would take its place and the
+    p-value would be wrong, so the function stops with an error.
     """
     n_target = np.asarray(n_target, np.float32)
     n_a, n_b = n_target @ select_a, n_target @ select_b
@@ -208,6 +226,10 @@ def compare(matched, n_source, n_target, select_a, select_b, years_a, years_b, d
     out = {}
     for name, (a, b) in values.items():
         d = difference(name, a, b)
+        if not np.isfinite(d[0]):
+            raise ValueError(f"The real difference of the measure '{name}' is not a number "
+                             f"(value {float(a[0])} in the first slice, {float(b[0])} in the second). "
+                             "One of the two slices has no supply, so the slices cannot be compared.")
         out[name] = (float(a[0]), float(b[0]), float(d[0]), shuffle_p(d[np.isfinite(d)]))
     return out
 

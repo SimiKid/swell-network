@@ -9,10 +9,13 @@ built into the question.
 The index is the Relative Oceanic Nino Index (RONI) of the NOAA Climate
 Prediction Center, the official index since February 2026: the three-month
 running mean of the sea surface temperature anomaly in the Nino 3.4 region,
-minus the mean anomaly of the tropics. Each value belongs to three months,
-from DJF (December to February) to NDJ. The older Oceanic Nino Index (ONI)
-does not subtract the tropical mean. It is kept to test whether the choice of
-the index matters.
+minus the mean anomaly of the tropics (20 S to 20 N). NOAA then rescales the
+difference so that it varies as much as the Nino 3.4 anomaly itself. Without
+this step the index would vary less than the ONI, and the limit of 0.5 would
+mean something else. Each value belongs to three months, from DJF (December
+to February) to NDJ. The older Oceanic Nino Index (ONI) neither subtracts the
+tropical mean nor rescales. It is kept to test whether the choice of the
+index matters.
 
 NOAA marks an episode when the index stays at or above 0.5 (El Nino) or at or
 below -0.5 (La Nina) for at least five overlapping seasons in a row. Episodes
@@ -30,7 +33,9 @@ STATES = {1: "El Nino", 0: "neutral", -1: "La Nina"}
 # Copied from the pages of the NOAA Climate Prediction Center on 7 December 2026, both based on ERSST.v6:
 # https://cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/
 # https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/oni/v6/
-# 2004 and the start of 2026 are needed to see episodes that cross the ends of the project years.
+# 2004 is needed to see an episode that crosses the start of the project years. The tables end with NDJ 2025/26 and
+# hold no value of 2026. None is needed: the last year in use is 2024/25, and by its NDJ season the RONI has been at
+# or below -0.5 for six seasons in a row, while the ONI is at -0.4 and neutral whatever follows.
 RONI = {
     2004: (0.2, 0.1, 0.1, 0.1, 0.2, 0.4, 0.5, 0.7, 0.7, 0.7, 0.7, 0.7),
     2005: (0.5, 0.4, 0.3, 0.3, 0.2, 0.1, -0.1, -0.1, 0.0, -0.2, -0.5, -0.8),

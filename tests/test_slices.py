@@ -125,6 +125,24 @@ def test_few_events_are_not_compared():
     assert list(out) == ["events"]
 
 
+def test_a_real_difference_that_is_not_a_number_stops_the_comparison():
+    rng = np.random.default_rng(6)
+    states = np.array([1, 1, -1, -1])
+    a, b = T.state_selections(states, 9, rng)
+    # the sources have events only in the La Nina years, so the El Nino slice has no supply and no mean distance
+    matched = np.array([[0.0, 0.0, 5.0, 5.0], [0.0, 0.0, 5.0, 5.0]], np.float32)
+    n_source = np.array([[0.0, 0.0, 10.0, 10.0], [0.0, 0.0, 10.0, 10.0]], np.float32)
+    with pytest.raises(ValueError, match="'distance' is not a number"):
+        T.compare(matched, n_source, np.full(4, 10.0), a, b, 2, 2, np.array([1.0, 2.0]), np.zeros(2), [False, False],
+                  min_events=1)
+
+
+def test_p_value_at_the_limit_of_the_shuffles_is_written_as_at_most():
+    assert T.p_text(1 / 10000, n_shuffles=9999) == "at most 0.0001"
+    assert T.p_text(2 / 10000, n_shuffles=9999) == "0.0002"
+    assert T.p_text(T.shuffle_p([5.0] + [1.0] * 999), n_shuffles=999, digits=3) == "at most 0.001"
+
+
 def test_adjusted_p_values():
     assert T.adjust([0.01, 0.04, 0.03, 0.5]) == pytest.approx([0.04, 0.16 / 3, 0.16 / 3, 0.5])
     assert T.adjust([0.9, 1.0]).max() <= 1
