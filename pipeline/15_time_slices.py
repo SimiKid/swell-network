@@ -42,7 +42,7 @@ from src import enso  # noqa: E402
 from src import slices as T  # noqa: E402
 from src import sources as S  # noqa: E402
 from src.era5 import PROJECT_YEARS, RESULTS  # noqa: E402
-from src.events import event_matrix, load_events  # noqa: E402
+from src.events import load_events  # noqa: E402
 from src.links import latitude_band  # noqa: E402
 from src.maps import draw_map  # noqa: E402
 from src.masks import load_masks  # noqa: E402
@@ -86,35 +86,18 @@ def main():
     edges, nodes = load_network()
     edges = edges[["source", "target", "q", "window_steps", "distance_km", "pass_period"]]
     events, _, times = load_events()
-    events = events[["node_id", "step"]]
-    stamp = pd.DatetimeIndex(times)
-    quarter = T.quarter_index(stamp.year, stamp.month, FIRST)
     n_quarters = 4 * len(PROJECT_YEARS)
     n_nodes = len(nodes)
     lat, lon, tested = nodes.latitude.to_numpy(), nodes.longitude.to_numpy(), nodes.tested.to_numpy(bool)
-    table = event_matrix(events, len(times), n_nodes)
-    node_events = np.zeros((n_nodes, n_quarters), np.float32)
-    np.add.at(node_events, (events.node_id.to_numpy(), quarter[events.step.to_numpy()]), 1)
 
     # ---- matches of every edge per quarter --------------------------------------------------------
-    order = np.argsort(edges.target.to_numpy(), kind="stable")
-    edges = edges.iloc[order].reset_index(drop=True)
+    try:
+        counted = T.count_edges(edges, events[["node_id", "step"]], times, n_nodes, FIRST, n_quarters)
+    except ValueError as error:
+        sys.exit(str(error))
+    edges, counts, node_events, bounds = (counted[k] for k in ("edges", "counts", "node_events", "bounds"))
+    largest = counted["largest"]
     src, tgt = edges.source.to_numpy(np.int64), edges.target.to_numpy(np.int64)
-    window = edges.window_steps.to_numpy()
-    bounds = np.searchsorted(tgt, np.arange(n_nodes + 1))
-    counts = np.zeros((len(edges), n_quarters), np.uint8)
-    for j in range(n_nodes):
-        lo, hi = bounds[j], bounds[j + 1]
-        if hi > lo:
-            steps = np.flatnonzero(table[:, j])
-            counts[lo:hi] = T.count_per_quarter(T.matches(table, steps, src[lo:hi], window[lo:hi]),
-                                                quarter[steps], n_quarters)
-    del table
-    total = node_events.sum(1)
-    q_again = counts.sum(1) / np.sqrt(total[src] * total[tgt])
-    largest = float(np.abs(q_again - edges.q.to_numpy()).max())
-    if largest > 1e-4:
-        sys.exit(f"The quarters do not add up to the link measure of the network (largest difference {largest:.4f}).")
 
     # ---- the slices ------------------------------------------------------------------------------
     rng = np.random.default_rng(T.SEED)

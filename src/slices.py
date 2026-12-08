@@ -52,7 +52,9 @@ all results with an adjusted value of 0.05 or less are called real, about 5%
 of them are expected to be wrong.
 """
 import numpy as np
+import pandas as pd
 
+from src.events import event_matrix
 from src.links import MIN_LAG_STEPS, TOLERANCE_STEPS, max_lag_steps
 
 SEED = 20261207             # seed of all shuffles
@@ -108,6 +110,59 @@ def count_per_quarter(hit, quarters, n_quarters):
     out = np.zeros((n_quarters, hit.shape[1]), np.uint8)
     np.add.at(out, np.asarray(quarters), hit.astype(np.uint8))
     return out.T
+
+
+def count_edges(edges, events, times, n_nodes, first_year, n_quarters, tolerance=1e-4):
+    """
+    Count the matches of every edge of the network per quarter of a year.
+
+    This is the counting that every analysis in time slices starts from.
+    `edges` is the edge table of the network with the columns `source`,
+    `target`, `q` and `window_steps`, `events` the event table with `node_id`
+    and `step`, and `times` the time of every time step. For each target node
+    the function looks up which of its events follow an event of each source
+    inside the window of the edge (`matches`), and sums them per quarter of
+    the target event (`count_per_quarter`).
+
+    Returns a dictionary:
+    - `edges`: the edge table sorted by target, the order of all other rows,
+    - `counts`: matches, edges x quarters,
+    - `node_events`: events, nodes x quarters,
+    - `bounds`: the edges into node j are the rows bounds[j] to bounds[j + 1],
+    - `quarter`: the quarter of every time step,
+    - `largest`: the largest difference between the q of the network and the
+      q from all quarters together.
+
+    The last number is a check: all quarters together must give back the link
+    measure of the network. The function stops with an error when the
+    difference is above `tolerance`.
+    """
+    stamp = pd.DatetimeIndex(times)
+    quarter = quarter_index(stamp.year, stamp.month, first_year)
+    table = event_matrix(events, len(quarter), n_nodes)
+    node_events = np.zeros((n_nodes, n_quarters), np.float32)
+    np.add.at(node_events, (events.node_id.to_numpy(), quarter[events.step.to_numpy()]), 1)
+
+    order = np.argsort(edges.target.to_numpy(), kind="stable")
+    edges = edges.iloc[order].reset_index(drop=True)
+    src, tgt = edges.source.to_numpy(np.int64), edges.target.to_numpy(np.int64)
+    window = edges.window_steps.to_numpy()
+    bounds = np.searchsorted(tgt, np.arange(n_nodes + 1))
+    counts = np.zeros((len(edges), n_quarters), np.uint8)
+    for j in range(n_nodes):
+        lo, hi = bounds[j], bounds[j + 1]
+        if hi > lo:
+            steps = np.flatnonzero(table[:, j])
+            counts[lo:hi] = count_per_quarter(matches(table, steps, src[lo:hi], window[lo:hi]), quarter[steps],
+                                              n_quarters)
+    total = node_events.sum(1)
+    q_again = counts.sum(1) / np.sqrt(total[src] * total[tgt])
+    largest = float(np.abs(q_again - edges.q.to_numpy()).max())
+    if largest > tolerance:
+        raise ValueError("The quarters do not add up to the link measure of the network "
+                         f"(largest difference {largest:.4f}).")
+    return {"edges": edges, "counts": counts, "node_events": node_events, "bounds": bounds, "quarter": quarter,
+            "largest": largest}
 
 
 def group(counts, quarters):
