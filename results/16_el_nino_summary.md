@@ -1,0 +1,119 @@
+# El Niño in depth: where swell arrives
+
+Question: does El Niño shift where swell arrives, and which source regions drive that shift? This step covers the first half only.
+
+The edges of step 6 stay fixed. The link measure of every edge is counted again in each of the 20 years from July to June, 2005/06 to 2024/25, with the counting of step 15 (largest difference to the link measure of the network 3.0e-08). The measure is the in-strength of a node in a year, the sum of the link measure over the edges into it. The index is the RONI of NOAA for the season November to January, one number per year. Methods: `src/elnino.py`.
+
+## What came before
+
+This run is not an independent test. Exploratory checks came first, and the tests of this step were chosen after seeing their results:
+
+- Step 15 compared El Niño with La Niña years as two classes. Its map of the in-strength differed as a whole (p 0.007).
+- On 7 December 2026 temporary scripts, which were not kept, used the RONI as a number and a prediction with one year left out, on both networks. They gave: map of the in-strength p 0.009, prediction r 0.63 (p 0.009), strict network r 0.50 (p 0.042), and the map without 2015/16 and 2023/24 p 0.072.
+
+This step confirms these results with code that is kept and tested, and makes them reproducible. A p-value below shows that the result is unlikely for years without a link to the index. It does not count as a test of a question that was asked before any look at the data.
+
+## The rule, fixed before this run
+
+It is a finding when test A and test B both have a p-value of 0.05 or less in the network, and both also in the strict network. The result is reported either way. Only these two runs decide. The other runs are checks and do not change the verdict.
+
+- Test A: correlation (Pearson) of in-strength and index at every node. The share of the nodes with a p-value of 0.05 or less is compared with the same share in 999 maps with the index in random order of the years.
+- Test B: each year is left out in turn, the pattern is fitted on the other years, and the index of the left-out year is predicted from its map. The result is the correlation of predicted and real index. The p-value repeats the whole procedure for 999 shuffled indices and is one-sided.
+- Seed 20261208. The smallest possible p-value is 0.001.
+
+## Verdict
+
+- Network: A p 0.006, B r +0.58 with p 0.007: both pass.
+- Strict network: A p 0.038, B r +0.44 with p 0.044: both pass.
+
+**By the rule this is a finding:** the map of the in-strength follows the strength of El Niño, in the network and in the strict network.
+
+The finding rests in part on the two strongest El Niño years. Without them the tests do not both pass, so the 18 other years alone do not show it. This can mean that only strong episodes shift the arrival of swell, or that two unusual years carry the result. The data cannot tell these apart.
+
+## All runs
+
+| Run | Years | Nodes | Nodes with p of 0.05 or less | Shuffled maps, mean | Shuffled maps, 95th percentile | A: p of the map | B: r of predicted and real index | B: p | Same map as the main run |
+|---|---|---|---|---|---|---|---|---|---|
+| Network, all tested nodes | 20 | 3,968 | 11.8% | 5.0% | 9.1% | 0.006 | +0.58 | 0.007 |  |
+| Strict network | 20 | 3,968 | 9.2% | 5.0% | 8.6% | 0.038 | +0.44 | 0.044 | 0.95 |
+| Nodes with at least 5 events in every year | 20 | 3,001 | 12.7% | 5.0% | 9.5% | 0.009 | +0.50 | 0.028 | 1.00 |
+| Without 2015/16 | 19 | 3,968 | 10.8% | 5.0% | 9.1% | 0.012 | +0.55 | 0.016 | 0.91 |
+| Without 2023/24 | 19 | 3,968 | 9.1% | 5.0% | 8.7% | 0.043 | +0.48 | 0.024 | 0.95 |
+| Without 2015/16 and 2023/24 | 18 | 3,968 | 6.8% | 5.0% | 8.7% | 0.169 | +0.26 | 0.124 | 0.86 |
+| Straight line over the years removed | 20 | 3,968 | 11.2% | 5.0% | 8.8% | 0.012 | +0.64 | 0.010 | 1.00 |
+
+The last column is the correlation, over the nodes, between the map of correlations of the run and that of the main run. It is a description. The strict network holds 70% of the edges of the network, so its map is similar by construction.
+
+## What the checks show
+
+- Nodes with at least 5 events in every year (3,001 of 3,968): A p 0.009, B r +0.50 with p 0.028: both pass.
+- Without 2015/16: A p 0.012, B r +0.55 with p 0.016: both pass.
+- Without 2023/24: A p 0.043, B r +0.48 with p 0.024: both pass.
+- Without both: A p 0.169, B r +0.26 with p 0.124: neither passes.
+- Straight line over the years removed: A p 0.012, B r +0.64 with p 0.010: both pass.
+
+The p-values of the checks are not adjusted for their number. They show what the result depends on and are not tests of their own.
+
+## Predicted and real index
+
+The index of each year, predicted from the map of that year with the pattern of the other 19 years.
+
+| Year | RONI, November to January | Predicted, network | Predicted, strict network |
+|---|---|---|---|
+| 2005/06 | -0.8 | -0.10 | -0.03 |
+| 2006/07 | +0.9 | +0.61 | +0.34 |
+| 2007/08 | -1.6 | -0.17 | -0.09 |
+| 2008/09 | -0.9 | -1.38 | -1.61 |
+| 2009/10 | +1.5 | +0.43 | +0.35 |
+| 2010/11 | -1.5 | -0.35 | -0.10 |
+| 2011/12 | -1.0 | -0.12 | +0.00 |
+| 2012/13 | -0.3 | -1.14 | -0.91 |
+| 2013/14 | -0.3 | -0.68 | -0.69 |
+| 2014/15 | +0.6 | +0.08 | +0.10 |
+| 2015/16 | +2.3 | +0.13 | -0.07 |
+| 2016/17 | -0.9 | +0.06 | +0.05 |
+| 2017/18 | -1.1 | -1.18 | -0.99 |
+| 2018/19 | +0.8 | +0.57 | +0.53 |
+| 2019/20 | +0.2 | -0.56 | -0.79 |
+| 2020/21 | -1.4 | -0.18 | -0.05 |
+| 2021/22 | -1.2 | -0.14 | -0.07 |
+| 2022/23 | -1.0 | -0.98 | -0.91 |
+| 2023/24 | +1.4 | +0.85 | +0.64 |
+| 2024/25 | -1.0 | -0.60 | -0.58 |
+
+## Where the nodes change (description, no test)
+
+A positive correlation means a higher in-strength in years with a higher index, towards El Niño. Network:
+
+| Region | Nodes | Nodes with p of 0.05 or less | Of these: positive / negative | Mean correlation | Nodes with a positive correlation |
+|---|---|---|---|---|---|
+| North of 20 N | 953 | 3.3% | 84% / 16% | +0.09 | 68% |
+| Tropics, 20 S to 20 N | 1,464 | 12.6% | 52% / 48% | +0.05 | 61% |
+| South of 20 S | 1,551 | 16.4% | 91% / 9% | +0.13 | 65% |
+| Tropics, west of 180 E | 429 | 4.9% | 76% / 24% | +0.05 | 57% |
+| Tropics, centre, 180 to 240 E | 628 | 12.4% | 100% / 0% | +0.24 | 91% |
+| Tropics, far east, from 240 E | 407 | 20.9% | 2% / 98% | -0.23 | 17% |
+
+Strict network:
+
+| Region | Nodes | Nodes with p of 0.05 or less | Of these: positive / negative | Mean correlation | Nodes with a positive correlation |
+|---|---|---|---|---|---|
+| North of 20 N | 953 | 2.5% | 79% / 21% | +0.08 | 65% |
+| Tropics, 20 S to 20 N | 1,464 | 10.9% | 57% / 43% | +0.05 | 59% |
+| South of 20 S | 1,551 | 11.7% | 93% / 7% | +0.12 | 67% |
+| Tropics, west of 180 E | 429 | 4.7% | 75% / 25% | +0.04 | 54% |
+| Tropics, centre, 180 to 240 E | 628 | 11.8% | 100% / 0% | +0.22 | 88% |
+| Tropics, far east, from 240 E | 407 | 16.2% | 3% / 97% | -0.21 | 19% |
+
+These numbers describe the map. The regions were not tested one by one, and about 5% of the nodes of any region have a p-value of 0.05 or less by chance.
+
+## Limits
+
+- The tests were chosen after the exploratory checks named above. This run confirms and reproduces them.
+- The edges and their windows come from all 20 years. The left-out year of test B took part in finding them, so it is not fully unseen. The pattern and the scaling of the nodes are fitted without it.
+- The in-strength measures how reliably swell from the known sources arrives at a node, not how much swell arrives or how high it is. The link measure is divided by the number of events, so a year with more events does not have a higher in-strength for that reason alone.
+- 20 years are few, and the two strongest El Niño years carry much of the spread of the index. The runs without them show how much.
+- Nodes without variation: 16 in the network and 16 in the strict network have the same in-strength in every year (16 and 16 of them have 0 in every year: no edge leads into them, or none of their edges has a match). They get the correlation 0 and the p-value 1 and stay in the count of the nodes. In test B a node without variation in the 19 other years is left out of that fit.
+- Nodes without events in a year: the in-strength is then 0, because no edge has a match. This is the case for 308 of 79,360 pairs of node and year, at 197 of 3,968 tested nodes. These zeros stay in. The check on nodes with at least 5 events in every year shows the result without them.
+- An edge whose source has no event in a year also counts 0 in that year.
+- This step does not say which source regions drive a shift. That is the second half of the question.
