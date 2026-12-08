@@ -111,3 +111,14 @@ def year_states(years, index=RONI):
     first = sorted(index)
     state = episodes(np.concatenate([index[y] for y in first])).reshape(len(first), len(SEASONS))
     return np.array([state[first.index(y), SEASONS.index("NDJ")] for y in years])
+
+
+def year_index(years, index=RONI):
+    """
+    The index as a number, for the years from July to June that start in `years`: the value of their NDJ season.
+
+    `year_states` sorts the years into three classes. That loses how strong
+    an episode is: 2015/16 (2.3) and 2018/19 (0.8) are both El Nino. The
+    number keeps the strength, and it needs no threshold.
+    """
+    return np.array([index[y][SEASONS.index("NDJ")] for y in years], float)

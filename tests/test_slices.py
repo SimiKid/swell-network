@@ -26,6 +26,14 @@ def test_known_el_nino_and_la_nina_years():
     assert oni[2015] == 1 and oni[2010] == -1           # the strongest episodes agree in both indices
 
 
+def test_index_of_a_year_is_that_of_its_ndj_season():
+    values = enso.year_index([2015, 2023, 2010])
+    assert values.tolist() == [2.3, 1.4, -1.5]
+    years = np.arange(2005, 2025)
+    index, state = enso.year_index(years), enso.year_states(years)
+    assert index[state == 1].min() >= 0.5 and index[state == -1].max() <= -0.5
+
+
 def test_every_year_of_the_index_has_twelve_seasons():
     for table in (enso.RONI, enso.ONI):
         assert sorted(table) == list(range(2004, 2026)) and all(len(v) == 12 for v in table.values())
