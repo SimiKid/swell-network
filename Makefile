@@ -7,7 +7,7 @@
 PYTHON ?= .venv/bin/python
 
 .PHONY: help venv lock hooks test lint check masks buoys events links network null-check pipeline \
-	derived-check far-sources statistics centrality null-models communities source-maps robustness spreading validation analysis
+	derived-check far-sources wind-sea statistics centrality null-models communities source-maps robustness spreading validation time-slices far-slices analysis
 
 help:  ## list the targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -71,6 +71,9 @@ spreading:  ## step 13: chains of edges, best spreaders, homophily
 validation:  ## step 14: simulated swell, ERA5, events and edges against the buoys
 	$(PYTHON) pipeline/14_validation.py
 
+time-slices:  ## step 15: the network by season and by El Niño state
+	$(PYTHON) pipeline/15_time_slices.py
+
 analysis:  ## the analysis steps from 07 on, in order; they need the network of step 06
 	$(PYTHON) pipeline/07_network_statistics.py
 	$(PYTHON) pipeline/08_centrality.py
@@ -80,12 +83,19 @@ analysis:  ## the analysis steps from 07 on, in order; they need the network of 
 	$(PYTHON) pipeline/12_robustness.py
 	$(PYTHON) pipeline/13_spreading.py
 	$(PYTHON) pipeline/14_validation.py
+	$(PYTHON) pipeline/15_time_slices.py
 
 null-check:  ## step 05b, optional: the chance model with shifts inside the year
 	$(PYTHON) pipeline/05b_check_null.py
 
 far-sources:  ## extension, optional and not agreed: far sources of five coasts from the wave period
 	$(PYTHON) pipeline/ext_far_sources.py
+
+far-slices:  ## extension, optional and not agreed: the far sources by season and by El Niño state
+	$(PYTHON) pipeline/ext_far_slices.py
+
+wind-sea:  ## extension, optional and not agreed: local events and the wind-sea check of the edges
+	$(PYTHON) pipeline/ext_wind_sea.py
 
 derived-check:  ## compare events.nc, links.nc and network.nc with results/derived_files.csv
 	$(PYTHON) pipeline/check_derived.py
