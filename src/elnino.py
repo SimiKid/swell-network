@@ -56,6 +56,8 @@ the p-value 1 and stays in the count of the nodes, as a node that does not
 change. A node without events in a year has the in-strength 0 in that year,
 because none of its edges has a match. This is a real value and stays in.
 """
+from itertools import combinations
+
 import numpy as np
 
 from src import slices as T
@@ -63,6 +65,7 @@ from src import slices as T
 SEED = 20261208             # seed of all shuffles of this step
 N_SHUFFLES = 999            # shuffles of the index per test
 LIMIT = 0.05                # limit of the p-values, for a node and for a test
+PAIR_SHUFFLES = 499         # shuffles per run when every pair of years is removed in turn
 MIN_YEAR_EVENTS = 5         # events in every year that a node needs in the check on nodes with enough events
 
 
@@ -224,6 +227,40 @@ def run_tests(values, index, years=None, detrend=False, n_shuffles=N_SHUFFLES, r
     return {"r": r[0], "p_node": p_node, "share": share, "share_shuffled": share_shuffled, "share_95": share_95,
             "p_map": p_map, "r_prediction": float(scores[0]), "p_prediction": one_sided_p(scores),
             "predicted": predicted, "real": real, "flat": int((np.ptp(values, axis=0) == 0).sum())}
+
+
+def remove_pairs(values, index, years=None, n_shuffles=PAIR_SHUFFLES, seed=SEED, limit=LIMIT):
+    """
+    Remove every pair of years in turn and repeat test A and test B without it.
+
+    A result that holds for 20 years can rest on two of them. Checking only
+    the pairs that look important would be a choice made after seeing the
+    data. This function removes each of the possible pairs (190 for 20
+    years), so that a pair of interest can be placed among all of them: is
+    it the one pair that breaks the result, or one of many?
+
+    Every pair gets its own stream of random numbers from `seed`. Returns a
+    dictionary of arrays with one entry per pair: `first` and `second` (the
+    positions of the two years), `share`, `p_map`, `r_prediction` and
+    `p_prediction` as in `run_tests`, and `passed` (both p-values at or
+    below the limit). This is a description: 190 runs on nearly the same
+    data are not 190 tests.
+    """
+    values, index = np.asarray(values, float), np.asarray(index, float)
+    years = np.arange(len(values)) if years is None else np.asarray(years)
+    keys = ("share", "p_map", "r_prediction", "p_prediction")
+    out = {key: [] for key in ("first", "second") + keys}
+    for number, (a, b) in enumerate(combinations(range(len(values)), 2)):
+        keep = ~np.isin(np.arange(len(values)), (a, b))
+        result = run_tests(values[keep], index[keep], years[keep], n_shuffles=n_shuffles, limit=limit,
+                           rng=np.random.default_rng([seed, 1000 + number]))
+        out["first"].append(a)
+        out["second"].append(b)
+        for key in keys:
+            out[key].append(result[key])
+    out = {key: np.array(column) for key, column in out.items()}
+    out["passed"] = (out["p_map"] <= limit) & (out["p_prediction"] <= limit)
+    return out
 
 
 def is_finding(main, strict, limit=LIMIT):

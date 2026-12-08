@@ -107,3 +107,20 @@ def test_a_common_trend_alone_passes_only_without_detrending():
     detrended = E.run_tests(values, index, years, detrend=True, n_shuffles=199, rng=rng)
     assert plain["p_map"] <= 0.01 and plain["p_prediction"] <= 0.01
     assert detrended["p_map"] > 0.05 and detrended["p_prediction"] > 0.05
+
+
+def test_removing_pairs_of_years_shows_which_pair_carries_a_result():
+    rng = np.random.default_rng(8)
+    index = rng.normal(scale=0.1, size=10)
+    index[[2, 6]] = 3.0, -3.0                                                   # two years carry the whole signal
+    values = rng.normal(size=(10, 80))
+    values[[2, 6], :40] += np.array([[3.0], [-3.0]])
+    pairs = E.remove_pairs(values, index, n_shuffles=99)
+    assert len(pairs["passed"]) == 45 and pairs["first"][0] == 0 and pairs["second"][-1] == 9
+    carrying = (pairs["first"] == 2) & (pairs["second"] == 6)
+    assert not pairs["passed"][carrying][0]
+    assert pairs["r_prediction"][carrying][0] < np.median(pairs["r_prediction"])
+    neither = ~np.isin(pairs["first"], (2, 6)) & ~np.isin(pairs["second"], (2, 6))
+    assert pairs["passed"][neither].mean() > 0.75                               # most pairs without them pass
+    again = E.remove_pairs(values, index, n_shuffles=99)
+    assert (again["p_map"] == pairs["p_map"]).all()                             # fixed seed

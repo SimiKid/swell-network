@@ -78,6 +78,11 @@ def p(value):
     return T.p_text(value, E.N_SHUFFLES, digits=3)
 
 
+def pp(value):
+    """A p-value of the runs on pairs of years as text. They have fewer shuffles."""
+    return T.p_text(value, E.PAIR_SHUFFLES, digits=3)
+
+
 def region_rows(result, groups):
     """Rows of the description by region: nodes, share with a small p-value, and the sign of their correlation."""
     lines = []
@@ -154,6 +159,20 @@ def main():
                                    rng=np.random.default_rng([E.SEED, STREAM[key]]))
     main_run, strict_run = results["main"], results["strict"]
     finding = E.is_finding(main_run, strict_run)
+
+    # ---- every pair of years removed ----------------------------------------------------------------
+    pairs = E.remove_pairs(full, index, YEARS)
+    pair_years = np.stack([YEARS[pairs["first"]], YEARS[pairs["second"]]], axis=1)
+    n_pairs = len(pair_years)
+
+    def pair_place(*years):
+        """Row of a pair, and its place among all pairs by test A (largest p first) and by test B (smallest r first)."""
+        k = int(np.flatnonzero((pair_years == sorted(years)).all(1))[0])
+        return k, int((pairs["p_map"] > pairs["p_map"][k]).sum()) + 1, \
+            int((pairs["r_prediction"] < pairs["r_prediction"][k]).sum()) + 1
+
+    failed = ~pairs["passed"]
+    worst = np.argsort(pairs["r_prediction"])[:10]
 
     def same_map(key, use_nodes):
         """Correlation, over the nodes, of the map of a run with the map of the main run."""
@@ -262,6 +281,35 @@ def main():
         "",
         "The p-values of the checks are not adjusted for their number. They show what the result depends on and are "
         "not tests of their own.",
+        "",
+        "## Every pair of years removed (description, no test)",
+        "",
+        f"The runs above remove years that were picked by hand. Here each of the {n_pairs} pairs of years is removed "
+        f"in turn, and tests A and B run on the other {len(YEARS) - 2} years of the network, with "
+        f"{E.PAIR_SHUFFLES} shuffles per pair instead of {E.N_SHUFFLES}. The smallest possible p-value is then "
+        f"{1 / (E.PAIR_SHUFFLES + 1):g}, and a p-value near {E.LIMIT:g} can fall on either side of the limit.",
+        "",
+        f"- {int(pairs['passed'].sum())} of {n_pairs} pairs pass both tests. Test A passes for "
+        f"{int((pairs['p_map'] <= E.LIMIT).sum())} pairs and test B for "
+        f"{int((pairs['p_prediction'] <= E.LIMIT).sum())}.",
+        f"- Of the {int(failed.sum())} pairs that do not pass both, "
+        + ", ".join(f"{int((failed & (pair_years == y).any(1)).sum())} contain {label(y)}" for y in strong)
+        + f". Each year is part of {len(YEARS) - 1} pairs.",
+        *(f"- {label(a)} and {label(b)}, {why}: A p {pp(pairs['p_map'][k])} (place {place_a} of {n_pairs}, counted "
+          f"from the largest p), B r {pairs['r_prediction'][k]:+.2f} with p {pp(pairs['p_prediction'][k])} (place "
+          f"{place_b} of {n_pairs}, counted from the smallest r)."
+          for (a, b), why in (((first, third), "the two strongest by the ONI"),
+                              ((first, second), "the two strongest by the RONI"))
+          for k, place_a, place_b in [pair_place(a, b)]),
+        f"- Median over all pairs: A p {np.median(pairs['p_map']):.3f}, B r {np.median(pairs['r_prediction']):+.2f}.",
+        "",
+        "The ten pairs with the lowest correlation of predicted and real index:",
+        "",
+        "| Years removed | Nodes with p of 0.05 or less | A: p of the map | B: r | B: p |",
+        "|---|---|---|---|---|",
+        *(f"| {label(pair_years[k, 0])} and {label(pair_years[k, 1])} | {100 * pairs['share'][k]:.1f}% | "
+          f"{pp(pairs['p_map'][k])} | {pairs['r_prediction'][k]:+.2f} | {pp(pairs['p_prediction'][k])} |"
+          for k in worst),
         "",
         "## Predicted and real index",
         "",

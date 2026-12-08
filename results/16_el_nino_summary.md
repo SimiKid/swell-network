@@ -60,6 +60,31 @@ The last column is the correlation, over the nodes, between the map of correlati
 
 The p-values of the checks are not adjusted for their number. They show what the result depends on and are not tests of their own.
 
+## Every pair of years removed (description, no test)
+
+The runs above remove years that were picked by hand. Here each of the 190 pairs of years is removed in turn, and tests A and B run on the other 18 years of the network, with 499 shuffles per pair instead of 999. The smallest possible p-value is then 0.002, and a p-value near 0.05 can fall on either side of the limit.
+
+- 172 of 190 pairs pass both tests. Test A passes for 179 pairs and test B for 176.
+- Of the 18 pairs that do not pass both, 1 contain 2015/16, 8 contain 2009/10, 9 contain 2023/24. Each year is part of 19 pairs.
+- 2015/16 and 2023/24, the two strongest by the ONI: A p 0.196 (place 1 of 190, counted from the largest p), B r +0.26 with p 0.132 (place 2 of 190, counted from the smallest r).
+- 2015/16 and 2009/10, the two strongest by the RONI: A p at most 0.002 (place 180 of 190, counted from the largest p), B r +0.64 with p at most 0.002 (place 180 of 190, counted from the smallest r).
+- Median over all pairs: A p 0.014, B r +0.55.
+
+The ten pairs with the lowest correlation of predicted and real index:
+
+| Years removed | Nodes with p of 0.05 or less | A: p of the map | B: r | B: p |
+|---|---|---|---|---|
+| 2009/10 and 2023/24 | 8.5% | 0.062 | +0.22 | 0.164 |
+| 2015/16 and 2023/24 | 6.5% | 0.196 | +0.26 | 0.132 |
+| 2006/07 and 2009/10 | 9.0% | 0.052 | +0.29 | 0.116 |
+| 2009/10 and 2018/19 | 8.9% | 0.044 | +0.32 | 0.096 |
+| 2009/10 and 2017/18 | 9.8% | 0.032 | +0.36 | 0.066 |
+| 2018/19 and 2023/24 | 7.6% | 0.090 | +0.36 | 0.080 |
+| 2008/09 and 2009/10 | 9.8% | 0.022 | +0.38 | 0.066 |
+| 2009/10 and 2022/23 | 10.3% | 0.024 | +0.38 | 0.052 |
+| 2009/10 and 2014/15 | 9.2% | 0.048 | +0.40 | 0.064 |
+| 2017/18 and 2023/24 | 8.2% | 0.078 | +0.40 | 0.056 |
+
 ## Predicted and real index
 
 The index of each year, predicted from the map of that year with the pattern of the other 19 years.
