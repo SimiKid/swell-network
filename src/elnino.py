@@ -63,7 +63,8 @@ import numpy as np
 from src import slices as T
 
 SEED = 20261208             # seed of all shuffles of this step
-N_SHUFFLES = 999            # shuffles of the index per test
+N_SHUFFLES = 999            # shuffles of the index per test in the checks
+DECIDING_SHUFFLES = 9999    # shuffles in the two runs that decide the verdict, raised after the first run
 LIMIT = 0.05                # limit of the p-values, for a node and for a test
 PAIR_SHUFFLES = 499         # shuffles per run when every pair of years is removed in turn
 MIN_YEAR_EVENTS = 5         # events in every year that a node needs in the check on nodes with enough events
@@ -216,6 +217,7 @@ def run_tests(values, index, years=None, detrend=False, n_shuffles=N_SHUFFLES, r
     - `r_prediction`, `p_prediction`: correlation of predicted and real
       index, and the p-value of test B,
     - `predicted`, `real`: the values that this correlation compares,
+    - `n_shuffles`: the number of shuffles behind the p-values,
     - `flat`: number of nodes without variation.
     """
     rng = np.random.default_rng(SEED) if rng is None else rng
@@ -226,7 +228,7 @@ def run_tests(values, index, years=None, detrend=False, n_shuffles=N_SHUFFLES, r
     scores, predicted, real = prediction_scores(values, versions, years, detrend)
     return {"r": r[0], "p_node": p_node, "share": share, "share_shuffled": share_shuffled, "share_95": share_95,
             "p_map": p_map, "r_prediction": float(scores[0]), "p_prediction": one_sided_p(scores),
-            "predicted": predicted, "real": real, "flat": int((np.ptp(values, axis=0) == 0).sum())}
+            "predicted": predicted, "real": real, "n_shuffles": n_shuffles, "flat": int((np.ptp(values, axis=0) == 0).sum())}
 
 
 def remove_pairs(values, index, years=None, n_shuffles=PAIR_SHUFFLES, seed=SEED, limit=LIMIT):

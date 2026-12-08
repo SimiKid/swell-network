@@ -17,14 +17,20 @@ This step confirms these results with code that is kept and tested, and makes th
 
 It is a finding when test A and test B both have a p-value of 0.05 or less in the network, and both also in the strict network. The result is reported either way. Only these two runs decide. The other runs are checks and do not change the verdict.
 
-- Test A: correlation (Pearson) of in-strength and index at every node. The share of the nodes with a p-value of 0.05 or less is compared with the same share in 999 maps with the index in random order of the years.
-- Test B: each year is left out in turn, the pattern is fitted on the other years, and the index of the left-out year is predicted from its map. The result is the correlation of predicted and real index. The p-value repeats the whole procedure for 999 shuffled indices and is one-sided.
-- Seed 20261208. The smallest possible p-value is 0.001.
+- Test A: correlation (Pearson) of in-strength and index at every node. The share of the nodes with a p-value of 0.05 or less is compared with the same share in maps with the index in random order of the years.
+- Test B: each year is left out in turn, the pattern is fitted on the other years, and the index of the left-out year is predicted from its map. The result is the correlation of predicted and real index. The p-value repeats the whole procedure for every shuffled index and is one-sided.
+- Shuffles: 9,999 for the network and the strict network, 999 for the checks. Seed 20261208.
+
+## Number of shuffles
+
+The first run of this step used 999 shuffles for every run. In it the strict network passed close to the limit. A p-value from shuffles is itself uncertain: near 0.05 it varies by about 0.014 up or down with 999 shuffles, and by about 0.004 with 9,999. After the first run the number was therefore raised to 9,999 for the two runs that decide the verdict. The rule and the tests are as before, and the verdict below is that of the new p-values, whatever it is.
+
+First run, 999 shuffles: network A p 0.006 and B p 0.007, strict network A p 0.038 and B p 0.044.
 
 ## Verdict
 
-- Network: A p 0.006, B r +0.58 with p 0.007: both pass.
-- Strict network: A p 0.038, B r +0.44 with p 0.044: both pass.
+- Network: A p 0.0065, B r +0.58 with p 0.0063: both pass.
+- Strict network: A p 0.0274, B r +0.44 with p 0.0360: both pass.
 
 **By the rule this is a finding:** the map of the in-strength follows the strength of El Niño, in the network and in the strict network.
 
@@ -34,17 +40,17 @@ The runs without strong El Niño years are listed under the checks: 3 of 5 pass 
 
 The number behind a year is its RONI of November to January.
 
-| Run | Years | Nodes | Nodes with p of 0.05 or less | Shuffled maps, mean | Shuffled maps, 95th percentile | A: p of the map | B: r of predicted and real index | B: p | Same map as the main run |
-|---|---|---|---|---|---|---|---|---|---|
-| Network, all tested nodes | 20 | 3,968 | 11.8% | 5.0% | 9.1% | 0.006 | +0.58 | 0.007 |  |
-| Strict network | 20 | 3,968 | 9.2% | 5.0% | 8.6% | 0.038 | +0.44 | 0.044 | 0.95 |
-| Nodes with at least 5 events in every year | 20 | 3,001 | 12.7% | 5.0% | 9.5% | 0.009 | +0.50 | 0.028 | 1.00 |
-| Without 2015/16 (2.3) | 19 | 3,968 | 10.8% | 5.0% | 9.1% | 0.012 | +0.55 | 0.016 | 0.91 |
-| Without 2023/24 (1.4) | 19 | 3,968 | 9.1% | 5.0% | 8.7% | 0.043 | +0.48 | 0.024 | 0.95 |
-| Without 2015/16 (2.3) and 2023/24 (1.4), the two strongest by the ONI | 18 | 3,968 | 6.8% | 5.0% | 8.7% | 0.169 | +0.26 | 0.124 | 0.86 |
-| Without 2015/16 (2.3) and 2009/10 (1.5), the two strongest by the RONI | 18 | 3,968 | 12.9% | 5.0% | 9.0% | 0.003 | +0.64 | 0.009 | 0.84 |
-| Without the 3 years with a RONI of 1.4 or more | 17 | 3,968 | 7.8% | 5.0% | 8.8% | 0.098 | +0.42 | 0.055 | 0.73 |
-| Straight line over the years removed | 20 | 3,968 | 11.2% | 5.0% | 8.8% | 0.012 | +0.64 | 0.010 | 1.00 |
+| Run | Shuffles | Years | Nodes | Nodes with p of 0.05 or less | Shuffled maps, mean | Shuffled maps, 95th percentile | A: p of the map | B: r of predicted and real index | B: p | Same map as the main run |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Network, all tested nodes | 9,999 | 20 | 3,968 | 11.8% | 5.0% | 9.0% | 0.0065 | +0.58 | 0.0063 |  |
+| Strict network | 9,999 | 20 | 3,968 | 9.5% | 5.0% | 8.6% | 0.0274 | +0.44 | 0.0360 | 0.95 |
+| Nodes with at least 5 events in every year | 999 | 20 | 3,001 | 12.7% | 5.0% | 9.5% | 0.009 | +0.50 | 0.028 | 1.00 |
+| Without 2015/16 (2.3) | 999 | 19 | 3,968 | 10.8% | 5.0% | 9.1% | 0.012 | +0.55 | 0.016 | 0.91 |
+| Without 2023/24 (1.4) | 999 | 19 | 3,968 | 9.1% | 5.0% | 8.7% | 0.043 | +0.48 | 0.024 | 0.95 |
+| Without 2015/16 (2.3) and 2023/24 (1.4), the two strongest by the ONI | 999 | 18 | 3,968 | 6.8% | 5.0% | 8.7% | 0.169 | +0.26 | 0.124 | 0.86 |
+| Without 2015/16 (2.3) and 2009/10 (1.5), the two strongest by the RONI | 999 | 18 | 3,968 | 12.9% | 5.0% | 9.0% | 0.003 | +0.64 | 0.009 | 0.84 |
+| Without the 3 years with a RONI of 1.4 or more | 999 | 17 | 3,968 | 7.8% | 5.0% | 8.8% | 0.098 | +0.42 | 0.055 | 0.73 |
+| Straight line over the years removed | 999 | 20 | 3,968 | 11.2% | 5.0% | 8.8% | 0.012 | +0.64 | 0.010 | 1.00 |
 
 The last column is the correlation, over the nodes, between the map of correlations of the run and that of the main run. It is a description. The strict network holds 70% of the edges of the network, so its map is similar by construction.
 
@@ -118,23 +124,23 @@ A positive correlation means a higher in-strength in years with a higher index, 
 
 | Region | Nodes | Nodes with p of 0.05 or less | Of these: positive / negative | Mean correlation | Nodes with a positive correlation |
 |---|---|---|---|---|---|
-| North of 20 N | 953 | 3.3% | 84% / 16% | +0.09 | 68% |
-| Tropics, 20 S to 20 N | 1,464 | 12.6% | 52% / 48% | +0.05 | 61% |
-| South of 20 S | 1,551 | 16.4% | 91% / 9% | +0.13 | 65% |
+| North of 20 N | 953 | 3.0% | 83% / 17% | +0.09 | 68% |
+| Tropics, 20 S to 20 N | 1,464 | 12.5% | 52% / 48% | +0.05 | 61% |
+| South of 20 S | 1,551 | 16.5% | 91% / 9% | +0.13 | 65% |
 | Tropics, west of 180 E | 429 | 4.9% | 76% / 24% | +0.05 | 57% |
 | Tropics, centre, 180 to 240 E | 628 | 12.4% | 100% / 0% | +0.24 | 91% |
-| Tropics, far east, from 240 E | 407 | 20.9% | 2% / 98% | -0.23 | 17% |
+| Tropics, far east, from 240 E | 407 | 20.6% | 2% / 98% | -0.23 | 17% |
 
 Strict network:
 
 | Region | Nodes | Nodes with p of 0.05 or less | Of these: positive / negative | Mean correlation | Nodes with a positive correlation |
 |---|---|---|---|---|---|
-| North of 20 N | 953 | 2.5% | 79% / 21% | +0.08 | 65% |
-| Tropics, 20 S to 20 N | 1,464 | 10.9% | 57% / 43% | +0.05 | 59% |
-| South of 20 S | 1,551 | 11.7% | 93% / 7% | +0.12 | 67% |
-| Tropics, west of 180 E | 429 | 4.7% | 75% / 25% | +0.04 | 54% |
-| Tropics, centre, 180 to 240 E | 628 | 11.8% | 100% / 0% | +0.22 | 88% |
-| Tropics, far east, from 240 E | 407 | 16.2% | 3% / 97% | -0.21 | 19% |
+| North of 20 N | 953 | 2.7% | 81% / 19% | +0.08 | 65% |
+| Tropics, 20 S to 20 N | 1,464 | 11.3% | 57% / 43% | +0.05 | 59% |
+| South of 20 S | 1,551 | 11.9% | 94% / 6% | +0.12 | 67% |
+| Tropics, west of 180 E | 429 | 4.7% | 80% / 20% | +0.04 | 54% |
+| Tropics, centre, 180 to 240 E | 628 | 12.1% | 100% / 0% | +0.22 | 88% |
+| Tropics, far east, from 240 E | 407 | 17.2% | 3% / 97% | -0.21 | 19% |
 
 These numbers describe the map. The regions were not tested one by one, and about 5% of the nodes of any region have a p-value of 0.05 or less by chance.
 

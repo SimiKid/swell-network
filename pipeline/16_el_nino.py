@@ -59,6 +59,7 @@ STRONG_FROM = 1.4                               # RONI from which a year counts 
 # every run has its own stream of random numbers, so that a new run does not change the shuffles of the others
 STREAM = {"main": 0, "strict": 1, "enough": 2, "no_first": 3, "no_third": 4, "no_oni_pair": 5, "detrend": 6,
           "no_roni_pair": 7, "no_strong": 8}
+DECIDING = ("main", "strict")                   # the runs that decide the verdict
 ONI_PAIR = (2015, 2023)                         # the two strongest El Niño years by the older ONI, see main()
 WEST_OF, FAR_EAST_FROM = 180, 240               # degrees east: borders of west, centre and far east in the tropics
 
@@ -73,9 +74,9 @@ def passed(result):
     return result["p_map"] <= E.LIMIT and result["p_prediction"] <= E.LIMIT
 
 
-def p(value):
-    """A p-value as text."""
-    return T.p_text(value, E.N_SHUFFLES, digits=3)
+def p(result, key):
+    """A p-value of a run as text, with the digits that its number of shuffles gives."""
+    return T.p_text(result[key], result["n_shuffles"], digits=4 if result["n_shuffles"] > 999 else 3)
 
 
 def pp(value):
@@ -153,10 +154,16 @@ def main():
          without(*strong), all_nodes, False),
         ("detrend", "Straight line over the years removed", full, all_years, all_nodes, True),
     ]
-    results = {}
+    # The two runs that decide the verdict have more shuffles. The first run of this step had 999 for all runs. It
+    # is repeated here for these two, from the same stream of random numbers, so that its p-values stay on record.
+    results, first_run = {}, {}
     for key, _, values, use_years, use_nodes, detrend in runs:
-        results[key] = E.run_tests(values[use_years][:, use_nodes], index[use_years], YEARS[use_years], detrend,
-                                   rng=np.random.default_rng([E.SEED, STREAM[key]]))
+        for store, n_shuffles in ((results, E.DECIDING_SHUFFLES if key in DECIDING else E.N_SHUFFLES),
+                                  (first_run, E.N_SHUFFLES)):
+            if store is results or key in DECIDING:
+                store[key] = E.run_tests(values[use_years][:, use_nodes], index[use_years], YEARS[use_years],
+                                         detrend, n_shuffles=n_shuffles,
+                                         rng=np.random.default_rng([E.SEED, STREAM[key]]))
     main_run, strict_run = results["main"], results["strict"]
     finding = E.is_finding(main_run, strict_run)
 
@@ -189,9 +196,9 @@ def main():
     region_head = ["| Region | Nodes | Nodes with p of 0.05 or less | Of these: positive / negative | "
                    "Mean correlation | Nodes with a positive correlation |", "|---|---|---|---|---|---|"]
 
-    def verdict(key):
-        r = results[key]
-        return (f"A p {p(r['p_map'])}, B r {r['r_prediction']:+.2f} with p {p(r['p_prediction'])}: "
+    def verdict(key, r=None):
+        r = results[key] if r is None else r
+        return (f"A p {p(r, 'p_map')}, B r {r['r_prediction']:+.2f} with p {p(r, 'p_prediction')}: "
                 + ("both pass" if passed(r) else "only A passes" if r["p_map"] <= E.LIMIT
                    else "only B passes" if r["p_prediction"] <= E.LIMIT else "neither passes"))
 
@@ -233,12 +240,27 @@ def main():
         "runs are checks and do not change the verdict.",
         "",
         f"- Test A: correlation (Pearson) of in-strength and index at every node. The share of the nodes with a "
-        f"p-value of {E.LIMIT:g} or less is compared with the same share in {E.N_SHUFFLES} maps with the index in "
-        "random order of the years.",
+        f"p-value of {E.LIMIT:g} or less is compared with the same share in maps with the index in random order of "
+        "the years.",
         "- Test B: each year is left out in turn, the pattern is fitted on the other years, and the index of the "
         "left-out year is predicted from its map. The result is the correlation of predicted and real index. The "
-        f"p-value repeats the whole procedure for {E.N_SHUFFLES} shuffled indices and is one-sided.",
-        f"- Seed {E.SEED}. The smallest possible p-value is {1 / (E.N_SHUFFLES + 1):g}.",
+        "p-value repeats the whole procedure for every shuffled index and is one-sided.",
+        f"- Shuffles: {E.DECIDING_SHUFFLES:,} for the network and the strict network, {E.N_SHUFFLES} for the "
+        f"checks. Seed {E.SEED}.",
+        "",
+        "## Number of shuffles",
+        "",
+        f"The first run of this step used {E.N_SHUFFLES} shuffles for every run. In it the strict network passed "
+        "close to the limit. A p-value from shuffles is itself uncertain: near 0.05 it varies by about "
+        f"{2 * np.sqrt(0.05 * 0.95 / (E.N_SHUFFLES + 1)):.3f} up or down with {E.N_SHUFFLES} shuffles, and by "
+        f"about {2 * np.sqrt(0.05 * 0.95 / (E.DECIDING_SHUFFLES + 1)):.3f} with {E.DECIDING_SHUFFLES:,}. After the "
+        f"first run the number was therefore raised to {E.DECIDING_SHUFFLES:,} for the two runs that decide the "
+        "verdict. The rule and the tests are as before, and the verdict below is that of the new p-values, "
+        "whatever it is.",
+        "",
+        f"First run, {E.N_SHUFFLES} shuffles: network A p {p(first_run['main'], 'p_map')} and B p "
+        f"{p(first_run['main'], 'p_prediction')}, strict network A p {p(first_run['strict'], 'p_map')} and B p "
+        f"{p(first_run['strict'], 'p_prediction')}.",
         "",
         "## Verdict",
         "",
@@ -256,15 +278,15 @@ def main():
         "",
         "The number behind a year is its RONI of November to January.",
         "",
-        "| Run | Years | Nodes | Nodes with p of 0.05 or less | Shuffled maps, mean | Shuffled maps, 95th percentile | "
+        "| Run | Shuffles | Years | Nodes | Nodes with p of 0.05 or less | Shuffled maps, mean | Shuffled maps, 95th percentile | "
         "A: p of the map | B: r of predicted and real index | B: p | Same map as the main run |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for key, name, _, use_years, use_nodes, _ in runs:
         r = results[key]
-        lines.append(f"| {name} | {use_years.sum()} | {use_nodes.sum():,} | {100 * r['share']:.1f}% | "
-                     f"{100 * r['share_shuffled']:.1f}% | {100 * r['share_95']:.1f}% | {p(r['p_map'])} | "
-                     f"{r['r_prediction']:+.2f} | {p(r['p_prediction'])} | "
+        lines.append(f"| {name} | {r['n_shuffles']:,} | {use_years.sum()} | {use_nodes.sum():,} | {100 * r['share']:.1f}% | "
+                     f"{100 * r['share_shuffled']:.1f}% | {100 * r['share_95']:.1f}% | {p(r, 'p_map')} | "
+                     f"{r['r_prediction']:+.2f} | {p(r, 'p_prediction')} | "
                      f"{'' if key == 'main' else f'{same_map(key, use_nodes):.2f}'} |")
     lines += [
         "",
@@ -365,8 +387,8 @@ def main():
     for ax, result, title in ((axes[0], main_run, "network"), (axes[1], strict_run, "strict network")):
         values = np.full(n_nodes, np.nan)
         values[ids] = result["r"]
-        mesh = draw_map(ax, masks, values, f"In-strength and RONI per year, {title} (A: p {p(result['p_map'])}, "
-                        f"B: r {result['r_prediction']:.2f}, p {p(result['p_prediction'])})",
+        mesh = draw_map(ax, masks, values, f"In-strength and RONI per year, {title} (A: p {p(result, 'p_map')}, "
+                        f"B: r {result['r_prediction']:.2f}, p {p(result, 'p_prediction')})",
                         cmap="RdBu_r", vmin=-0.8, vmax=0.8)
         changed = ids[result["p_node"] <= E.LIMIT]
         ax.scatter(lon[changed], lat[changed], s=3, c="black", linewidths=0)
