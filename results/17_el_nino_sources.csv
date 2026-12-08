@@ -1,0 +1,241 @@
+year,roni_ndj,network,target,sources,in_strength
+2005/06,-0.8,network,centre,north of 20 N,37
+2006/07,0.9,network,centre,north of 20 N,29.893
+2007/08,-1.6,network,centre,north of 20 N,22.485
+2008/09,-0.9,network,centre,north of 20 N,17.43
+2009/10,1.5,network,centre,north of 20 N,40.252
+2010/11,-1.5,network,centre,north of 20 N,34.765
+2011/12,-1,network,centre,north of 20 N,18.535
+2012/13,-0.3,network,centre,north of 20 N,30.34
+2013/14,-0.3,network,centre,north of 20 N,30.581
+2014/15,0.6,network,centre,north of 20 N,22.513
+2015/16,2.3,network,centre,north of 20 N,41.969
+2016/17,-0.9,network,centre,north of 20 N,32.408
+2017/18,-1.1,network,centre,north of 20 N,29.373
+2018/19,0.8,network,centre,north of 20 N,33.048
+2019/20,0.2,network,centre,north of 20 N,27.903
+2020/21,-1.4,network,centre,north of 20 N,35.978
+2021/22,-1.2,network,centre,north of 20 N,28.433
+2022/23,-1,network,centre,north of 20 N,27.901
+2023/24,1.4,network,centre,north of 20 N,38.999
+2024/25,-1,network,centre,north of 20 N,35.616
+2005/06,-0.8,network,centre,tropics,24.281
+2006/07,0.9,network,centre,tropics,23.188
+2007/08,-1.6,network,centre,tropics,18.399
+2008/09,-0.9,network,centre,tropics,19.404
+2009/10,1.5,network,centre,tropics,27.328
+2010/11,-1.5,network,centre,tropics,26.384
+2011/12,-1,network,centre,tropics,18.199
+2012/13,-0.3,network,centre,tropics,22.754
+2013/14,-0.3,network,centre,tropics,25.222
+2014/15,0.6,network,centre,tropics,20.713
+2015/16,2.3,network,centre,tropics,25.268
+2016/17,-0.9,network,centre,tropics,20.341
+2017/18,-1.1,network,centre,tropics,23.235
+2018/19,0.8,network,centre,tropics,21.979
+2019/20,0.2,network,centre,tropics,22.866
+2020/21,-1.4,network,centre,tropics,17.846
+2021/22,-1.2,network,centre,tropics,22.606
+2022/23,-1,network,centre,tropics,25.319
+2023/24,1.4,network,centre,tropics,26.175
+2024/25,-1,network,centre,tropics,23.591
+2005/06,-0.8,network,centre,south of 20 S,31.78
+2006/07,0.9,network,centre,south of 20 S,36.425
+2007/08,-1.6,network,centre,south of 20 S,36.374
+2008/09,-0.9,network,centre,south of 20 S,30.75
+2009/10,1.5,network,centre,south of 20 S,35.502
+2010/11,-1.5,network,centre,south of 20 S,36.782
+2011/12,-1,network,centre,south of 20 S,38.532
+2012/13,-0.3,network,centre,south of 20 S,34.874
+2013/14,-0.3,network,centre,south of 20 S,26.012
+2014/15,0.6,network,centre,south of 20 S,39.284
+2015/16,2.3,network,centre,south of 20 S,37.348
+2016/17,-0.9,network,centre,south of 20 S,29.908
+2017/18,-1.1,network,centre,south of 20 S,27.308
+2018/19,0.8,network,centre,south of 20 S,32.622
+2019/20,0.2,network,centre,south of 20 S,34.613
+2020/21,-1.4,network,centre,south of 20 S,26.195
+2021/22,-1.2,network,centre,south of 20 S,36.957
+2022/23,-1,network,centre,south of 20 S,32.493
+2023/24,1.4,network,centre,south of 20 S,24.877
+2024/25,-1,network,centre,south of 20 S,32.679
+2005/06,-0.8,network,far east,north of 20 N,17.705
+2006/07,0.9,network,far east,north of 20 N,11.821
+2007/08,-1.6,network,far east,north of 20 N,14.212
+2008/09,-0.9,network,far east,north of 20 N,5.2365
+2009/10,1.5,network,far east,north of 20 N,22.354
+2010/11,-1.5,network,far east,north of 20 N,18.933
+2011/12,-1,network,far east,north of 20 N,9.544
+2012/13,-0.3,network,far east,north of 20 N,10.297
+2013/14,-0.3,network,far east,north of 20 N,8.3039
+2014/15,0.6,network,far east,north of 20 N,9.9536
+2015/16,2.3,network,far east,north of 20 N,24.804
+2016/17,-0.9,network,far east,north of 20 N,16.194
+2017/18,-1.1,network,far east,north of 20 N,11.957
+2018/19,0.8,network,far east,north of 20 N,16.275
+2019/20,0.2,network,far east,north of 20 N,8.3888
+2020/21,-1.4,network,far east,north of 20 N,18.496
+2021/22,-1.2,network,far east,north of 20 N,13.2
+2022/23,-1,network,far east,north of 20 N,14.004
+2023/24,1.4,network,far east,north of 20 N,24.663
+2024/25,-1,network,far east,north of 20 N,16.755
+2005/06,-0.8,network,far east,tropics,54.284
+2006/07,0.9,network,far east,tropics,37.417
+2007/08,-1.6,network,far east,tropics,40.832
+2008/09,-0.9,network,far east,tropics,41.899
+2009/10,1.5,network,far east,tropics,51.387
+2010/11,-1.5,network,far east,tropics,62.811
+2011/12,-1,network,far east,tropics,42.373
+2012/13,-0.3,network,far east,tropics,45.003
+2013/14,-0.3,network,far east,tropics,43.992
+2014/15,0.6,network,far east,tropics,50.652
+2015/16,2.3,network,far east,tropics,46.356
+2016/17,-0.9,network,far east,tropics,41.364
+2017/18,-1.1,network,far east,tropics,53.041
+2018/19,0.8,network,far east,tropics,48.906
+2019/20,0.2,network,far east,tropics,38.921
+2020/21,-1.4,network,far east,tropics,46.264
+2021/22,-1.2,network,far east,tropics,41.302
+2022/23,-1,network,far east,tropics,48.354
+2023/24,1.4,network,far east,tropics,37.692
+2024/25,-1,network,far east,tropics,58.423
+2005/06,-0.8,network,far east,south of 20 S,114.07
+2006/07,0.9,network,far east,south of 20 S,92.61
+2007/08,-1.6,network,far east,south of 20 S,103.16
+2008/09,-0.9,network,far east,south of 20 S,100.33
+2009/10,1.5,network,far east,south of 20 S,100.31
+2010/11,-1.5,network,far east,south of 20 S,151.66
+2011/12,-1,network,far east,south of 20 S,111.96
+2012/13,-0.3,network,far east,south of 20 S,118.96
+2013/14,-0.3,network,far east,south of 20 S,108.39
+2014/15,0.6,network,far east,south of 20 S,98.306
+2015/16,2.3,network,far east,south of 20 S,102.47
+2016/17,-0.9,network,far east,south of 20 S,92.083
+2017/18,-1.1,network,far east,south of 20 S,122.92
+2018/19,0.8,network,far east,south of 20 S,101.88
+2019/20,0.2,network,far east,south of 20 S,101.44
+2020/21,-1.4,network,far east,south of 20 S,109.77
+2021/22,-1.2,network,far east,south of 20 S,95.105
+2022/23,-1,network,far east,south of 20 S,114.12
+2023/24,1.4,network,far east,south of 20 S,73.548
+2024/25,-1,network,far east,south of 20 S,119.81
+2005/06,-0.8,strict network,centre,north of 20 N,30.685
+2006/07,0.9,strict network,centre,north of 20 N,24.473
+2007/08,-1.6,strict network,centre,north of 20 N,18.251
+2008/09,-0.9,strict network,centre,north of 20 N,14.044
+2009/10,1.5,strict network,centre,north of 20 N,33.065
+2010/11,-1.5,strict network,centre,north of 20 N,28.532
+2011/12,-1,strict network,centre,north of 20 N,15.228
+2012/13,-0.3,strict network,centre,north of 20 N,24.304
+2013/14,-0.3,strict network,centre,north of 20 N,25.549
+2014/15,0.6,strict network,centre,north of 20 N,18.602
+2015/16,2.3,strict network,centre,north of 20 N,33.233
+2016/17,-0.9,strict network,centre,north of 20 N,26.614
+2017/18,-1.1,strict network,centre,north of 20 N,24.246
+2018/19,0.8,strict network,centre,north of 20 N,26.586
+2019/20,0.2,strict network,centre,north of 20 N,23.099
+2020/21,-1.4,strict network,centre,north of 20 N,29.201
+2021/22,-1.2,strict network,centre,north of 20 N,23.096
+2022/23,-1,strict network,centre,north of 20 N,22.921
+2023/24,1.4,strict network,centre,north of 20 N,32.133
+2024/25,-1,strict network,centre,north of 20 N,29.171
+2005/06,-0.8,strict network,centre,tropics,19.627
+2006/07,0.9,strict network,centre,tropics,18.897
+2007/08,-1.6,strict network,centre,tropics,14.627
+2008/09,-0.9,strict network,centre,tropics,15.477
+2009/10,1.5,strict network,centre,tropics,22.042
+2010/11,-1.5,strict network,centre,tropics,21.587
+2011/12,-1,strict network,centre,tropics,14.513
+2012/13,-0.3,strict network,centre,tropics,18.441
+2013/14,-0.3,strict network,centre,tropics,20.758
+2014/15,0.6,strict network,centre,tropics,16.482
+2015/16,2.3,strict network,centre,tropics,19.897
+2016/17,-0.9,strict network,centre,tropics,16.755
+2017/18,-1.1,strict network,centre,tropics,18.692
+2018/19,0.8,strict network,centre,tropics,17.634
+2019/20,0.2,strict network,centre,tropics,18.302
+2020/21,-1.4,strict network,centre,tropics,14.595
+2021/22,-1.2,strict network,centre,tropics,18.36
+2022/23,-1,strict network,centre,tropics,20.083
+2023/24,1.4,strict network,centre,tropics,21.03
+2024/25,-1,strict network,centre,tropics,18.822
+2005/06,-0.8,strict network,centre,south of 20 S,25.375
+2006/07,0.9,strict network,centre,south of 20 S,29.291
+2007/08,-1.6,strict network,centre,south of 20 S,28.765
+2008/09,-0.9,strict network,centre,south of 20 S,24.705
+2009/10,1.5,strict network,centre,south of 20 S,28.456
+2010/11,-1.5,strict network,centre,south of 20 S,30.11
+2011/12,-1,strict network,centre,south of 20 S,30.857
+2012/13,-0.3,strict network,centre,south of 20 S,28.381
+2013/14,-0.3,strict network,centre,south of 20 S,20.538
+2014/15,0.6,strict network,centre,south of 20 S,31.145
+2015/16,2.3,strict network,centre,south of 20 S,30.035
+2016/17,-0.9,strict network,centre,south of 20 S,24.099
+2017/18,-1.1,strict network,centre,south of 20 S,22.395
+2018/19,0.8,strict network,centre,south of 20 S,26.395
+2019/20,0.2,strict network,centre,south of 20 S,27.946
+2020/21,-1.4,strict network,centre,south of 20 S,20.574
+2021/22,-1.2,strict network,centre,south of 20 S,29.885
+2022/23,-1,strict network,centre,south of 20 S,25.104
+2023/24,1.4,strict network,centre,south of 20 S,20.089
+2024/25,-1,strict network,centre,south of 20 S,26.118
+2005/06,-0.8,strict network,far east,north of 20 N,17.025
+2006/07,0.9,strict network,far east,north of 20 N,11.55
+2007/08,-1.6,strict network,far east,north of 20 N,13.768
+2008/09,-0.9,strict network,far east,north of 20 N,5.1062
+2009/10,1.5,strict network,far east,north of 20 N,21.762
+2010/11,-1.5,strict network,far east,north of 20 N,18.416
+2011/12,-1,strict network,far east,north of 20 N,9.306
+2012/13,-0.3,strict network,far east,north of 20 N,9.9462
+2013/14,-0.3,strict network,far east,north of 20 N,8.066
+2014/15,0.6,strict network,far east,north of 20 N,9.6688
+2015/16,2.3,strict network,far east,north of 20 N,23.978
+2016/17,-0.9,strict network,far east,north of 20 N,15.656
+2017/18,-1.1,strict network,far east,north of 20 N,11.651
+2018/19,0.8,strict network,far east,north of 20 N,15.77
+2019/20,0.2,strict network,far east,north of 20 N,8.1336
+2020/21,-1.4,strict network,far east,north of 20 N,18.047
+2021/22,-1.2,strict network,far east,north of 20 N,12.771
+2022/23,-1,strict network,far east,north of 20 N,13.466
+2023/24,1.4,strict network,far east,north of 20 N,23.967
+2024/25,-1,strict network,far east,north of 20 N,16.088
+2005/06,-0.8,strict network,far east,tropics,43.559
+2006/07,0.9,strict network,far east,tropics,31.292
+2007/08,-1.6,strict network,far east,tropics,32.822
+2008/09,-0.9,strict network,far east,tropics,35.562
+2009/10,1.5,strict network,far east,tropics,41.327
+2010/11,-1.5,strict network,far east,tropics,51.154
+2011/12,-1,strict network,far east,tropics,35.159
+2012/13,-0.3,strict network,far east,tropics,37.383
+2013/14,-0.3,strict network,far east,tropics,36.218
+2014/15,0.6,strict network,far east,tropics,42.01
+2015/16,2.3,strict network,far east,tropics,36.651
+2016/17,-0.9,strict network,far east,tropics,34.181
+2017/18,-1.1,strict network,far east,tropics,44.3
+2018/19,0.8,strict network,far east,tropics,40.002
+2019/20,0.2,strict network,far east,tropics,33.167
+2020/21,-1.4,strict network,far east,tropics,37.69
+2021/22,-1.2,strict network,far east,tropics,34.009
+2022/23,-1,strict network,far east,tropics,39.644
+2023/24,1.4,strict network,far east,tropics,29.586
+2024/25,-1,strict network,far east,tropics,46.343
+2005/06,-0.8,strict network,far east,south of 20 S,104
+2006/07,0.9,strict network,far east,south of 20 S,83.928
+2007/08,-1.6,strict network,far east,south of 20 S,92.779
+2008/09,-0.9,strict network,far east,south of 20 S,93.588
+2009/10,1.5,strict network,far east,south of 20 S,92.146
+2010/11,-1.5,strict network,far east,south of 20 S,137.59
+2011/12,-1,strict network,far east,south of 20 S,103.11
+2012/13,-0.3,strict network,far east,south of 20 S,106.33
+2013/14,-0.3,strict network,far east,south of 20 S,98.356
+2014/15,0.6,strict network,far east,south of 20 S,88.944
+2015/16,2.3,strict network,far east,south of 20 S,95.365
+2016/17,-0.9,strict network,far east,south of 20 S,83.093
+2017/18,-1.1,strict network,far east,south of 20 S,112.47
+2018/19,0.8,strict network,far east,south of 20 S,93.472
+2019/20,0.2,strict network,far east,south of 20 S,92.306
+2020/21,-1.4,strict network,far east,south of 20 S,97.886
+2021/22,-1.2,strict network,far east,south of 20 S,86.102
+2022/23,-1,strict network,far east,south of 20 S,102.77
+2023/24,1.4,strict network,far east,south of 20 S,65.847
+2024/25,-1,strict network,far east,south of 20 S,108.89
