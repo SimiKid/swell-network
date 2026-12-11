@@ -42,6 +42,16 @@ python3 -m venv .venv
 
 The script fetches the buoys first. It then sends one ERA5 request per year. Copernicus rejects requests that are sent in parallel, so the requests run one after another. The script stops when a request is rejected. It skips files that exist and can be restarted.
 
+### Swell partitions (optional)
+
+`pipeline/01b_download_partitions.py` fetches the height, mean period and mean direction of the first, second and third swell partition of ERA5, 2005 to 2025, for the direction check of the far-source candidates (see the extension below). No pipeline step needs them. By default it takes a small box around the Hawaii and California targets (`--area=coasts`); `--area=full` takes the whole Pacific box with all five targets for the same queue time and about 20 times the disk space. A year of the nine variables exceeds the cost limit of Copernicus, so the script sends one request per half year, 42 in all, one after another. It starts with a one-month probe and checks it before the large requests. The files go to `data/era5_partitions/<area>/`.
+
+```bash
+.venv/bin/python pipeline/01b_download_partitions.py --dry-run
+.venv/bin/python pipeline/01b_download_partitions.py --probe-only
+.venv/bin/python pipeline/01b_download_partitions.py
+```
+
 ## Pipeline
 
 Run the steps in order from the repository root, after the data is in `data/`. To read the data from another folder, for example a shared copy, set the environment variable `SWELL_DATA` to that folder. It needs the same layout as `data/`, and the derived files go to its `processed/` folder.
