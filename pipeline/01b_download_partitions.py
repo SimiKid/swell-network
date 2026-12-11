@@ -11,8 +11,10 @@ partitions, each with its own height, mean period and mean direction. A far
 swell from the south that arrives while a larger swell from the north is
 running shows up as a partition of its own. With the partitions, the
 extension can keep only the candidates whose swell comes from the direction
-of the source. A cell with fewer than three swell systems has no value for
-the missing partitions.
+of the source. Land and sea ice are NaN. A missing partition is stored as
+0, and many third partitions are tiny (in the probe of January 2005, 0.9%
+of the ocean values of the third partition are 0 and 16% lie below 5 cm),
+so the analysis needs a minimum height for a partition to count.
 
 What. Nine ERA5 single-level variables: the significant height, the mean
 period and the mean direction of the first, second and third swell
