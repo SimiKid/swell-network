@@ -17,9 +17,11 @@ the missing partitions.
 What. Nine ERA5 single-level variables: the significant height, the mean
 period and the mean direction of the first, second and third swell
 partition. Six-hourly, on the 2 degree grid of the main download, 2005 to
-2025. The cells are a small box around the coast nodes of Hawaii and
-California (default) or the full Pacific box. The box edges lie on even
-degrees, so the grid points are those of `data/era5_pacific`.
+2025. The cells are the full Pacific box of the main download (default),
+which holds all five target coasts, or a small box around the coast nodes
+of Hawaii and California. The area does not change the queue time, only
+the disk space. The box edges lie on even degrees, so the grid points are
+those of `data/era5_pacific`.
 
 How the requests run. One year of the nine variables exceeds the cost limit
 of the Climate Data Store (cost 157,680 against a limit of 121,000, checked
@@ -37,9 +39,9 @@ Nothing is sent on import, and `--dry-run` only prints the plan.
 Usage, from the repository root:
   python pipeline/01b_download_partitions.py --dry-run          # print the plan, send nothing
   python pipeline/01b_download_partitions.py --probe-only       # one month, check it, stop
-  python pipeline/01b_download_partitions.py                    # coast box, 2005 to 2025
+  python pipeline/01b_download_partitions.py                    # full Pacific box, 2005 to 2025
   python pipeline/01b_download_partitions.py --years=2016,2017  # only these years
-  python pipeline/01b_download_partitions.py --area=full        # the full Pacific box
+  python pipeline/01b_download_partitions.py --area=coasts      # only the box around Hawaii and California
   python pipeline/01b_download_partitions.py --area=38,200,16,238   # own box: north, west, south, east
 
 Output: `data/era5_partitions/<area>/era5_partitions_YYYY_H1.nc` (January to
@@ -230,8 +232,8 @@ def retrieve(client, request, target, log, label):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Download the three ERA5 swell partitions at a few coasts.")
-    parser.add_argument("--area", default="coasts",
-                        help="coasts (default), full, or north,west,south,east on multiples of 2 degrees")
+    parser.add_argument("--area", default="full",
+                        help="full (default), coasts, or north,west,south,east on multiples of 2 degrees")
     parser.add_argument("--years", default=None, help="comma separated years, default 2005 to 2025")
     parser.add_argument("--dry-run", action="store_true", help="print the plan and the first request, send nothing")
     parser.add_argument("--probe-only", action="store_true", help="download and check the one-month probe, then stop")

@@ -44,7 +44,7 @@ The script fetches the buoys first. It then sends one ERA5 request per year. Cop
 
 ### Swell partitions (optional)
 
-`pipeline/01b_download_partitions.py` fetches the height, mean period and mean direction of the first, second and third swell partition of ERA5, 2005 to 2025, for the direction check of the far-source candidates (see the extension below). No pipeline step needs them. By default it takes a small box around the Hawaii and California targets (`--area=coasts`); `--area=full` takes the whole Pacific box with all five targets for the same queue time and about 20 times the disk space. A year of the nine variables exceeds the cost limit of Copernicus, so the script sends one request per half year, 42 in all, one after another. It starts with a one-month probe and checks it before the large requests. The files go to `data/era5_partitions/<area>/`.
+`pipeline/01b_download_partitions.py` fetches the height, mean period and mean direction of the first, second and third swell partition of ERA5, 2005 to 2025, for the direction check of the far-source candidates (see the extension below). No pipeline step needs them. By default it takes the whole Pacific box, with all five targets of the extension, about 3 GB. `--area=coasts` takes only a small box around the Hawaii and California targets; it saves disk space but not queue time, because the area does not change the cost of a request. A year of the nine variables exceeds the cost limit of Copernicus, so the script sends one request per half year, 42 in all, one after another. It starts with a one-month probe and checks it before the large requests. The files go to `data/era5_partitions/<area>/`.
 
 ```bash
 .venv/bin/python pipeline/01b_download_partitions.py --dry-run
