@@ -29,7 +29,7 @@ The ERA5 request covers 60 N to 60 S and 120 E to 70 W. This box also contains t
 
 1. Create a free account at https://cds.climate.copernicus.eu.
 2. Accept the licence at the bottom of https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels?tab=download.
-3. Save the two lines shown at https://cds.climate.copernicus.eu/how-to-api in a file named `.cdsapirc` in your home folder. Do not commit this file.
+3. Save the two lines shown at https://cds.climate.copernicus.eu/how-to-api in a file named `.cdsapirc`, either in your home folder or in the repository root (the download script uses the repository copy first). The file is git-ignored. Do not commit it.
 4. Run the download.
 
 ```bash
