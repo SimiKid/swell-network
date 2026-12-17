@@ -29,7 +29,7 @@ The ERA5 request covers 60 N to 60 S and 120 E to 70 W. This box also contains t
 
 1. Create a free account at https://cds.climate.copernicus.eu.
 2. Accept the licence at the bottom of https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels?tab=download.
-3. Save the two lines shown at https://cds.climate.copernicus.eu/how-to-api in a file named `.cdsapirc` in your home folder. Do not commit this file.
+3. Save the two lines shown at https://cds.climate.copernicus.eu/how-to-api in a file named `.cdsapirc`, either in your home folder or in the repository root (the download script uses the repository copy first). The file is git-ignored. Do not commit it.
 4. Run the download.
 
 ```bash
@@ -41,6 +41,16 @@ python3 -m venv .venv
 `requirements-lock.txt` pins the exact version of every package, so that every group member gets the same results. `requirements.txt` lists only the direct dependencies. After adding a dependency there, install it and refresh the lock file with `make lock`. It runs `pip freeze` and leaves out the linter, which is listed in `requirements-dev.txt`.
 
 The script fetches the buoys first. It then sends one ERA5 request per year. Copernicus rejects requests that are sent in parallel, so the requests run one after another. The script stops when a request is rejected. It skips files that exist and can be restarted.
+
+### Swell partitions (optional)
+
+`pipeline/01b_download_partitions.py` fetches the height, mean period and mean direction of the first, second and third swell partition of ERA5, 2005 to 2025, for the direction check of the far-source candidates (see the extension below). No pipeline step needs them. By default it takes the whole Pacific box, with all five targets of the extension, about 3 GB. `--area=coasts` takes only a small box around the Hawaii and California targets; it saves disk space but not queue time, because the area does not change the cost of a request. A year of the nine variables exceeds the cost limit of Copernicus, so the script sends one request per half year, 42 in all, one after another. It starts with a one-month probe and checks it before the large requests. The files go to `data/era5_partitions/<area>/`.
+
+```bash
+.venv/bin/python pipeline/01b_download_partitions.py --dry-run
+.venv/bin/python pipeline/01b_download_partitions.py --probe-only
+.venv/bin/python pipeline/01b_download_partitions.py
+```
 
 ## Pipeline
 
