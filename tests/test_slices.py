@@ -4,6 +4,7 @@ Tests for `src/slices.py` and `src/enso.py`: weights per time slice, the shuffle
 Small cases whose answer is known. No downloaded data is needed.
 """
 import numpy as np
+import pandas as pd
 import pytest
 
 from src import enso
@@ -23,6 +24,14 @@ def test_known_el_nino_and_la_nina_years():
     assert [y for y in years if state[y] == 0] == [2012, 2013, 2019]
     oni = dict(zip(years, enso.year_states(years, enso.ONI)))
     assert oni[2015] == 1 and oni[2010] == -1           # the strongest episodes agree in both indices
+
+
+def test_index_of_a_year_is_that_of_its_ndj_season():
+    values = enso.year_index([2015, 2023, 2010])
+    assert values.tolist() == [2.3, 1.4, -1.5]
+    years = np.arange(2005, 2025)
+    index, state = enso.year_index(years), enso.year_states(years)
+    assert index[state == 1].min() >= 0.5 and index[state == -1].max() <= -0.5
 
 
 def test_every_year_of_the_index_has_twelve_seasons():
@@ -58,6 +67,26 @@ def test_all_quarters_together_give_the_link_measure_of_the_scan():
                             np.stack([np.bincount(np.flatnonzero(events[:, k]) // 1000, minlength=4) for k in range(3)]),
                             np.bincount(steps // 1000, minlength=4), np.ones((4, 1)))
     assert weight[:, 0] == pytest.approx(q[[0, 1, 2], 3], abs=1e-5)
+
+
+def test_count_edges_gives_back_the_link_measure_and_sorts_by_target():
+    rng = np.random.default_rng(7)
+    table = spaced(rng, 4000, 4, 120)
+    table[8:, 3] |= table[:-8, 0]                                               # node 3 follows node 0 after 8 steps
+    q, _, window = L.lag_scan(table, table, return_window=True)
+    pairs = [(0, 3), (1, 2), (2, 3), (0, 1)]
+    edges = pd.DataFrame({"source": [i for i, _ in pairs], "target": [j for _, j in pairs],
+                          "q": [q[i, j] for i, j in pairs], "window_steps": [window[i, j] for i, j in pairs]})
+    step, node = np.nonzero(table)
+    events = pd.DataFrame({"node_id": node, "step": step})
+    times = pd.date_range("2005-01-01", periods=4000, freq="6h")                # 2.7 years, 11 quarters
+    out = T.count_edges(edges, events, times, 4, 2005, 12)
+    assert out["edges"].target.tolist() == [1, 2, 3, 3] and out["bounds"].tolist() == [0, 0, 1, 2, 4]
+    assert out["counts"].shape == (4, 12) and out["largest"] < 1e-5
+    assert out["node_events"].sum(1).tolist() == table.sum(0).tolist()
+    assert out["counts"][2].sum() >= 110                                        # the planted edge 0 -> 3
+    with pytest.raises(ValueError, match="do not add up"):
+        T.count_edges(edges.assign(q=edges.q + 0.1), events, times, 4, 2005, 12)
 
 
 def test_matches_use_the_window_and_never_delay_zero():

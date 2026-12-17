@@ -7,7 +7,7 @@
 PYTHON ?= .venv/bin/python
 
 .PHONY: help venv lock hooks test lint check masks buoys events links network null-check pipeline \
-	derived-check far-sources wind-sea statistics centrality null-models communities source-maps robustness spreading validation time-slices far-slices analysis
+	derived-check far-sources wind-sea statistics centrality null-models communities source-maps robustness spreading validation time-slices el-nino far-slices analysis
 
 help:  ## list the targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -74,6 +74,9 @@ validation:  ## step 14: simulated swell, ERA5, events and edges against the buo
 time-slices:  ## step 15: the network by season and by El Niño state
 	$(PYTHON) pipeline/15_time_slices.py
 
+el-nino:  ## step 16: the in-strength per year against the strength of El Niño
+	$(PYTHON) pipeline/16_el_nino.py
+
 analysis:  ## the analysis steps from 07 on, in order; they need the network of step 06
 	$(PYTHON) pipeline/07_network_statistics.py
 	$(PYTHON) pipeline/08_centrality.py
@@ -84,6 +87,7 @@ analysis:  ## the analysis steps from 07 on, in order; they need the network of 
 	$(PYTHON) pipeline/13_spreading.py
 	$(PYTHON) pipeline/14_validation.py
 	$(PYTHON) pipeline/15_time_slices.py
+	$(PYTHON) pipeline/16_el_nino.py
 
 null-check:  ## step 05b, optional: the chance model with shifts inside the year
 	$(PYTHON) pipeline/05b_check_null.py
