@@ -426,9 +426,14 @@ The sources lie on a line of distance against travel time, as travelling swell d
 
 The supply of a coast is spread over many cells. The top 10\% of the sources hold 25\% of the link measure at Hawaii, 24\% at California and 23\% at Chile. No coast depends on a few cells.
 
-Two results are negative. The first is eastern Australia. It has only 23 sources, all within one day and 1,428 km. Local storms are a likely reason. By the rule of Section~\ref{sec:storms}, 66.3\% of its events follow a storm at the coast itself, against 16.7\% at Hawaii, 29.1\% at California and 31.3\% at Chile. Only 10 of its 23 sources pass the wind-sea check. This fits the small number of sources and does not prove the cause.
+Two results are negative. The first is eastern Australia. It has only 23 sources, all within one day and 1,428 km. Local storms do not explain this. At the coast node 66\% of the events follow a storm at the node itself, but over the Tasman Sea the share is high everywhere: 53\% to 57\% along 34 S from 160 E to 172 E, where the nodes have 170 to 230 sources (Fig.~\ref{fig:east-australia}). The exposure of a node does explain it. None of the events at the coast node has swell from the south-west, against 57\% to 79\% at those offshore nodes. Along the coast and across the Tasman Sea the number of sources follows this share (rank correlation 0.85 over 39 nodes). The coast lies in the lee of Australia and Tasmania for swell from the storm belt south of the continent. New Zealand repeats the pattern: in its lee at 34 S, 176 E to 178 E, 0\% to 1\% of the events have swell from the south-west, and the nodes have 60 to 63 sources. The width of the Tasman Sea matters less. Within 4,000 km the coast node reaches 477 cells over open water, 231 of them south of 40 S, against 664 to 744 and 233 to 296 for the offshore nodes. The links are lost at the significance test and not at the filters: 71 links into the coast node are significant, against 295 to 366 offshore. The paths to the coast are open, but the swell that travels on them seldom gives an event there. The direction is read at the node, on a 2 degree grid that resolves Tasmania and Bass Strait only roughly (\texttt{results/11b\_east\_australia.md}).
 
-\pending[proposed: Ali]{The case of eastern Australia. Test the explanation on nodes further along the coast and further offshore, and name what else could limit the sources, such as New Zealand and the width of the Tasman Sea. Result: one paragraph and one map.}
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\linewidth]{../results/11b_east_australia}
+    \caption{Eastern Australia. (a) Sources per node. (b) Share of the events whose swell comes from the south-west. Red circle: the coast node of Table~\ref{tab:sources}. Dashed: the lines at 34 S and 40 S.}
+    \label{fig:east-australia}
+\end{figure}
 
 The second is the equator. No coast has a source on the other side of the equator, although \citet{Snodgrass1966} followed swell from the southern hemisphere to Hawaii. The next section takes up this gap.
 
