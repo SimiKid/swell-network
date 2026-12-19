@@ -122,13 +122,13 @@ Slides, video, full rerun from a clean clone & All & \\
 
 \paragraph{Swell across oceans.} \citet{Snodgrass1966} followed swell from storms in the southern hemisphere across the equator to Hawaii and Alaska with a line of stations. \citet{Collard2009} follow single swell fields from their storm over the ocean with satellite radar. \citet{Alves2006} comes closest to our question. In a wave model he switches on the wind in one of 13 regions at a time and maps where the swell of each region goes. The swell of the southern storm belt spreads to the east and north and reaches the northern hemisphere. \citet{Semedo2011} describe the global climate of swell and its variability over 45 years. Our network asks from which regions the swell of a place comes. It uses 21 years of events in a reanalysis and needs no model run per region.
 
-\paragraph{Networks of the climate.} \citet{Tsonis2004} describe the climate as a network, in which grid cells are nodes and cells with correlated time series are linked. \citet{Donges2009} compare ways to build such networks. Event synchronisation \citep{Quiroga2002} counts how often events in two series occur close in time, so it suits series of rare events. \citet{Boers2019} used it for a global network of extreme rainfall, and \citet{BenedettiCecchi2021} to measure how marine heatwaves at distant places occur together. A network on a map is shaped by distance \citep{Barthelemy2011}, so a pattern has to be compared with what distance alone gives.
+\paragraph{Networks of the climate.} \citet{Tsonis2004} describe the climate as a network, in which grid cells are nodes and cells with correlated time series are linked. \citet{Donges2009} compare ways to build such networks. Event synchronisation \citep{Quiroga2002} counts how often events in two series occur close in time, so it suits series of rare events. \citet{Boers2019} used it for a global network of extreme rainfall, and \citet{BenedettiCecchi2021} to measure how marine heatwaves at distant places occur together. A network on a map is shaped by distance \citep{Barthelemy2011}, so a pattern has to be compared with what distance alone gives. The closest network of ocean waves that we found is that of \citet{Wang2016}. They link cells by the delayed correlation of sea surface height from satellites and read the time delay, speed and direction of the links as those of the equatorial Kelvin and Rossby waves of El Ni\~no. These are slow waves of the ocean interior, not wind waves. We found no network built on swell or on other wind waves. A search cannot prove that none exists.
 
-\paragraph{Waves and El Ni\~no.} \citet{Stopa2014} find that the wind and wave climate of the Pacific varies with El Ni\~no. \citet{Barnard2015} relate wave energy, wave direction and coastal erosion around the Pacific to it. That El Ni\~no changes the waves is therefore known. Our question is whether it changes which regions supply a coast.
+\paragraph{Waves and El Ni\~no.} \citet{Stopa2014} find that the wind and wave climate of the Pacific varies with El Ni\~no. \citet{Barnard2015} relate wave energy, wave direction and coastal erosion around the Pacific to it. \citet{Oderiz2020} map the response of the wave climate at all coasts to El Ni\~no and La Ni\~na. Wave power changes most at high latitudes, and wave direction most in the tropics. That El Ni\~no changes the waves is therefore known. These studies describe the waves at a place. Our question is whether El Ni\~no changes which regions supply a coast, which needs the links between places.
 
 \paragraph{Place of this project.} We apply a variant of event synchronisation to swell. In the rainfall network the physical cause of the links was studied afterwards \citep{Boers2019}. Swell travels along great circles at a speed that follows from its period \citep{Holthuijsen2007, Collard2009}, so every link can be tested against physics before it enters the network.
 
-\pending[proposed: Ali]{Extend the related work. Search for networks built on ocean waves (a first search found none with this method, which is no proof), and add studies of El Ni\~no and swell. Read every cited paper, above all \citet{Alves2006}. The references were checked against the publishers and open copies, but \citet{Snodgrass1966} and \citet{Holthuijsen2007} could not be opened. Add the page of the group speed for the second. About 200 words.}
+\pending[Ali]{Read the cited papers, above all \citet{Alves2006}, \citet{Wang2016} and \citet{Oderiz2020}, and check that the sentences above match them. \citet{Snodgrass1966} could not be opened.}
 
 \section{Data Collection \& Data Description}
 
@@ -223,7 +223,7 @@ Two nodes can share events by chance. The scan is therefore repeated with the ev
 A significant link shows that the events of two nodes are related. It does not show that swell travelled between them. Three physical filters decide which links become edges.
 
 \begin{itemize}
-\item Speed. In deep water the energy of swell with period $T$ travels at the group speed $c_g = gT/(4\pi)$ \citep{Holthuijsen2007}. This is 674 km per day at 10 s and 1,686 km per day at 25 s. Distance and travel time of a link have to fit this range, with a tolerance of one time step.
+\item Speed. In deep water the energy of swell with period $T$ travels at the group speed $c_g = gT/(4\pi)$ \citep[pp.~125--127]{Holthuijsen2007}. This is 674 km per day at 10 s and 1,686 km per day at 25 s. Distance and travel time of a link have to fit this range, with a tolerance of one time step.
 \item Land. The great circle from source to target may cross at most 200 km of land cells, and at most 100 km of a land mass of three or more connected cells.
 \item Direction. The mean swell direction at the target, over the events that the link counted, has to lie within 45 degrees of the bearing to the source.
 \end{itemize}
@@ -330,9 +330,28 @@ The network has 4,136 nodes and 1,277,739 edges. It is dense. It holds 8.1\% of 
     \label{fig:buoy-edges}
 \end{figure}
 
-The comparison has two limits. A storm that moves from one buoy to the next raises the wave height at both, so the buoys do not separate swell from moving storms. And all buoys lie in the North Pacific, so the edges of the Southern Ocean and the tropics are not validated against measurements.
+The comparison has two limits. A storm that moves from one buoy to the next raises the wave height at both, so the buoys do not separate swell from moving storms. And these buoys all lie in the North Pacific. The next paragraph adds buoys of the southern hemisphere.
 
-\pending[proposed: Ali]{Validation in the south. Find wave records near Chile, Australia or the Pacific islands that are free to use, clean them with the rules of Section~\ref{sec:flag}, and repeat the comparison of ERA5 and of the edges. If no suitable record exists, state what was searched. Result: rows in a table and one paragraph.}
+\paragraph{Validation in the south.} We searched for free wave records south of the equator for 2005 to 2025. Chile has none: the buoys of the Chilean Navy are given out on request only, and the one NOAA buoy off northern Chile ran from 1986 to 1995. Australia and the Pacific islands have two. Six Waverider buoys of the NSW government lie off the east coast of Australia, from Byron Bay to Eden, with records to 2015 or 2017, and NOAA buoy 51209 lies off American Samoa, from 2014 (Table~\ref{tab:south}). We clean them with the rules of Section~\ref{sec:flag} and repeat the three comparisons (\texttt{pipeline/14b\_validation\_south.py}). Ten edges join the nodes of two NSW buoys, all from south to north along the coast. For 9 the target buoy follows the source buoy, and for one the two peak at the same time step. All 10 delays lie within 12 hours of the travel time of the edge, and the median difference is 0 hours. Of the 853 events with a buoy value, 71\% lie at rank 90 or above, against 80\% in the north. ERA5 agrees less well with these buoys than in the north (correlation 0.64 to 0.89 against 0.92 to 0.98). The NSW buoys lie 6 to 12 km from the shore, inside the coastal cell of ERA5, where the shelf and the shelter of the coast change the waves. At American Samoa, a buoy in open water, the correlation is 0.91. The test has three limits. The edges along the coast are short, 220 to 960 km and 6 to 18 hours, so a time step of 6 hours is a large part of the delay. A storm that moves north along the coast gives the same delays as swell. And the Southern Ocean and the edges across the Pacific remain without a test.
+
+\begin{table}[!ht]
+\centering
+\caption{Buoys of the southern hemisphere. Correlation: total wave height of ERA5 at the node against the buoy, 2005 to 2024. Events: share of the events at the node at rank 90 or above of the buoy values of their month.}
+\label{tab:south}
+\begin{tabular}{lrrrr}
+\hline
+Buoy & Node at (km) & Correlation & Bias (m) & Events at rank $\geq$ 90 \\
+\hline
+Byron Bay & 99 & 0.84 & $+0.08$ & 70\% \\
+Coffs Harbour & 81 & 0.88 & $+0.37$ & 68\% \\
+Crowdy Head & 110 & 0.81 & $+0.57$ & 68\% \\
+Sydney & 60 & 0.86 & $+0.32$ & 78\% \\
+Batemans Bay & 45 & 0.89 & $-0.21$ & 82\% \\
+Eden & 81 & 0.64 & $+0.41$ & 77\% \\
+American Samoa (51209) & 62 & 0.91 & $-0.19$ & 57\% \\
+\hline
+\end{tabular}
+\end{table}
 
 \paragraph{Moving storms.} The edges are 21\% faster than the swell of their events in the median, and 32\% within the mid-latitudes, where the storms move. This is the pattern that storm motion would give. The period check flags 30.2\% of the edges. In the wind-sea check 49.0\% of the events are local, against 18.9\% for random times, and 10.4\% of the edges fail. The two checks use different data and point at the same edges. Among the edges that travel at the speed of their swell (ratio 0.9 to 1.1) 1.0\% fail the wind-sea check, and among those that are at least 40\% too fast 29.0\% do. Without the failing edges the strongest 5\% of the sources still lie south of 20 S. Hawaii and California keep all their sources, and Chile loses one of 405. Moving storms are therefore a part of the network, and the main results do not rest on them.
 \pending[Group]{Decide whether the wind-sea check stays in the report. It is built as an extension (\texttt{pipeline/ext\_wind\_sea.py}) and reported to the teaching assistants at the next checkpoint.}
@@ -534,15 +553,23 @@ Five more methods of the course were applied. They describe the network as a str
 
 \subsection{Answer to the research question} \label{sec:discussion}
 
-\pending[proposed: Ali]{Final discussion. The text below is a draft on the results of 7 December 2026. Update the answers to the two parts of the research question with the new results of all members, and compare them with the related work.}
+\pending[Simone, Titouan, Elia]{The answers below include the results of Ali (eastern Australia, validation in the south, related work). Each member adds one or two sentences on the own new result at the marked place, and Ali then checks that the answers still agree.}
 
-\paragraph{Which regions generate the swell of a coast?} The network names the regions upstream of a coast. The largest swell of Hawaii comes from the north-west and north, that of California from the north-west and west, and that of central Chile from the south-west. At the scale of the ocean these regions belong to the storm belts, from which swell runs towards the equator and the east. The directions are the part of this that geography does not explain. The clustering and the basins are mostly geography, and we do not use them as evidence for swell.
+\paragraph{Which regions generate the swell of a coast?} The network names the regions upstream of a coast. The largest swell of Hawaii comes from the north-west and north, that of California from the north-west and west, and that of central Chile from the south-west. At the scale of the ocean these regions belong to the storm belts, from which swell runs towards the equator and the east. The directions are the part of this that geography does not explain. The clustering and the basins are mostly geography, and we do not use them as evidence for swell. This agrees with the model runs of \citet{Alves2006}, in which the swell of the storm belts spreads to the east and towards the equator.
+
+A coast also has to be exposed to these regions. Eastern Australia has 23 sources, while nodes at the same latitude in the open Tasman Sea have 170 to 230. Local storms are common over the whole Tasman Sea and do not explain the difference. The shelter of the coast does: the coast lies in the lee of Australia and Tasmania for swell from the storm belt, and none of its events has swell from the south-west. The lee of New Zealand shows the same pattern. The source map of a coast therefore depends on what the coast can see, and a sheltered coast has few sources because little swell reaches it, not because the network fails there.
 
 The definition of an event decides which sources appear. A threshold on the height selects the largest swell of a coast, which comes from the nearer storms. Swell from the other hemisphere reaches Hawaii and California, but it arrives low and is missing from the network. The arrivals on the period bring it back as candidates. A source map is therefore an answer to a stated question, and the question has to name what counts as an arrival.
 
-\paragraph{Can a network of events recover source regions and travel times?} For the regions and the order of arrival the answer is yes, as far as we can test it. All 28 edges between two buoys have the direction that the buoys show. For the travel times the answer is yes with a bias. They grow with the distance and lie within 12 hours of the buoys for 26 of the 28 edges. At Hawaii, California and Chile the fitted speed is 15\% to 19\% too high, so the times are too short. The tests with buoys cover the North Pacific only.
+\pending[Titouan]{One or two sentences: how many of the candidates across the equator keep a direction from the source with the swell partitions, and what this changes in the answer.}
 
-\paragraph{Does the supply change?} The season decides where the far swell of Hawaii and California comes from. The climate state does not show at single coasts, although the map of the sinks changes as a whole. With six El Ni\~no and eleven La Ni\~na years only large differences can be found, so the result does not exclude an effect at a coast.
+\paragraph{Can a network of events recover source regions and travel times?} For the regions and the order of arrival the answer is yes, as far as we can test it. All 28 edges between two buoys in the North Pacific have the direction that the buoys show, and so do 9 of the 10 edges between buoys off eastern Australia; for the tenth the two buoys peak at the same time step. For the travel times the answer is yes with a bias. They grow with the distance and lie within 12 hours of the buoys for 26 of the 28 edges in the north and for all 10 in the south. At Hawaii, California and Chile the fitted speed is 15\% to 19\% too high, so the times are too short. The buoys test short and medium edges in the North Pacific and along one coast of the South Pacific. The long edges from the Southern Ocean have no test, because no free buoy record lies there.
+
+\pending[Elia]{One or two sentences: the range of travel times per coast and what the constants change in the answers.}
+
+\paragraph{Does the supply change?} The season decides where the far swell of Hawaii and California comes from. The climate state does not show at single coasts, although the map of the sinks changes as a whole. With six El Ni\~no and eleven La Ni\~na years only large differences can be found, so the result does not exclude an effect at a coast. Studies of the wave climate find that El Ni\~no changes the wave power most at high latitudes and the wave direction most in the tropics \citep{Oderiz2020}. A change in direction is what would move the sources of a coast, so the tropics are where our network should be expected to show it.
+
+\pending[Simone]{One or two sentences on the result of step 16 (El Ni\~no as a number, the strict network, single strong years) and how it fits the paragraph above.}
 
 \subsection{What network methods add, and where they stop}
 
@@ -561,15 +588,16 @@ Several other methods assume that something is passed on from node to node. Swel
 \item Chance links. About 15,800 of the 2.2 million significant links are expected by chance. Single links must not be trusted on their own.
 \item The data box. Nodes near 60 S and 120 E lose sources outside the box. Cells become smaller towards the poles, so counts of nodes are not counts of area.
 \item Weak nodes. 168 nodes have fewer than two events per year and are not tested. An empty row in the network does not prove that no swell arrives.
+\item Validation in the south. The southern buoys lie off one coast and at one island. The NSW buoys stand 6 to 12 km from the shore, inside the coastal cell of ERA5, so their agreement with ERA5 mixes the model error with the effect of the shelf. Their edges are short (6 to 18 hours), so a time step of 6 hours is a large part of the delay, and a storm moving along the coast gives the same delays as swell. The case of eastern Australia reads the shelter from the swell direction at the node on a 2 degree grid, which resolves Tasmania and Bass Strait only roughly.
 \end{itemize}
 
-\pending[All]{Each member gives Ali a short paragraph on the limits of the own part. Simone on the time slices and El Ni\~no, Titouan on the far sources and the partitions, Elia on the constants and the travel times, Ali on the validation in the south.}
+\pending[All]{Each member gives Ali a short paragraph on the limits of the own part. Simone on the time slices and El Ni\~no, Titouan on the far sources and the partitions, Elia on the constants and the travel times. Ali's is the last item above.}
 
 \subsection{Conclusion} \label{sec:conclusion}
 
-We asked where the waves of a coast come from and whether a network of events can show it. It can for the regions, and with a known bias for the travel times. Swell runs from the storm belts towards the equator and the east, and this direction is not a product of the map. The largest swell of a coast comes from one side and from the nearer storms. Candidate sources across the equator appear at Hawaii and California only when an arrival is defined by the period, and they supply most of the long-period swell from April to September. An effect of El Ni\~no on single coasts is not established with 20 years of data.
+We asked where the waves of a coast come from and whether a network of events can show it. It can for the regions, and with a known bias for the travel times. Swell runs from the storm belts towards the equator and the east, and this direction is not a product of the map. The largest swell of a coast comes from one side and from the nearer storms. Candidate sources across the equator appear at Hawaii and California only when an arrival is defined by the period, and they supply most of the long-period swell from April to September. An effect of El Ni\~no on single coasts is not established with 20 years of data. A coast in the lee of land, such as eastern Australia, has few sources because little swell reaches it. Buoys off eastern Australia confirm the direction and the travel times of the edges there, as those of the North Pacific do in the north.
 
-\pending[proposed: Ali]{Final conclusion and outlook, once the open analyses are done. At most 150 words more. State what each new result changes in the four answers.}
+\pending[Ali]{Outlook, at most 100 words, once Simone, Titouan and Elia have added their results: what each new result changes in the four answers, and what a next study would need (buoys in the Southern Ocean, the swell partitions for all edges).}
 
 
 \section*{Author Contributions}
