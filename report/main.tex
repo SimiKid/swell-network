@@ -430,16 +430,35 @@ Eastern Australia & 23 & 12 & 0.50 & 1.00 & 1,293 & 1.50 \\
 \end{tabular}
 \end{table}
 
-The sources lie on a line of distance against travel time, as travelling swell does (Fig.~\ref{fig:travel-times}). In the strict network the line explains 93\% of the variation of the distance for Hawaii, 92\% for California and 98\% for Chile. Part of this follows from the speed filter, which removes every link outside the range of swell speeds. The fitted speed is an independent check, because the filter does not use the measured period. It is 15\% to 19\% higher than the group speed of the peak period measured at the same events, so the travel times of the network are somewhat too short. We see two possible reasons and cannot separate them. The longest waves of a swell train travel fastest and arrive first. Storms that move towards the coast also shorten the delay.
+The sources lie on a line of distance against travel time, as travelling swell does (Fig.~\ref{fig:travel-times}). In the strict network the line explains 93\% of the variation of the distance for Hawaii, 92\% for California and 98\% for Chile. Part of this follows from the speed filter, which removes every link outside the range of swell speeds. The fitted speed is an independent check, because the filter does not use the measured period. It is 15\% to 19\% higher than the group speed of the peak period measured at the same events, so the travel times of the network are too short.
 
-\pending[proposed: Elia]{Travel times. Show how the gap depends on the distance and on the two checks for moving storms, and compare the most common delay with the mean delay. Give each coast a range of travel times and not one number. Result: one figure or table and one paragraph.}
+\paragraph{Why the travel times are short.} We compare the travel time of each edge with its swell time, the time that swell of the measured peak period needs for the distance (Fig.~\ref{fig:travel-gap}, \texttt{pipeline/11c\_travel\_times.py}). The gap depends on the distance. Edges below 1,000 km are 46\% faster than their swell in the median, and edges of 6,000 km or more 11\%. Two causes can be told apart. The first is moving storms, which act on short distances. The wind-sea check, which does not look at the speed, lowers the excess below 1,000 km from 46\% to 30\% and changes nothing beyond 4,000 km. The second is the choice of the delay. The travel time of an edge is its most common delay, but the arrivals are spread and have a longer tail on the late side. For the sources of Hawaii, California and Chile from 1,000 km on, the most common delay is 17\% to 20\% shorter than the swell time and the mean delay 8\% to 11\%. The choice of the delay therefore explains about half of the gap at the coasts. The rest stays open. The buoys point the same way, with delays that are 6 hours longer than those of the edges in the median (Section~\ref{sec:res-validation}).
 
 \begin{figure}[!ht]
     \centering
-    \includegraphics[width=0.85\linewidth]{../results/11_travel_times}
-    \caption{Distance against travel time of the sources of the four coasts.}
-    \label{fig:travel-times}
+    \includegraphics[width=\linewidth]{../results/11c_travel_times}
+    \caption{(a) Speed of the edges over the speed of their swell, median per class of distance, without the edges that fail the checks for moving storms. The period check removes edges because they are fast, so its curve is lower by construction. (b) Delays of the single arrivals at three coasts, as a share of the swell time, after subtraction of the matches by chance.}
+    \label{fig:travel-gap}
 \end{figure}
+
+A coast therefore gets a range and not one number (Table~\ref{tab:ranges}). Swell from a source 3,000 km away most often arrives after 2.3 days, after 2.5 to 2.6 days in the mean, and its most energetic part needs 2.8 days. Single arrivals spread from less than 2 to more than 3 days. Eastern Australia has only 7 sources beyond 1,000 km, too few for such a range.
+
+\begin{table}[!ht]
+\centering
+\caption{Ranges of the travel times in days. Sources: the middle 80\% of all sources of the coast. Source at 3,000 km: the most common delay, the mean delay (for two choices of the delays that count), the swell time, and the middle 80\% of the single arrivals.}
+\label{tab:ranges}
+\begin{tabular}{lrrrrr}
+\hline
+ & Sources & \multicolumn{4}{c}{Source at 3,000 km} \\
+Coast & Middle 80\% & Most common & Mean & Swell time & Arrivals \\
+\hline
+Hawaii (north shore) & 0.75 to 3.00 & 2.3 & 2.5 to 2.6 & 2.8 & 1.8 to 3.2 \\
+California & 0.75 to 2.75 & 2.3 & 2.5 to 2.6 & 2.8 & 1.6 to 3.5 \\
+Central Chile & 1.00 to 3.75 & 2.3 & 2.5 to 2.6 & 2.8 & 1.9 to 3.2 \\
+Eastern Australia & 0.25 to 0.75 & & & & \\
+\hline
+\end{tabular}
+\end{table}
 
 The supply of a coast is spread over many cells. The top 10\% of the sources hold 25\% of the link measure at Hawaii, 24\% at California and 23\% at Chile. No coast depends on a few cells.
 
