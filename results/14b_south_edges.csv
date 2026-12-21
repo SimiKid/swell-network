@@ -1,0 +1,11 @@
+source,target,distance_km,q,strict,edge_lag_h,buoy_lag_h,buoy_r
+Batemans_Bay,Crowdy_Head,577.6,0.1564,False,6,12,0.6544
+Coffs_Harbour,Byron_Bay,222.4,0.2668,True,6,6,0.8161
+Crowdy_Head,Coffs_Harbour,222.4,0.3562,True,6,0,0.8639
+Crowdy_Head,Byron_Bay,444.8,0.2409,True,12,6,0.7369
+Eden,Batemans_Bay,222.4,0.09948,True,6,6,0.7692
+Eden,Sydney,479.8,0.3442,True,6,6,0.658
+Eden,Crowdy_Head,760,0.3241,True,12,12,0.5086
+Eden,Coffs_Harbour,962.7,0.3186,True,18,18,0.4278
+Sydney,Crowdy_Head,290.2,0.4076,True,6,6,0.7798
+Sydney,Coffs_Harbour,483.1,0.4825,True,12,12,0.6891
