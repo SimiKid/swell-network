@@ -213,7 +213,7 @@ def main():
         f"{100 * off.from_sw.min():.0f}% to {100 * off.from_sw.max():.0f}% offshore. Over the "
         f"{int(region.sum())} tested nodes of the region the rank correlation of this share with the number of "
         f"sources is {rho_sw.statistic:+.2f} (p {rho_sw.pvalue:.2g}), and that of the number of events "
-        f"{rho_ev.statistic:+.2f} (p {rho_ev.pvalue:.2g})."
+        f"{rho_ev.statistic:+.2f} (p {rho_ev.pvalue:.2g}).",
         f"- The open ocean within reach does not differ as much: {syd.open_ocean} nodes ({syd.open_belt} south "
         f"of 40 S) at the coast node against {off.open_ocean.min()} to {off.open_ocean.max()} "
         f"({off.open_belt.min()} to {off.open_belt.max()}) offshore. Paths to the coast are open, but the swell "

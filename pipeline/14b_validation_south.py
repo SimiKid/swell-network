@@ -19,9 +19,11 @@ The methods are those of step 14 and `src/validation.py`:
    this delay.
 
 Cleaning. The NSW files follow the IMOS conventions. The wave height and the
-peak period are found by their CF standard names. Values whose quality flag
-is not 0 (no check), 1 (good) or 2 (probably good) are dropped, and so are
-heights below 0.2 m, the rule of `src/buoys.py`. Station 51209 is read with
+peak period are found by their CF standard names. The files of these six
+stations hold no quality flags, so no value is dropped for a bad flag. If a
+later version of the files has them, values whose flag is not 0 (no check),
+1 (good) or 2 (probably good) are dropped. Heights below 0.2 m are dropped by
+the rule of `src/buoys.py`. Station 51209 is read with
 `src.buoys.read_buoy_file`, the reader of step 3. Records are assigned to
 the nearest full hour and averaged, as in step 3, and then averaged onto
 the six-hourly steps of ERA5 with `src.buoys.to_six_hourly`.
@@ -84,7 +86,7 @@ def read_nsw(folder):
     """
     Read all files of one NSW station. Returns hourly height and period, and the mean position.
 
-    Values with a bad quality flag and heights below `MIN_HEIGHT` are dropped.
+    Heights below `MIN_HEIGHT` are dropped, and values with a bad quality flag where a file has flags.
     """
     parts, lats, lons = [], [], []
     for path in sorted(folder.glob("*.nc")):

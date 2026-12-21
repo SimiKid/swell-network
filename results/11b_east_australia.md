@@ -6,7 +6,8 @@ Step 11b. The coast node off Sydney has few sources. This step follows the nodes
 
 - The coast node 3001 at 34 S 152 E has 23 sources. Along 34 S from 160 E to 172 E the nodes have 170 to 230.
 - Local events: 66% at the coast node and 53% to 57% at those offshore nodes, against 17% at Hawaii (`results/ext_wind_sea.md`). Local storms are common over the whole Tasman Sea. The share falls slightly away from the coast while the sources grow tenfold, so local storms alone cannot explain the gap. Over the nodes of the lines the rank correlation with the number of sources is -0.60 (p 5.3e-05) for the local share and +0.85 (p 5.5e-12) for the share of swell from the south-west (39 nodes).
-- Swell from the south-west: 0% of the events at the coast node, 57% to 79% offshore. Over the 340 tested nodes of the region the rank correlation of this share with the number of sources is +0.32 (p 1.9e-09), and that of the number of events +0.02 (p 0.7).- The open ocean within reach does not differ as much: 477 nodes (231 south of 40 S) at the coast node against 664 to 744 (233 to 296) offshore. Paths to the coast are open, but the swell on them seldom gives events at the coast.
+- Swell from the south-west: 0% of the events at the coast node, 57% to 79% offshore. Over the 340 tested nodes of the region the rank correlation of this share with the number of sources is +0.32 (p 1.9e-09), and that of the number of events +0.02 (p 0.7).
+- The open ocean within reach does not differ as much: 477 nodes (231 south of 40 S) at the coast node against 664 to 744 (233 to 296) offshore. Paths to the coast are open, but the swell on them seldom gives events at the coast.
 - The links are lost at the significance test, not at the filters: 71 significant links at the coast node, against 295 to 366 offshore.
 
 ## The nodes of the lines
