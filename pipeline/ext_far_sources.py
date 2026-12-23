@@ -66,16 +66,17 @@ def draw_sources(masks, panels, file_name, window=None):
                                  squeeze=False)
         for column, (name, by_height, by_period, coast_lon, coast_lat) in zip(axes.T, panels):
             for ax, values in zip(column, (by_height, by_period)):
-                mesh = F.report_map(ax, masks, values, f"{int(np.isfinite(values).sum())} sources", missing="white",
-                                    window=window, lon_step=60, cmap=F.TIME, vmin=0, vmax=L.MAX_LAG_DAYS)
-                F.mark_coast(ax, coast_lon, coast_lat)
+                mesh = F.report_map(ax, masks, values, f"{int(np.isfinite(values).sum())} sources", window=window,
+                                    lon_step=60, cmap=F.TIME, vmin=0, vmax=L.MAX_LAG_DAYS)
+                F.outline(ax, masks, np.isfinite(values), width=0.4)
+                F.mark_coast(ax, coast_lon, coast_lat, size=8)
             column[0].set_title(f"{name}\n{column[0].get_title(loc='left')}")
             column[0].tick_params(labelbottom=False)
         for ax in axes[:, 1:].ravel():
             ax.tick_params(labelleft=False)
         axes[0, 0].set_ylabel("by swell height")
         axes[1, 0].set_ylabel("by wave period")
-        fig.colorbar(mesh, ax=axes, label="travel time (days)", location="bottom", shrink=0.5, aspect=30, pad=0.02)
+        F.colour_bar(fig, mesh, axes, "travel time (days)", location="bottom", shrink=0.4)
         F.save_report_figure(fig, file_name)
 
 

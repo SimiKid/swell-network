@@ -70,15 +70,15 @@ def draw_source_maps(masks, lat, lon, coast_data):
             for ax, column, cmap, vmax in ((row[0], "q", F.AMOUNT, 0.6), (row[1], "lag_h", F.TIME, 5)):
                 values = np.full(len(lat), np.nan)
                 values[src] = mine[column].to_numpy() / (24 if column == "lag_h" else 1)
-                F.report_map(ax, masks, values, window=F.COAST_WINDOWS[name], missing="white", lon_step=2 * step,
-                             lat_step=step, cmap=cmap, vmin=0, vmax=vmax)
+                F.report_map(ax, masks, values, window=F.COAST_WINDOWS[name], lon_step=2 * step, lat_step=step,
+                             cmap=cmap, vmin=0, vmax=vmax)
+                F.outline(ax, masks, np.isfinite(values))
                 F.hatch_nodes(ax, masks, fails)
                 F.mark_coast(ax, lon[k], lat[k])
             row[0].set_title(f"{name}, {len(mine)} sources")
             row[1].tick_params(labelleft=False)
         for column, label in zip(axes.T, ("link measure q", "travel time (days)")):
-            fig.colorbar(column[0].collections[0], ax=column, label=label, extend="max", location="bottom",
-                         aspect=30, pad=0.02)
+            F.colour_bar(fig, column[0].collections[1], column, label, extend="max", location="bottom", shrink=0.8)
         F.save_report_figure(fig, "11_source_maps")
 
 
@@ -89,15 +89,16 @@ def draw_travel_times(coast_data):
         for ax, (name, _, mine) in zip(axes, coast_data):
             lag_days, dist = mine.lag_h.to_numpy() / 24, mine.distance_km.to_numpy()
             strict = mine.pass_period.to_numpy(bool)
-            ax.scatter(lag_days[~strict], dist[~strict], s=5, color=F.GREY, alpha=0.6, linewidths=0,
+            ax.scatter(lag_days[~strict], dist[~strict], s=6, color=F.GREY, linewidths=0,
                        label="fails the period check")
-            ax.scatter(lag_days[strict], dist[strict], s=5, color=F.BLUE, linewidths=0, label="strict network")
+            ax.scatter(lag_days[strict], dist[strict], s=6, color=F.BLUE, linewidths=0, label="strict network")
             speed, _ = S.fitted_speed(dist[strict], lag_days[strict])
             x = np.array([0, max(lag_days.max(), 1)])
             if not np.isnan(speed):
-                ax.plot(x, speed * x, color=F.VERMILION, lw=1, label="fitted speed, strict network")
-                name = f"{name}\n{speed:,.0f} km per day"
-            ax.set_title(name)
+                ax.plot(x, speed * x, color=F.CORAL, lw=1.2, label="fitted speed, strict network")
+                ax.text(0, 1.03, f"{speed:,.0f} km per day", transform=ax.transAxes, fontsize=7, color=F.SOFT)
+            ax.set_title(name, pad=13)
+            ax.grid()
             ax.set_xlabel("travel time (days)")
             ax.set_xlim(0, 1.05 * x[1])
             ax.yaxis.set_major_formatter("{x:,.0f}")

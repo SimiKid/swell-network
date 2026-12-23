@@ -116,14 +116,14 @@ def draw_region(masks, sources, from_sw, window, coast_lon, coast_lat):
     """Two maps of the region: the number of sources and the share of events with swell from the south-west."""
     with F.report_style():
         fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.3), sharey=True)
-        for ax, values, title, limits in ((axes[0], sources, "(a) Sources per node", {}),
-                                          (axes[1], from_sw, "(b) Events with swell from the south-west (%)",
+        for ax, values, title, limits in ((axes[0], sources, F.lettered("a", "Sources per node"), {}),
+                                          (axes[1], from_sw, F.lettered("b", "Events with swell from the south-west (%)"),
                                            {"vmin": 0, "vmax": 100})):
-            mesh = F.report_map(ax, masks, values, title, window=window, lon_step=10, lat_step=10,
-                                cmap=F.AMOUNT, **limits)
-            fig.colorbar(mesh, ax=ax, aspect=25, pad=0.02)
+            mesh = F.report_map(ax, masks, values, title, window=window, missing=F.NO_LINKS, lon_step=10,
+                                lat_step=10, cmap=F.AMOUNT, **limits)
+            F.colour_bar(fig, mesh, ax, "", aspect=25)
             for la, lons in OFFSHORE:
-                ax.plot([min(lons), max(lons)], [la, la], color="white", lw=1, ls="--")
+                ax.plot([min(lons), max(lons)], [la, la], color="white", lw=1.1, ls=(0, (4, 3)), zorder=3)
             F.mark_coast(ax, coast_lon, coast_lat)
         F.save_report_figure(fig, OUT)
 

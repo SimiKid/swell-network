@@ -131,26 +131,27 @@ def draw_filter_steps(lag_days, dist, final, event_peak):
     with F.report_style():
         fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.6), sharey=True)
         bins = []
-        for ax, mask, title in ((axes[0], np.ones(len(dist), bool), f"(a) Significant links ({len(dist):,})"),
-                                (axes[1], final, f"(b) Edges of the network ({int(final.sum()):,})")):
+        for ax, mask, title in ((axes[0], np.ones(len(dist), bool), F.lettered("a", f"Significant links ({len(dist):,})")),
+                                (axes[1], final, F.lettered("b", f"Edges of the network ({int(final.sum()):,})"))):
             bins.append(ax.hexbin(lag_days[mask], dist[mask], gridsize=(56, 40), bins="log", cmap=F.AMOUNT,
-                                  mincnt=1, extent=(0, 14.5, 0, ymax), linewidths=0.1))
-            for period, style in ((W.MIN_PERIOD_S, "--"), (event_peak, "-"), (W.MAX_PERIOD_S, "--")):
+                                  mincnt=1, extent=(0, 14.5, 0, ymax), linewidths=0.1, zorder=1))
+            for period, style in ((W.MIN_PERIOD_S, (0, (4, 3))), (event_peak, "-"), (W.MAX_PERIOD_S, (0, (4, 3)))):
                 v = W.group_speed_km_day(period)
-                ax.plot(x, v * x, style, color=F.INK, lw=1.1,
-                        path_effects=[withStroke(linewidth=2.4, foreground="white")])
+                ax.plot(x, v * x, ls=style, color=F.CORAL, lw=1.2,
+                        path_effects=[withStroke(linewidth=2.6, foreground="white")])
                 ax.annotate(f"{period:.0f} s", (ymax / v, ymax), xytext=(0, 2), textcoords="offset points",
-                            ha="center", va="bottom", fontsize=7, annotation_clip=False)
+                            ha="center", va="bottom", fontsize=7, color=F.SOFT, annotation_clip=False)
             ax.set_xlim(0, 14.5)
             ax.set_ylim(0, ymax)
             ax.set_xticks(range(0, 15, 2))
             ax.yaxis.set_major_formatter("{x:,.0f}")
             ax.set_xlabel("travel time (days)")
             ax.set_title(title, pad=13)
+            ax.grid()
         axes[0].set_ylabel("distance (km)")
         for hexagons in bins:                           # one scale for both panels
             hexagons.set_clim(1, max(h.get_array().max() for h in bins))
-        fig.colorbar(bins[0], ax=axes, label="links per bin", aspect=30, pad=0.01)
+        F.colour_bar(fig, bins[0], axes, "links per bin", pad=0.01)
         F.save_report_figure(fig, "06_filter_steps")
 
 

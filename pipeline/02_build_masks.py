@@ -39,12 +39,12 @@ from src.masks import (CATEGORIES, INDIAN_SECTOR, ISOLATED, LAND, MARGINAL_SEA, 
 
 # One colour per class of the map: the nodes by region, then the masked cells.
 MAP_CLASSES = (
-    ("node, open Pacific", "#6fa8d0"),
-    ("node, marginal sea", F.GREEN),
-    ("node, Indian Ocean sector", F.ORANGE),
-    ("sea ice", F.PINK),
-    ("non-Pacific", F.VERMILION),
-    ("isolated", F.YELLOW),
+    ("node, open Pacific", F.PALE_BLUE),
+    ("node, marginal sea", F.TEAL),
+    ("node, Indian Ocean sector", F.SAND),
+    ("sea ice", F.LILAC),
+    ("non-Pacific", "#e9b7a4"),
+    ("isolated", F.CORAL),
     ("land", F.LAND),
 )
 
@@ -56,8 +56,9 @@ def latitude_span(lats, hemisphere):
     return f"between {lats.min():.0f} and {lats.max():.0f} {hemisphere}"
 
 
-def draw_masks(lat, lon, category, region):
+def draw_masks(masks):
     """Map of the grid cells: nodes by region, and the cells that are not nodes by the reason."""
+    category, region = masks.category.values, masks.region.values
     # one class per cell: nodes by region, then the masked categories
     cls = np.full(category.shape, 6, np.int8)
     for k, reg in enumerate((OPEN_PACIFIC, MARGINAL_SEA, INDIAN_SECTOR)):
@@ -67,12 +68,13 @@ def draw_masks(lat, lon, category, region):
     colours = [c for _, c in MAP_CLASSES]
     with F.report_style():
         fig, ax = plt.subplots(figsize=(5.8, 2.8))
-        ax.pcolormesh(lon, lat, cls, cmap=ListedColormap(colours), vmin=-0.5, vmax=len(colours) - 0.5,
-                      shading="nearest")
-        F.map_frame(ax)
+        F.report_map(ax, masks)
+        ax.pcolormesh(masks.longitude, masks.latitude, np.ma.masked_equal(cls, 6), cmap=ListedColormap(colours),
+                      vmin=-0.5, vmax=len(colours) - 0.5, shading="nearest", zorder=1)
         handles = [Patch(color=c, label=f"{name} ({int((cls == k).sum()):,})")
                    for k, (name, c) in enumerate(MAP_CLASSES) if (cls == k).any()]
-        ax.legend(handles=handles, loc="center left", bbox_to_anchor=(1.01, 0.5), handlelength=1.2)
+        ax.legend(handles=handles, loc="center left", bbox_to_anchor=(1.01, 0.5), handlelength=1, handleheight=1,
+                  labelspacing=0.7)
         F.save_report_figure(fig, "02_masks")
 
 
@@ -88,7 +90,7 @@ def main():
     nodes.to_csv(NODES_FILE, index=False)
 
     category = masks.category.values
-    lat, lon = masks.latitude.values, masks.longitude.values
+    lat = masks.latitude.values
     years = masks.attrs["years"].split(",")
     counts = [int((category == k).sum()) for k in range(len(CATEGORIES))]
     LAT = np.broadcast_to(lat[:, None], category.shape)
@@ -127,7 +129,7 @@ def main():
     (RESULTS / "02_mask_summary.md").write_text(text)
     print(text)
 
-    draw_masks(lat, lon, category, region)
+    draw_masks(masks)
     print(f"Written: {MASK_FILE}, results/02_nodes.csv, results/02_mask_summary.md, results/02_masks.png")
 
 

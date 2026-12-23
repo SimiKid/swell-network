@@ -78,13 +78,14 @@ def draw_slices(masks, panels):
     with F.report_style():
         fig, axes = plt.subplots(len(panels) // 2, 2, figsize=(5.2, 1.85 * (len(panels) // 2)), squeeze=False)
         for ax, (title, values, coast_lon, coast_lat) in zip(axes.ravel(), panels):
-            mesh = F.report_map(ax, masks, values, title, missing="white", cmap=F.AMOUNT, vmin=0, vmax=0.3)
+            mesh = F.report_map(ax, masks, values, title, cmap=F.AMOUNT, vmin=0, vmax=0.3)
+            F.outline(ax, masks, np.isfinite(values), width=0.4)
             F.mark_coast(ax, coast_lon, coast_lat)
         for ax in axes[:-1].ravel():
             ax.tick_params(labelbottom=False)
         for ax in axes[:, 1]:
             ax.tick_params(labelleft=False)
-        fig.colorbar(mesh, ax=axes, label="link measure q", extend="max", aspect=30, pad=0.01)
+        F.colour_bar(fig, mesh, axes, "link measure q", extend="max", pad=0.01)
         F.save_report_figure(fig, "ext_far_slices")
 
 

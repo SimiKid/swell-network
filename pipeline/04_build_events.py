@@ -170,22 +170,27 @@ def draw_event_example(t, h, p, thr, mine):
         fig, (ax, axp) = plt.subplots(2, 1, figsize=(F.TEXT_WIDTH, 2.7), sharex=True,
                                       gridspec_kw={"height_ratios": [2, 1]})
         exceed = (h > thr) & (p >= E.MIN_PERIOD)
-        ax.bar(t[exceed], h[exceed], width=E.STEP_HOURS / 24, color=F.SKY, alpha=0.6, label="exceedance")
+        ax.fill_between(t, 0, h, color=F.PALE_BLUE, alpha=0.35, lw=0)
         ax.plot(t, h, color=F.BLUE, label="swell height")
-        ax.step(t, thr, where="mid", color=F.INK, ls="--", lw=0.9,
+        ax.bar(t[exceed], h[exceed], width=E.STEP_HOURS / 24, color=F.CORAL, alpha=0.45, label="exceedance")
+        ax.step(t, thr, where="mid", color=F.INK, ls=(0, (4, 3)), lw=0.9,
                 label=f"threshold ({E.EVENT_PCT:g}th percentile of the month)")
-        ax.scatter(mine.time, mine.height, color=F.VERMILION, edgecolor="white", linewidth=0.6, zorder=3, s=32,
+        ax.scatter(mine.time, mine.height, color=F.CORAL, edgecolor="white", linewidth=0.8, zorder=3, s=36,
                    label="event (peak of an episode)")
         ax.set_ylabel("swell height (m)")
         ax.set_ylim(0, 1.1 * np.nanmax(h))
-        fig.legend(*ax.get_legend_handles_labels(), loc="outside upper center", ncol=4, columnspacing=1.6)
-        axp.plot(t, p, color=F.INK)
-        axp.axhline(E.MIN_PERIOD, color=F.INK, ls="--", lw=0.9)
+        handles, labels = ax.get_legend_handles_labels()
+        fig.legend(handles, labels, loc="outside upper center", ncol=4, columnspacing=1.6)
+        axp.fill_between(t, E.MIN_PERIOD, p, where=p >= E.MIN_PERIOD, interpolate=True, color=F.TEAL, alpha=0.2, lw=0)
+        axp.plot(t, p, color=F.TEAL)
+        axp.axhline(E.MIN_PERIOD, color=F.INK, ls=(0, (4, 3)), lw=0.9)
         axp.set_ylabel("mean swell\nperiod (s)")
         axp.set_yticks([10, 15])
         axp.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=mdates.TU))
         axp.xaxis.set_major_formatter(lambda x, _: f"{mdates.num2date(x).day} {mdates.num2date(x):%b %Y}")
         ax.set_xlim(t[0] - pd.Timedelta(hours=12), t[-1] + pd.Timedelta(hours=12))
+        for a in (ax, axp):
+            a.grid(axis="y")
         fig.align_ylabels()
         F.save_report_figure(fig, "04_event_example")
 

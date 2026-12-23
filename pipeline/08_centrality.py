@@ -112,9 +112,9 @@ def draw_pairs(masks, table, name, panels, unit):
     with F.report_style():
         fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.15))
         for ax, (column, title) in zip(axes, panels):
-            mesh = F.report_map(ax, masks, table[column], title, cmap=F.AMOUNT, vmin=0,
+            mesh = F.report_map(ax, masks, table[column], title, missing=F.NO_LINKS, cmap=F.AMOUNT, vmin=0,
                                 vmax=np.nanpercentile(table[column], 99))
-            fig.colorbar(mesh, ax=ax, label=unit, extend="max", aspect=25, pad=0.02)
+            F.colour_bar(fig, mesh, ax, unit, extend="max", aspect=25)
         F.save_report_figure(fig, name)
 
 
@@ -274,10 +274,11 @@ def main():
     out.to_csv(RESULTS / "08_node_centrality.csv", index=False, float_format="%.6g")
 
     # ---- figure: sources and sinks ---------------------------------------------------------------
-    draw_pairs(masks, main_table, "08_sources_sinks", (("out_strength", "(a) Out-strength"),
-                                                       ("in_strength", "(b) In-strength")), "sum of q")
-    draw_pairs(masks, main_table, "08_pagerank", (("pagerank_source", "(a) PageRank on the reversed network"),
-                                                  ("pagerank_sink", "(b) PageRank")), "multiple of the equal share")
+    draw_pairs(masks, main_table, "08_sources_sinks", (("out_strength", F.lettered("a", "Out-strength")),
+                                                       ("in_strength", F.lettered("b", "In-strength"))), "sum of q")
+    draw_pairs(masks, main_table, "08_pagerank", (("pagerank_source", F.lettered("a", "PageRank on the reversed network")),
+                                                  ("pagerank_sink", F.lettered("b", "PageRank"))),
+               "multiple of the equal share")
 
     # ---- figure: betweenness ---------------------------------------------------------------------
     fig, axes = plt.subplots(1, 2, figsize=(14, 4.8))

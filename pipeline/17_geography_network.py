@@ -56,7 +56,7 @@ from src.network import load_network  # noqa: E402
 
 OTHER_KM = (3000.0, 4000.0, 6000.0, 7000.0)     # other longest distances
 OTHER_BELTS = (20.0, 25.0, 35.0, 40.0)          # other edges of the storm belt
-CLASSES = (("real, found by the rules", F.BLUE), ("real, missed", F.ORANGE), ("named, but not real", "#bcd3e6"))
+CLASSES = (("real, found by the rules", F.BLUE), ("real, missed", F.SAND), ("named, but not real", F.PALE_BLUE))
 # As in the source maps of step 11, but with the cells far to the west that the rules name for eastern Australia.
 WINDOWS = {**F.COAST_WINDOWS, "eastern Australia": (119, 219, -61, 1)}
 
@@ -71,8 +71,9 @@ def draw_coasts(masks, panels):
     with F.report_style():
         fig, axes = plt.subplots(2, 2, figsize=(5.4, 4.0))
         for ax, (name, score, values, coast_lon, coast_lat) in zip(axes.ravel(), panels):
-            F.report_map(ax, masks, values, f"{name}: {score}", window=WINDOWS[name], missing="white", lon_step=20,
-                         lat_step=20, cmap=ListedColormap([colour for _, colour in CLASSES]), vmin=-0.5, vmax=2.5)
+            F.report_map(ax, masks, values, f"{name}: {score}", window=WINDOWS[name], lon_step=20, lat_step=20,
+                         cmap=ListedColormap([colour for _, colour in CLASSES]), vmin=-0.5, vmax=2.5)
+            F.outline(ax, masks, np.nan_to_num(values, nan=-1), width=0.4)
             F.mark_coast(ax, coast_lon, coast_lat)
         fig.legend(handles=[Patch(color=colour, label=label) for label, colour in CLASSES],
                    loc="outside lower center", ncol=3)

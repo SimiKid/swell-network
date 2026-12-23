@@ -59,7 +59,7 @@ from src.network import load_network  # noqa: E402
 RESOLUTIONS = (0.5, 2.0)        # other resolutions than src.communities.RESOLUTION
 N_NULL = 5                      # random networks per null model
 MIN_NODES = 20                  # communities below this size are listed together as small
-COLOURS = (F.BLUE, F.ORANGE, F.GREEN, F.VERMILION, F.PINK, F.SKY, F.YELLOW, "#8c564b", "#5b4b9a", "#7f7f7f")
+COLOURS = (F.BLUE, F.SAND, F.TEAL, F.CORAL, F.LILAC, "#8fc1dc", "#8a5a44", "#c9cf6b", "#4b4a86", "#7f7f7f")
 
 
 def lat_text(latitude):
@@ -85,11 +85,13 @@ def draw_basins(masks, labels_full, centres):
     """Map of the reported division. `centres` holds the position of the number of each large basin."""
     with F.report_style():
         fig, ax = plt.subplots(figsize=(4.1, 2.8))
-        community_map(ax, masks, labels_full, "")
-        F.map_frame(ax)
+        shown = np.where(labels_full >= 0, np.minimum(labels_full, len(COLOURS) - 1), np.nan)
+        F.report_map(ax, masks, shown, missing=F.NO_LINKS, cmap=ListedColormap(COLOURS), vmin=-0.5,
+                     vmax=len(COLOURS) - 0.5)
+        F.outline(ax, masks, shown, colour="white", width=1.2)
         for number, (x, y) in centres.items():
             ax.text(x, y, str(number), ha="center", va="center", fontsize=9, fontweight="bold",
-                    bbox={"boxstyle": "circle,pad=0.25", "fc": "white", "ec": "none"})
+                    bbox={"boxstyle": "circle,pad=0.3", "fc": "white", "ec": "none"}, zorder=4)
         F.save_report_figure(fig, "10_communities")
 
 

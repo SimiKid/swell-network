@@ -75,15 +75,15 @@ def main():
 
     with F.report_style():
         fig, axes = plt.subplot_mosaic([["map", "source", "q", "filters"], ["map", "target", "q", "filters"]],
-                                       figsize=(F.TEXT_WIDTH, 1.75), width_ratios=(1.05, 1.5, 1.25, 1.3))
+                                       figsize=(F.TEXT_WIDTH, 1.75), width_ratios=(1, 1.5, 1.32, 1.3))
 
         ax = axes["map"]
-        F.report_map(ax, masks, np.full(len(nodes), np.nan), "1  Two cells", window=(175, 215, 8, 48),
-                     missing="white", lon_step=20, lat_step=20)
+        F.report_map(ax, masks, np.full(len(nodes), np.nan), F.lettered(1, "Two cells"), window=(175, 215, 8, 48),
+                     lon_step=20, lat_step=20)
         ax.set_anchor("N")
         ax.annotate("", (lon[j], lat[j]), xytext=(lon[i], lat[i]),
-                    arrowprops={"arrowstyle": "-|>", "color": F.INK, "lw": 1, "shrinkA": 4, "shrinkB": 5})
-        ax.plot(lon[i], lat[i], "o", color=F.BLUE, ms=6, mec="white", mew=0.6)
+                    arrowprops={"arrowstyle": "-|>", "color": F.INK, "lw": 1.1, "shrinkA": 4, "shrinkB": 5})
+        ax.plot(lon[i], lat[i], "o", color=F.BLUE, ms=6.5, mec="white", mew=0.7, zorder=5)
         F.mark_coast(ax, lon[j], lat[j])
         ax.text(lon[i], lat[i] + 3, "source", ha="center", fontsize=7)
         ax.text(lon[j], lat[j] - 6, "target", ha="center", fontsize=7)
@@ -95,15 +95,17 @@ def main():
             mine = events[shown & (events.node_id == node)]
             steps[name] = [(s, (when - t[0]) / pd.Timedelta(days=1), h)
                            for s, when, h in zip(mine.step, mine.time, mine.height)]
-            ax.plot(days, height, color=F.GREY, lw=0.9)
-            ax.step(days, np.asarray(thresholds)[t.month - 1, node], where="mid", color=F.INK, lw=0.8, ls="--")
-            ax.plot([d for _, d, _ in steps[name]], [h for _, _, h in steps[name]], "o", color=colour, ms=4.5,
-                    mec="white", mew=0.5, zorder=4)
+            ax.fill_between(days, 0, height, color=colour, alpha=0.13, lw=0)
+            ax.plot(days, height, color=colour, lw=1)
+            ax.step(days, np.asarray(thresholds)[t.month - 1, node], where="mid", color=F.INK, lw=0.8,
+                    ls=(0, (4, 3)))
+            ax.plot([d for _, d, _ in steps[name]], [h for _, _, h in steps[name]], "o", color=colour, ms=5,
+                    mec="white", mew=0.7, zorder=4)
             ax.set_ylim(0, 1.2 * height.max())
             ax.set_xlim(0, days[-1])
             ax.set_yticks([0, 5])
             ax.set_ylabel(f"{name} (m)", fontsize=7)
-        axes["source"].set_title("2  Events: height above the threshold")
+        axes["source"].set_title(F.lettered(2, "Events: height above the threshold"))
         axes["source"].tick_params(labelbottom=False)
         axes["target"].set_xlabel("days")
         for s, day, height in steps["source"]:
@@ -116,30 +118,30 @@ def main():
         ax = axes["q"]
         delay = np.arange(1, len(q) + 1) / L.STEPS_PER_DAY
         best = np.abs(np.arange(1, len(q) + 1) - edge.window_steps) <= L.TOLERANCE_STEPS
-        ax.bar(delay, q, width=0.8 / L.STEPS_PER_DAY, color=np.where(best, F.VERMILION, "#b5b5b5"))
-        ax.axhline(chance, color=F.INK, lw=0.8, ls="--")
+        ax.bar(delay, q, width=0.8 / L.STEPS_PER_DAY, color=np.where(best, F.CORAL, F.PALE_BLUE))
+        ax.axhline(chance, color=F.INK, lw=0.8, ls=(0, (4, 3)))
         ax.text(14.2, chance + 0.006, "chance", ha="right", va="bottom", fontsize=7)
         ax.text(2.9, q.max(), f"q = {edge.q:.2f}\ntravel time\n{edge.lag_h / 24:g} days", va="top", fontsize=7)
         ax.set_xlim(0, 14.3)
         ax.set_xticks([0, 7, 14])
         ax.set_xlabel("delay (days)")
         ax.set_ylabel("link measure q", fontsize=7)
-        ax.set_title("3  Link: more than chance")
+        ax.set_title(F.lettered(3, "Link: more than chance"))
 
         ax = axes["filters"]
         ax.set_axis_off()
-        ax.set_title("4  Edge: passes three filters")
+        ax.set_title(F.lettered(4, "Edge: passes three filters"))
         for y, name, value, limit in (
                 (0.86, "Speed", f"{edge.speed_km_day:,.0f} km per day",
                  f"{W.group_speed_km_day(W.MIN_PERIOD_S):,.0f} to {W.group_speed_km_day(W.MAX_PERIOD_S):,.0f}"),
                 (0.52, "Land on the path", f"{edge.land_km:,.0f} km", f"at most {W.LAND_TOL_KM:,.0f}"),
                 (0.18, "Direction", f"{edge.direction_diff_deg:.0f}° from the path",
                  f"at most {W.DIRECTION_TOL_DEG:g}°")):
-            ax.plot([0.01, 0.04, 0.09], [y, y - 0.05, y + 0.06], color=F.GREEN, lw=1.6, transform=ax.transAxes,
+            ax.plot([0.01, 0.04, 0.09], [y, y - 0.05, y + 0.06], color=F.TEAL, lw=1.8, transform=ax.transAxes,
                     clip_on=False, solid_capstyle="round")
             ax.text(0.15, y, f"{name}: {value}", transform=ax.transAxes, va="center")
             ax.text(0.15, y - 0.13, f"allowed: {limit}", transform=ax.transAxes, va="center", fontsize=7,
-                    color="#595959")
+                    color=F.SOFT)
         fig.savefig(OUT, dpi=F.DPI)
         plt.close(fig)
     print(f"Written: report/{OUT.name}. Edge {i} -> {j}: q {edge.q:.3f}, delay {edge.lag_h} h")

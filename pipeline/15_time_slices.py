@@ -87,9 +87,10 @@ def draw_enso_maps(masks, lat, lon, panels):
         fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.15))
         for ax, (title, values, changed) in zip(axes, panels):
             limit = float(np.nanquantile(np.abs(values), 0.98))
-            mesh = F.report_map(ax, masks, values, title, cmap=F.DIFFERENCE, vmin=-limit, vmax=limit)
+            mesh = F.report_map(ax, masks, values, title, missing=F.NO_LINKS, cmap=F.DIFFERENCE, vmin=-limit,
+                                vmax=limit)
             ax.scatter(lon[changed], lat[changed], s=1.2, c=F.INK, linewidths=0)
-            fig.colorbar(mesh, ax=ax, label="difference of the sum of q", extend="both", aspect=25, pad=0.02)
+            F.colour_bar(fig, mesh, ax, "difference of the sum of q", extend="both", aspect=25)
         F.save_report_figure(fig, "15_enso_maps")
 
 
@@ -313,8 +314,8 @@ def main():
     plt.close(fig)
 
     panels = []
-    for name, title in (("out", "(a) Out-strength, El Niño minus La Niña"),
-                        ("in", "(b) In-strength, El Niño minus La Niña")):
+    for name, title in (("out", F.lettered("a", "Out-strength, El Niño minus La Niña")),
+                        ("in", F.lettered("b", "In-strength, El Niño minus La Niña"))):
         full = np.full(n_nodes, np.nan)
         full[ids] = maps[name][0]
         panels.append((title, full, ids[map_result[name][0] <= 0.05]))
