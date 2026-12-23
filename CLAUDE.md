@@ -15,6 +15,7 @@ Work through the milestones in `docs/PLAN.md` in order. Ask before starting an e
 - Never start, restart or parallelise a Copernicus download unless asked. Copernicus rejects parallel requests and can disable the account after repeated invalid requests. A download may be running in another Terminal.
 - Never commit data. `data/` is ignored by Git and stays that way.
 - Shared code goes in `src/`. Numbered steps go in `pipeline/` (`02_...`, `03_...`), each runnable from the repository root. Figures and tables go in `results/`. Report, slides and video material go in `report/`.
+- Draw every figure of the report inside `with F.report_style():` from `src/figures.py`, at its printed size, with its colours, `report_map` and `mark_coast`. No figure titles that repeat the caption.
 - `feasibility/` is frozen. Read it, reuse its logic in `src/`, do not change it.
 - Every script must run without errors from a clean clone once the data is downloaded. No absolute paths. Resolve paths from the script location, as `pipeline/01_download_data.py` does.
 - Fix every random seed, so that each group member gets the identical network. Steps 02 to 06 use no random numbers.

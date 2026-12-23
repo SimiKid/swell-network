@@ -8,6 +8,7 @@ other cells that are not nodes in light grey, nodes without a value in dark
 grey.
 """
 import numpy as np
+from matplotlib.colors import ListedColormap
 
 from src.events import node_columns
 
@@ -44,13 +45,13 @@ def neighbour_mean(masks, values):
     return np.where(count > 0, mean, np.nan)[rows, cols]
 
 
-def draw_map(ax, masks, values, title="", cmap="viridis", vmin=None, vmax=None, **kwargs):
+def draw_map(ax, masks, values, title="", cmap="viridis", vmin=None, vmax=None, missing="#959595", **kwargs):
     """
     Draw one value per node as a map and return the coloured mesh for a colour bar.
 
-    Nodes whose value is NaN are drawn in dark grey: these are the nodes that
-    a measure does not cover, such as the nodes without links. Cells that are
-    not nodes stay light grey.
+    Nodes whose value is NaN are drawn in the colour `missing`, dark grey by
+    default: these are the nodes that a measure does not cover, such as the
+    nodes without links. Cells that are not nodes stay light grey.
     """
     values = np.asarray(values, float)
     ax.set_facecolor("#d9d9d9")
@@ -58,7 +59,7 @@ def draw_map(ax, masks, values, title="", cmap="viridis", vmin=None, vmax=None, 
                          vmax=vmax, shading="nearest", **kwargs)
     if np.isnan(values).any():
         ax.pcolormesh(masks.longitude, masks.latitude, node_grid(masks, np.where(np.isnan(values), 1.0, np.nan)),
-                      cmap="Greys", vmin=0, vmax=2, shading="nearest")
+                      cmap=ListedColormap([missing]), shading="nearest")
     ax.set_aspect("equal")
     ax.set_xlabel("longitude (degrees east)")
     ax.set_title(title, loc="left")

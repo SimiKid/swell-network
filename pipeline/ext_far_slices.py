@@ -39,10 +39,10 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import arrivals as A  # noqa: E402
 from src import enso  # noqa: E402
+from src import figures as F  # noqa: E402
 from src import slices as T  # noqa: E402
 from src.era5 import PROCESSED, PROJECT_YEARS, RESULTS  # noqa: E402
 from src.events import event_matrix, load_events  # noqa: E402
-from src.maps import draw_map  # noqa: E402
 from src.masks import load_masks, node_table  # noqa: E402
 from src.network import bearing_deg  # noqa: E402
 
@@ -71,6 +71,21 @@ def supply_across(matched, n_source, n_target, select_a, select_b, across):
     b = far @ T.slice_weight(matched, n_source, n_target, select_b)
     d = a - b
     return float(a[0]), float(b[0]), float(d[0]), T.shuffle_p(d)
+
+
+def draw_slices(masks, panels):
+    """Maps of the link measure of the candidate sources in each half of the year, two per target."""
+    with F.report_style():
+        fig, axes = plt.subplots(len(panels) // 2, 2, figsize=(5.2, 1.85 * (len(panels) // 2)), squeeze=False)
+        for ax, (title, values, coast_lon, coast_lat) in zip(axes.ravel(), panels):
+            mesh = F.report_map(ax, masks, values, title, missing="white", cmap=F.AMOUNT, vmin=0, vmax=0.3)
+            F.mark_coast(ax, coast_lon, coast_lat)
+        for ax in axes[:-1].ravel():
+            ax.tick_params(labelbottom=False)
+        for ax in axes[:, 1]:
+            ax.tick_params(labelleft=False)
+        fig.colorbar(mesh, ax=axes, label="link measure q", extend="max", aspect=30, pad=0.01)
+        F.save_report_figure(fig, "ext_far_slices")
 
 
 def main():
@@ -201,20 +216,14 @@ def main():
     (RESULTS / "ext_far_slices.md").write_text(text)
     print(text)
 
-    fig, axes = plt.subplots(len(shown), 2, figsize=(13, 4.4 * len(shown)), squeeze=False)
-    for row, (name, (winter, summer)) in enumerate(shown.items()):
+    panels = []
+    for name, slices in shown.items():
         k = target[names.index(name)]
-        for ax, (src, weight, n), label in ((axes[row, 0], winter, "October to March"),
-                                            (axes[row, 1], summer, "April to September")):
-            full = np.zeros(len(nodes))
-            full[src] = weight
-            mesh = draw_map(ax, masks, full, f"{name}: {label} ({n} arrivals)", vmin=0, vmax=0.3)
-            ax.plot(lon[k], lat[k], "*", color="red", markeredgecolor="white", markersize=14)
-            fig.colorbar(mesh, ax=ax, shrink=0.8, label="q")
-        axes[row, 0].set_ylabel("latitude (degrees north)")
-    fig.tight_layout()
-    fig.savefig(RESULTS / "ext_far_slices.png", dpi=100)
-    plt.close(fig)
+        for (src, weight, n), label in zip(slices, ("October to March", "April to September")):
+            values = np.full(len(nodes), np.nan)
+            values[src] = weight
+            panels.append((f"{name}\n{label} ({n} arrivals)", values, lon[k], lat[k]))
+    draw_slices(masks, panels)
     print("Written: results/ext_far_slices.md, results/ext_far_slices.png")
 
 

@@ -46,22 +46,37 @@ from matplotlib.patches import Patch
 from scipy.stats import spearmanr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src import figures as F  # noqa: E402
 from src import geography as G  # noqa: E402
 from src import sources as S  # noqa: E402
 from src import validation as V  # noqa: E402
 from src.era5 import RESULTS  # noqa: E402
-from src.maps import node_grid  # noqa: E402
 from src.masks import load_masks  # noqa: E402
 from src.network import load_network  # noqa: E402
 
 OTHER_KM = (3000.0, 4000.0, 6000.0, 7000.0)     # other longest distances
 OTHER_BELTS = (20.0, 25.0, 35.0, 40.0)          # other edges of the storm belt
-CLASSES = (("real, found by the rules", "#1f4e79"), ("real, missed", "#e08e45"), ("named, but not real", "#c9d6e2"))
+CLASSES = (("real, found by the rules", F.BLUE), ("real, missed", F.ORANGE), ("named, but not real", "#bcd3e6"))
+# As in the source maps of step 11, but with the cells far to the west that the rules name for eastern Australia.
+WINDOWS = {**F.COAST_WINDOWS, "eastern Australia": (119, 219, -61, 1)}
 
 
 def percent(value):
     """A share as text."""
     return "none" if np.isnan(value) else f"{100 * value:.0f}%"
+
+
+def draw_coasts(masks, panels):
+    """Maps of the sources of the four coasts by the rules, against the sources of the network."""
+    with F.report_style():
+        fig, axes = plt.subplots(2, 2, figsize=(5.4, 4.0))
+        for ax, (name, score, values, coast_lon, coast_lat) in zip(axes.ravel(), panels):
+            F.report_map(ax, masks, values, f"{name}: {score}", window=WINDOWS[name], missing="white", lon_step=20,
+                         lat_step=20, cmap=ListedColormap([colour for _, colour in CLASSES]), vmin=-0.5, vmax=2.5)
+            F.mark_coast(ax, coast_lon, coast_lat)
+        fig.legend(handles=[Patch(color=colour, label=label) for label, colour in CLASSES],
+                   loc="outside lower center", ncol=3)
+        F.save_report_figure(fig, "17_geography_coasts")
 
 
 def main():
@@ -217,30 +232,15 @@ def main():
     print(text)
 
     # ---- figure: the four coasts -----------------------------------------------------------------
-    fig, axes = plt.subplots(2, 2, figsize=(9.4, 7.2), sharex=True, sharey=True)
-    cmap = ListedColormap([colour for _, colour in CLASSES])
-    water = np.where(masks.node.values, 1.0, np.nan)
-    for ax, (name, node) in zip(axes.ravel(), coasts):
+    panels = []
+    for name, node in coasts:
         named, real = np.zeros(n, bool), np.zeros(n, bool)
         named[vs[vt == node]] = True
         real[real_s[real_t == node]] = True
         values = np.where(real & named, 0.0, np.where(real, 1.0, np.where(named, 2.0, np.nan)))
-        ax.set_facecolor("#d8d8d8")
-        ax.pcolormesh(masks.longitude, masks.latitude, water, cmap=ListedColormap(["#f7f8fa"]), shading="nearest")
-        ax.pcolormesh(masks.longitude, masks.latitude, node_grid(masks, values), cmap=cmap, vmin=-0.5, vmax=2.5,
-                      shading="nearest")
-        ax.plot(lon[node], lat[node], marker="*", ms=13, color="#c0392b", mec="white", mew=0.8)
-        ax.set_title(f"{name}: {percent(at.found[name])} found, {percent(at.right[name])} right", loc="left", fontsize=10)
-        ax.set_aspect("equal")
-        ax.set_xticks([120, 160, 200, 240, 280], ["120 E", "160 E", "200 E", "240 E", "280 E"])
-        ax.set_yticks([-60, -30, 0, 30, 60], ["60 S", "30 S", "0", "30 N", "60 N"])
-        ax.tick_params(length=0, labelsize=8, colors="#555555")
-        ax.spines[:].set_visible(False)
-    fig.legend(handles=[Patch(color=colour, label=label) for label, colour in CLASSES], loc="lower center", ncol=3,
-               frameon=False, fontsize=9)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
-    fig.savefig(RESULTS / "17_geography_coasts.png", dpi=200, bbox_inches="tight")
-    plt.close(fig)
+        panels.append((name, f"{percent(at.found[name])} found, {percent(at.right[name])} right", values,
+                       lon[node], lat[node]))
+    draw_coasts(masks, panels)
 
 
 if __name__ == "__main__":

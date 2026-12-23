@@ -50,6 +50,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src import figures as F  # noqa: E402
 from src import nullmodels as N  # noqa: E402
 from src import validation as V  # noqa: E402
 from src.buoys import load_buoys, to_six_hourly  # noqa: E402
@@ -87,6 +88,32 @@ def verify_code(rng):
             "min_q": float(q[up].min()), "max_q_back": float(q[np.tril_indices(len(distances), -1)].max()),
         })
     return pd.DataFrame(rows)
+
+
+def draw_buoy_edges(edge_table):
+    """Travel time of the edges between two buoys against the delay between the two buoy records."""
+    days = STEPS_PER_DAY * STEP_HOURS
+    strict = edge_table.strict.to_numpy()
+    with F.report_style():
+        fig, ax = plt.subplots(figsize=(3.6, 2.75))
+        top = max(edge_table.edge_lag_h.max(), edge_table.buoy_lag_h.max()) / days + 0.25
+        ax.plot([0, top], [0, top], color=F.GREY, lw=0.8, ls="--", label="equal delays")
+        for sel, marker, label in ((strict, "o", "edge in the strict network"),
+                                   (~strict, "X", "fails the period check")):
+            points = ax.scatter(edge_table.edge_lag_h[sel] / days, edge_table.buoy_lag_h[sel] / days,
+                                c=edge_table.distance_km[sel], cmap=F.AMOUNT, vmin=0,
+                                vmax=edge_table.distance_km.max(), marker=marker, s=30, edgecolors="white",
+                                linewidths=0.5, label=label, zorder=3)
+        ax.set_xlim(0, top)
+        ax.set_ylim(0, top)
+        ax.set_aspect("equal")
+        ax.set_xticks(range(int(top) + 1))
+        ax.set_yticks(range(int(top) + 1))
+        ax.set_xlabel("travel time of the edge (days)")
+        ax.set_ylabel("delay between the two buoys (days)")
+        ax.legend(loc="upper left", handletextpad=0.4, borderaxespad=0)
+        fig.colorbar(points, ax=ax, label="distance (km)", aspect=25, pad=0.02, format="{x:,.0f}")
+        F.save_report_figure(fig, "14_buoy_edges")
 
 
 def main():
@@ -307,21 +334,7 @@ def main():
     fig.savefig(RESULTS / "14_era5_buoys.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    fig, ax = plt.subplots(figsize=(5.6, 5.2))
-    days = STEPS_PER_DAY * STEP_HOURS
-    strict = edge_table.strict.to_numpy()
-    for sel, marker, label in ((strict, "o", "edge in the strict network"), (~strict, "x", "fails the period check")):
-        ax.scatter(edge_table.edge_lag_h[sel] / days, edge_table.buoy_lag_h[sel] / days, c=edge_table.distance_km[sel],
-                   cmap="viridis", vmin=0, vmax=edge_table.distance_km.max(), marker=marker, s=45, label=label)
-    top = max(edge_table.edge_lag_h.max(), edge_table.buoy_lag_h.max()) / days + 0.25
-    ax.plot([0, top], [0, top], color="grey", lw=1)
-    ax.axhline(0, color="grey", lw=0.5)
-    ax.set_xlabel("travel time of the edge (days)")
-    ax.set_ylabel("delay between the two buoys (days)")
-    ax.legend(fontsize=8, loc="upper left")
-    fig.colorbar(ax.collections[0], ax=ax, label="distance (km)")
-    fig.savefig(RESULTS / "14_buoy_edges.png", dpi=150, bbox_inches="tight")
-    plt.close(fig)
+    draw_buoy_edges(edge_table)
 
 
 if __name__ == "__main__":

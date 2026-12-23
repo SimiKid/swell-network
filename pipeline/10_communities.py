@@ -47,6 +47,7 @@ from matplotlib.colors import BoundaryNorm, ListedColormap
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import communities as K  # noqa: E402
+from src import figures as F  # noqa: E402
 from src import measures as M  # noqa: E402
 from src import nullmodels as N  # noqa: E402
 from src.era5 import RESULTS  # noqa: E402
@@ -58,8 +59,7 @@ from src.network import load_network  # noqa: E402
 RESOLUTIONS = (0.5, 2.0)        # other resolutions than src.communities.RESOLUTION
 N_NULL = 5                      # random networks per null model
 MIN_NODES = 20                  # communities below this size are listed together as small
-COLOURS = ("#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#bcbd22", "#17becf",
-           "#7f7f7f")
+COLOURS = (F.BLUE, F.ORANGE, F.GREEN, F.VERMILION, F.PINK, F.SKY, F.YELLOW, "#8c564b", "#5b4b9a", "#7f7f7f")
 
 
 def lat_text(latitude):
@@ -79,6 +79,18 @@ def community_map(ax, masks, labels_full, title):
     shown = np.where(labels_full >= 0, np.minimum(labels_full, len(COLOURS) - 1), np.nan)
     return draw_map(ax, masks, shown, title, cmap=ListedColormap(COLOURS),
                     norm=BoundaryNorm(np.arange(len(COLOURS) + 1) - 0.5, len(COLOURS)))
+
+
+def draw_basins(masks, labels_full, centres):
+    """Map of the reported division. `centres` holds the position of the number of each large basin."""
+    with F.report_style():
+        fig, ax = plt.subplots(figsize=(4.1, 2.8))
+        community_map(ax, masks, labels_full, "")
+        F.map_frame(ax)
+        for number, (x, y) in centres.items():
+            ax.text(x, y, str(number), ha="center", va="center", fontsize=9, fontweight="bold",
+                    bbox={"boxstyle": "circle,pad=0.25", "fc": "white", "ec": "none"})
+        F.save_report_figure(fig, "10_communities")
 
 
 def main():
@@ -241,17 +253,9 @@ def main():
     out.to_csv(RESULTS / "10_node_communities.csv", index=False)
 
     # ---- figures ---------------------------------------------------------------------------------
-    fig, ax = plt.subplots(figsize=(9, 5.4))
-    community_map(ax, masks, full["network, link measure q (reported)"],
-                  f"communities of the network, Q = {q_best:.2f} (dark grey: node without links)")
-    for c in large:
-        sel = labels == c
-        ax.text(M.weighted_mean(lon[sel], area[sel]), M.weighted_mean(lat[sel], area[sel]), str(c + 1),
-                ha="center", va="center", fontsize=13, fontweight="bold", color="white",
-                bbox={"boxstyle": "circle,pad=0.2", "fc": "black", "ec": "none", "alpha": 0.6})
-    ax.set_ylabel("latitude (degrees north)")
-    fig.savefig(RESULTS / "10_communities.png", dpi=150, bbox_inches="tight")
-    plt.close(fig)
+    centres = {c + 1: (M.weighted_mean(lon[labels == c], area[labels == c]),
+                       M.weighted_mean(lat[labels == c], area[labels == c])) for c in large}
+    draw_basins(masks, full["network, link measure q (reported)"], centres)
 
     fig, axes = plt.subplots(2, 2, figsize=(14, 9.4))
     for ax, name in zip(axes.ravel(), ("strict network", "relative weights", f"resolution {RESOLUTIONS[0]:g}",

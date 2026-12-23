@@ -39,6 +39,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import enso  # noqa: E402
+from src import figures as F  # noqa: E402
 from src import slices as T  # noqa: E402
 from src import sources as S  # noqa: E402
 from src.era5 import PROJECT_YEARS, RESULTS  # noqa: E402
@@ -78,6 +79,18 @@ def table_lines(rows, first, second):
                      f"{number(r.measure, r.b)} | {number(r.measure, r.difference, True)} | {T.p_text(r.p)} | "
                      f"{bold}{r.adjusted:.3f}{bold} |")
     return lines
+
+
+def draw_enso_maps(masks, lat, lon, panels):
+    """Maps of the difference between El Niño and La Niña years, with dots at the nodes that changed."""
+    with F.report_style():
+        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.15))
+        for ax, (title, values, changed) in zip(axes, panels):
+            limit = float(np.nanquantile(np.abs(values), 0.98))
+            mesh = F.report_map(ax, masks, values, title, cmap=F.DIFFERENCE, vmin=-limit, vmax=limit)
+            ax.scatter(lon[changed], lat[changed], s=1.2, c=F.INK, linewidths=0)
+            fig.colorbar(mesh, ax=ax, label="difference of the sum of q", extend="both", aspect=25, pad=0.02)
+        F.save_report_figure(fig, "15_enso_maps")
 
 
 def main():
@@ -299,19 +312,13 @@ def main():
     fig.savefig(RESULTS / "15_coast_years.png", dpi=110)
     plt.close(fig)
 
-    fig, axes = plt.subplots(1, 2, figsize=(15, 5))
-    for ax, name, title in ((axes[0], "out", "sources: out-strength"), (axes[1], "in", "sinks: in-strength")):
+    panels = []
+    for name, title in (("out", "(a) Out-strength, El Niño minus La Niña"),
+                        ("in", "(b) In-strength, El Niño minus La Niña")):
         full = np.full(n_nodes, np.nan)
         full[ids] = maps[name][0]
-        limit = float(np.nanquantile(np.abs(full), 0.98))
-        mesh = draw_map(ax, masks, full, f"{title}, El Niño minus La Niña", cmap="RdBu_r", vmin=-limit, vmax=limit)
-        changed = ids[map_result[name][0] <= 0.05]
-        ax.scatter(lon[changed], lat[changed], s=3, c="black", linewidths=0)
-        fig.colorbar(mesh, ax=ax, shrink=0.8, label="difference of the sum of q")
-    axes[0].set_ylabel("latitude (degrees north)")
-    fig.tight_layout()
-    fig.savefig(RESULTS / "15_enso_maps.png", dpi=110)
-    plt.close(fig)
+        panels.append((title, full, ids[map_result[name][0] <= 0.05]))
+    draw_enso_maps(masks, lat, lon, panels)
     print("Written: results/15_slice_summary.md, 15_coast_tests.csv and three figures")
 
 

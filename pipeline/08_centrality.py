@@ -47,6 +47,7 @@ from scipy.stats import spearmanr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import centrality as C  # noqa: E402
+from src import figures as F  # noqa: E402
 from src import measures as M  # noqa: E402
 from src.era5 import RESULTS  # noqa: E402
 from src.links import BAND_LIMIT_DEG, latitude_band  # noqa: E402
@@ -104,6 +105,17 @@ def centralities(edges, nodes):
         table.loc[idx, f"pagerank_source{suffix}"] = C.pagerank(cs, ct, w, len(idx), reverse=True) * len(idx)
     table.loc[idx, "betweenness"] = C.betweenness(cs, ct, -np.log(q), len(idx))
     return table
+
+
+def draw_pairs(masks, table, name, panels, unit):
+    """Two maps side by side: a measure of the sources and the same measure of the sinks."""
+    with F.report_style():
+        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.15))
+        for ax, (column, title) in zip(axes, panels):
+            mesh = F.report_map(ax, masks, table[column], title, cmap=F.AMOUNT, vmin=0,
+                                vmax=np.nanpercentile(table[column], 99))
+            fig.colorbar(mesh, ax=ax, label=unit, extend="max", aspect=25, pad=0.02)
+        F.save_report_figure(fig, name)
 
 
 def main():
@@ -262,19 +274,10 @@ def main():
     out.to_csv(RESULTS / "08_node_centrality.csv", index=False, float_format="%.6g")
 
     # ---- figure: sources and sinks ---------------------------------------------------------------
-    fig, axes = plt.subplots(2, 2, figsize=(14, 9.4))
-    panels = (("out_strength", "sources: out-strength (dark grey: node without links)", "sum of q"),
-              ("in_strength", "sinks: in-strength", "sum of q"),
-              ("pagerank_source", "sources: PageRank on the reversed network", "multiple of the equal share"),
-              ("pagerank_sink", "sinks: PageRank", "multiple of the equal share"))
-    for ax, (column, title, unit) in zip(axes.ravel(), panels):
-        mesh = draw_map(ax, masks, main_table[column], title, vmin=0,
-                        vmax=np.nanpercentile(main_table[column], 99))
-        fig.colorbar(mesh, ax=ax, shrink=0.8, label=unit)
-    for ax in axes[:, 0]:
-        ax.set_ylabel("latitude (degrees north)")
-    fig.savefig(RESULTS / "08_sources_sinks.png", dpi=150, bbox_inches="tight")
-    plt.close(fig)
+    draw_pairs(masks, main_table, "08_sources_sinks", (("out_strength", "(a) Out-strength"),
+                                                       ("in_strength", "(b) In-strength")), "sum of q")
+    draw_pairs(masks, main_table, "08_pagerank", (("pagerank_source", "(a) PageRank on the reversed network"),
+                                                  ("pagerank_sink", "(b) PageRank")), "multiple of the equal share")
 
     # ---- figure: betweenness ---------------------------------------------------------------------
     fig, axes = plt.subplots(1, 2, figsize=(14, 4.8))
