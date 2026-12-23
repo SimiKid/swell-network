@@ -16,7 +16,7 @@
 % - Structure: one question with four answers, proposed on 7 December 2026. The network and its
 %   tests come first, then one section per answer.
 % - The longer version with every method is in the Git history of this file (main, pull request 5).
-% - Every number comes from a file in results/ (02, 03, 04, 05, 05b, 06 to 15, ext_far_sources,
+% - Every number comes from a file in results/ (02, 03, 04, 05, 05b, 06 to 15, 09b, 17, ext_far_sources,
 %   ext_far_direction, ext_far_slices, ext_wind_sea). Rerun the steps and update the numbers if the code changes.
 % - Target length of the final report is 7,000 to 8,500 words. Each open box names the size of its
 %   result, so that the final text stays below the limit.
@@ -183,7 +183,7 @@ The method has three parts. Sections~\ref{sec:nodes} to \ref{sec:filters} build 
 \hline
 Question & Method & Compared with \\
 \hline
-1. Directional flow & In- and out-strength, reciprocity, communities & Random network, configuration model, \textit{distance model}, strict network \\
+1. Directional flow & In- and out-strength, reciprocity, communities & Random network, configuration model, \textit{distance model and two richer models}, strict network \\
 2. Source maps & Direct edges into a coast by compass sector, distance and travel time & \textit{Group speed of the measured period}, strict network \\
 3. Height against period & \textit{Arrival events on the wave period}, \textit{direction of the single swells} & Sources by height, \textit{year shifts}, ordinary times \\
 4. Change over time & \textit{Link measure per time slice} on fixed edges & \textit{Shuffled years} \\
@@ -243,7 +243,7 @@ The validation has four parts. The code runs on simulated swell with a known spe
 
 \subsection{Analysis} \label{sec:analysis}
 
-\paragraph{Directional flow.} The out-strength of a node is the sum of $q$ over its outgoing edges and marks a source. The in-strength marks a sink. To see what is more than geography, we compare the network with three null models of 20 random networks each. The random network keeps the number of nodes and edges. The configuration model keeps the out-degree and in-degree of every node by edge swaps \citep{Maslov2002}. The distance model keeps the out-degree of every node and the share of linked pairs in every distance class of 250 km, and it knows no directions. It is our own construction in the spirit of the spatial null model of \citet{Expert2011}. A dense network on a map differs from the first two models in almost any number, so the distance model is the comparison that counts. To describe the flow between regions, we divide the network into communities with the Louvain method \citep{Blondel2008} and the modularity for directed networks \citep{Leicht2008}. The adjusted Rand index \citep{Hubert1985} compares two divisions. It is 1 for identical divisions and about 0 for unrelated ones.
+\paragraph{Directional flow.} The out-strength of a node is the sum of $q$ over its outgoing edges and marks a source. The in-strength marks a sink. To see what is more than geography, we compare the network with three null models of 20 random networks each. The random network keeps the number of nodes and edges. The configuration model keeps the out-degree and in-degree of every node by edge swaps \citep{Maslov2002}. The distance model keeps the out-degree of every node and the share of linked pairs in every distance class of 250 km, and it knows no directions. It is our own construction in the spirit of the spatial null model of \citet{Expert2011}. A dense network on a map differs from the first two models in almost any number, so the distance model is the comparison that counts. Two richer models show how much more a random network has to keep to look like the real one. The first also keeps the compass direction of the edges in every distance class. The second does this separately for sources north of 20 N, in the tropics and south of 20 S. To describe the flow between regions, we divide the network into communities with the Louvain method \citep{Blondel2008} and the modularity for directed networks \citep{Leicht2008}. The adjusted Rand index \citep{Hubert1985} compares two divisions. It is 1 for identical divisions and about 0 for unrelated ones.
 
 \paragraph{Source maps.} A coast is the tested node nearest to a position off the coast. Its sources are the nodes with a direct edge to it. Chains of edges do not count, because swell is not sent out again at the cells that it passes. A source is a cell upstream of the coast and not the centre of a storm. For each compass sector the footprint is the share of the ocean within reach that is a source, where the reach is the distance that holds 95\% of the sources. A line through the origin is fitted to distance against travel time, and its slope is one swell speed per coast.
 
@@ -259,11 +259,11 @@ For each coast we compare the number of events, the supply (the sum of $q$ over 
 
 \subsection{Methods from outside the course}
 
-The course covers the strength, the random network, the configuration model and the communities. The link measure is our variant of event synchronisation \citep{Quiroga2002}, with a scan over the delay. The significance test uses time-shifted event series. The filters are physics and geometry. The distance model, the arrival events on the period with their direction filter, and the link measure per time slice are our own steps. The shuffle tests and the adjustment for many tests are standard statistics.
+The course covers the strength, the random network, the configuration model and the communities. The link measure is our variant of event synchronisation \citep{Quiroga2002}, with a scan over the delay. The significance test uses time-shifted event series. The filters are physics and geometry. The distance model with its two richer versions, the network from the map alone (Section~\ref{sec:res-geography}), the arrival events on the period with their direction filter, and the link measure per time slice are our own steps. The shuffle tests and the adjustment for many tests are standard statistics.
 
 \section{Results}
 
-The first three subsections describe the network, test it and show what depends on our choices. The next four give the four answers. The last one lists the other methods of the course.
+The first three subsections describe the network, test it and show what depends on our choices. The next four give the four answers. The last two test how far the map alone gets and list the other methods of the course.
 
 \subsection{From cells to a network} \label{sec:res-network}
 
@@ -424,6 +424,26 @@ Not every pattern survives this comparison. The distance model reaches 76\% of t
     \label{fig:communities}
 \end{figure}
 
+\paragraph{Can a random network come closer?} Each property that the random network keeps brings the direction of its edges closer to the real one (Table~\ref{tab:richer}). With the distance, the direction and the latitude band, it finds 55\% of the real edges. A few averages therefore describe about half of the network, and the rest depends on the single cell. The clustering does not come closer. No random network is better than the real one. The buoys can test this, because they built none of the networks. All 28 real edges between two buoys point the way the buoys show, against 81\% of those of the richest model. A first trial had shown this outcome, so it is no prediction.
+
+\begin{table}[!ht]
+\centering
+\caption{Random networks that keep one more property at a time, mean of 20 per model. All keep the out-degree of every node. Buoys: share of the edges between the nodes of two buoys that point the way the buoys show.}
+\label{tab:richer}
+\begin{tabular}{lrrrrrr}
+\hline
+ & Real edges & \multicolumn{2}{c}{Edges towards} & Reci- & Clus- & \\
+The network keeps & found & equator & east & procity & tering & Buoys \\
+\hline
+Distance & 30\% & 64\% & 50\% & 0.237 & 0.224 & 51\% \\
++ direction & 47\% & 67\% & 77\% & 0.167 & 0.230 & 66\% \\
++ latitude band & 55\% & 81\% & 77\% & 0.088 & 0.216 & 81\% \\
+\hline
+Real network & 100\% & 88\% & 84\% & 0.024 & 0.294 & 100\% \\
+\hline
+\end{tabular}
+\end{table}
+
 \subsection{Answer 2. The largest swell of a coast comes from one side} \label{sec:res-sources}
 
 Fig.~\ref{fig:source-maps} and Table~\ref{tab:sources} show the sources of four coasts. The north shore of Hawaii has 247 sources, 58\% of them to the north-west and 30\% to the north. California has 275, with 52\% to the north-west and 42\% to the west. Central Chile has 405, with 69\% to the south-west. In the main sector almost every cell within reach is a source. The footprint is 95\% for Hawaii, 83\% for California and 98\% for Chile, and it is 0\% in the sectors on the far side. The sources are therefore not simply the nearest cells.
@@ -581,6 +601,21 @@ Over the whole Pacific there is a change in the sinks (Fig.~\ref{fig:enso-maps})
     \label{fig:enso-maps}
 \end{figure}
 
+\subsection{A network without wave data} \label{sec:res-geography}
+
+Could the question be answered for a time without wave data, such as one million years ago? Only the map would be left. Our hypothesis is that the map and the position of the storm belts are enough to find the sources of a coast. We test it today, where the answer is known. An edge is drawn from A to B when open water of at most 5,000 km lies between them, A lies more than 30 degrees from the equator, and B lies nearer to the equator and further east than A.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.8\linewidth]{../results/17_geography_coasts}
+    \caption{Sources of four coasts (red star) by the four rules without wave data, against the sources of the network. Found: share of the real sources that the rules name. Right: share of the named cells that are real sources. Grey cells are not nodes.}
+    \label{fig:geography}
+\end{figure}
+
+The hypothesis holds for central Chile, holds in part for California and Hawaii, and fails for eastern Australia (Fig.~\ref{fig:geography}). There the rules point to the south-west, where the way is open but little swell arrives. Over the whole ocean they find 37\% of the real edges, and 71\% of the edges that they name are real. The result also rests on the storm belts. If they start at 25 degrees, the rules find 88\% of the sources of Hawaii and not 66\%.
+
+For one million years ago the rules would draw nearly the same network. Plates separate at less than 2.5 to more than 15 cm per year \citep{Kious1996}, about 25 to 150 km in that time, and a cell is about 220 km wide at the equator. The answer would say nothing about the waves of that time, because nobody could check where the storm belts were.
+
 \subsection{Other methods of the course} \label{sec:res-other}
 
 Five more methods of the course were applied. They describe the network as a structure and add little to the four answers. The code and the full results are in the repository.
@@ -630,6 +665,7 @@ Several other methods assume that something is passed on from node to node. Swel
 \item Travel times. About half of the gap to the swell time at the coasts stays unexplained. The swell time rests on the peak period at the target, and an error of 10\% in the period changes it by 10\%. The mean delay depends on which delays count, and all delays have steps of 6 hours.
 \item Time slices. The edges come from all years and seasons. A source that matters in one slice only can be missing, because it was not significant over all events. The edges of the northern coasts mostly describe winter swell.
 \item Chance links. About 15,800 of the 2.2 million significant links are expected by chance. Single links must not be trusted on their own.
+\item Drawn networks. The richer random networks take their averages from the real network, and the rules without wave data were written with it in mind. Both comparisons favour the drawn networks.
 \item The data box. Nodes near 60 S and 120 E lose sources outside the box. Cells become smaller towards the poles, so counts of nodes are not counts of area.
 \item Weak nodes. 168 nodes have fewer than two events per year and are not tested. An empty row in the network does not prove that no swell arrives.
 \item Validation in the south. The southern buoys lie off one coast and at one island. The NSW buoys stand 6 to 12 km from the shore, inside the coastal cell of ERA5, so their agreement with ERA5 mixes the model error with the effect of the shelf. Their edges are short (6 to 18 hours), so a time step of 6 hours is a large part of the delay, and a storm moving along the coast gives the same delays as swell. The case of eastern Australia reads the shelter from the swell direction at the node on a 2 degree grid, which resolves Tasmania and Bass Strait only roughly.
@@ -648,7 +684,7 @@ We asked where the waves of a coast come from and whether a network of events ca
 % Each member is graded on their own part. Replace this draft with the final statement.
 Simone Martinecz was responsible for the feasibility study, the download script, the download of half of the ERA5 data and of the buoy records, the node set with its masks, and the buoy cleaning with the quality flag. She was also responsible for the analysis of the network, which covers the statistical properties, centrality, null models, communities, source maps, robustness, spreading and the validation against the buoys. The time slices by season and El Ni\~no state, their application to the far sources, and the wind-sea check are hers as well. She was responsible for the first draft of the report and for its present structure.
 
-Titouan Bregnard downloaded the other half of the ERA5 data. He reviewed and corrected the data, event, link and network steps. He fixed the node set to the full period and wrote the tests of the data steps. He added the check of the link thresholds on held-out shifts, the second chance model, the limit for narrow land masses, and the period check with the strict network. He was responsible for the far-source extension on the wave period, the download of the single swells of ERA5 and the direction filter built on them, the animation of the sources for the video, and the reproducibility of the project with pinned versions, automated checks and the fingerprints of the derived files.
+Titouan Bregnard downloaded the other half of the ERA5 data. He reviewed and corrected the data, event, link and network steps. He fixed the node set to the full period and wrote the tests of the data steps. He added the check of the link thresholds on held-out shifts, the second chance model, the limit for narrow land masses, and the period check with the strict network. He was responsible for the far-source extension on the wave period, the download of the single swells of ERA5 and the direction filter built on them, the richer null models, the network without wave data, the animation of the sources for the video, and the reproducibility of the project with pinned versions, automated checks and the fingerprints of the derived files.
 
 Elia Aeberhard was responsible for the construction of the network. This covers the event rule and its tested alternatives, the link scan with the chance values from whole-year shifts and the thresholds per latitude band, and the filters for speed, land and direction. The tests of these steps and their first description in the report are also by Elia Aeberhard. So are the test of the chosen constants on the answers and the analysis of the travel times with their range per coast.
 
