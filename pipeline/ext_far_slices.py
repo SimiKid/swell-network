@@ -40,10 +40,9 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import arrivals as A  # noqa: E402
 from src import enso  # noqa: E402
-from src import links as L  # noqa: E402
 from src import slices as T  # noqa: E402
-from src.era5 import PEAK_PERIOD_VAR, PROCESSED, PROJECT_YEARS, RESULTS, SWELL_VARS, open_year  # noqa: E402
-from src.events import event_matrix, load_events, node_columns  # noqa: E402
+from src.era5 import PROCESSED, PROJECT_YEARS, RESULTS  # noqa: E402
+from src.events import event_matrix, load_events  # noqa: E402
 from src.maps import draw_map  # noqa: E402
 from src.masks import load_masks, node_table  # noqa: E402
 from src.network import bearing_deg  # noqa: E402
@@ -56,37 +55,6 @@ UNITS = {"events": "arrivals per year", "supply": "sum of q", "distance": "km", 
          "across": "share from across the equator", "across_supply": "sum of q from across the equator"}
 DIGITS = {"events": ".1f", "supply": ".1f", "distance": ",.0f", "bearing": ".0f", "across": ".2f",
           "across_supply": ".1f"}
-
-
-def period_at(masks, node_ids):
-    """Peak wave period at the given nodes for all years, as a time x node table (NaN where missing)."""
-    rows, cols = node_columns(masks)
-    rows, cols = rows[node_ids], cols[node_ids]
-    parts = []
-    for year in PROJECT_YEARS:
-        ds = open_year(year, SWELL_VARS[:1], optional=(PEAK_PERIOD_VAR,))
-        parts.append(ds[PEAK_PERIOD_VAR].values[:, rows, cols].astype(np.float32))
-        ds.close()
-    return np.concatenate(parts)
-
-
-def best_windows(source_events, target_steps):
-    """
-    Window centre and link measure of every source, as the scan of `src/arrivals.py` finds them.
-
-    The far-source table holds the travel time and not the window, and the
-    slices have to count the events of the window. The first window with the
-    largest count is the best one, as in the scan.
-    """
-    top = L.max_lag_steps()
-    counts = np.zeros((top + 2, source_events.shape[1]), np.int32)
-    for lag in range(L.MIN_LAG_STEPS, top + 1):
-        t = target_steps - lag
-        counts[lag] = source_events[t[t >= 0]].sum(0)
-    window = counts[:-2] + counts[1:-1] + counts[2:]            # row w holds the window centred on w + 1
-    best = window.argmax(0)
-    norm = np.sqrt(source_events.sum(0) * float(len(target_steps)))
-    return best + 1, window[best, np.arange(window.shape[1])] / norm
 
 
 def supply_across(matched, n_source, n_target, select_a, select_b, across):
@@ -121,7 +89,7 @@ def main():
     table = event_matrix(events, len(times), len(nodes))
     names = list(dict.fromkeys(far.target))
     target = np.array([int(far.target_node[far.target == name].iloc[0]) for name in names])
-    period = period_at(masks, target)
+    _, period = A.period_at(masks, target)
     arrivals, _ = A.arrival_events(period, stamp.month.to_numpy())
     last = int(stamp.year[np.isfinite(period).any(1)].max())
     years = np.arange(FIRST, last)                      # years from July to June with a peak period to the end
@@ -140,7 +108,7 @@ def main():
         src = mine.source.to_numpy()
         steps = np.flatnonzero(arrivals[:, k])
         source_events = table[:, src]
-        window, q = best_windows(source_events, steps)
+        window, q = A.best_windows(source_events, steps)
         largest = max(largest, float(np.abs(q - mine.q.to_numpy()).max()))
         hit = T.matches(source_events, steps, np.arange(len(src)), window)
         counts = T.count_per_quarter(hit, quarter[steps], n_quarters)
@@ -193,8 +161,9 @@ def main():
     lines = [
         "# Extension: the far sources in time slices",
         "",
-        "Status: a proposal. It uses the candidate sources of `ext_far_sources.py`, which have no direction filter. The "
-        "group and the teaching assistants have to agree before the report uses it.",
+        "Status: a proposal. It uses all candidate sources of `ext_far_sources.py`, before the direction filter. "
+        "`ext_far_direction.md` repeats the shares with the candidates that pass the filter. The group and the "
+        "teaching assistants have to agree before the report uses it.",
         "",
         "The candidates stay fixed and their link measure is counted again per slice, with the method and the shuffle "
         f"test of step 15 (`src/slices.py`, {T.N_SHUFFLES:,} shuffles). The windows give back the link measure of the "
@@ -220,7 +189,7 @@ def main():
         "",
         "## Limits",
         "",
-        "- The candidates have no direction filter. A candidate across the equator is a node whose events are followed "
+        "- The direction filter is not applied here. A candidate across the equator is a node whose events are followed "
         "by long-period arrivals, and not a proven source.",
         "- An arrival is defined per calendar month, so every month has arrivals by construction. The slices can show "
         "where the arrivals of a season come from and not whether a season has more long-period swell.",

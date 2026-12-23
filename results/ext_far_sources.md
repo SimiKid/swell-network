@@ -7,7 +7,7 @@ Status: a proposal, not part of the swell network. It changes nothing in the eve
 - Arrival event at a target: peak wave period `pp1d` above the 95th percentile of the node for the calendar month. Exceedances with at most 24 h below the threshold between them form one episode, with one arrival at its longest period.
 - Sources: the swell events of step 4 at the 3,968 tested nodes.
 - Link measure and delays as in step 5 (6 h to 14 days). Chance values from the arrivals shifted by 1 to 20 whole years. Threshold: 99.9th percentile, per target in 15 groups of sources (3 latitude bands x 5 groups by event number).
-- Filters of step 6: speed and land. No direction filter: the mean swell direction of ERA5 mixes all swell at a node, and a far swell of low height does not turn it.
+- Filters of step 6: speed and land. No direction filter: the mean swell direction of ERA5 mixes all swell at a node, and a far swell of low height does not turn it. The direction is checked with the single swells of ERA5 in `ext_far_direction.md`.
 - Years with a peak period: 2005 to 2024. A year without it has no arrivals.
 
 ## Arrival events

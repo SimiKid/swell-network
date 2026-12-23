@@ -35,18 +35,33 @@ thresholds are found per target, in groups of sources of the same latitude
 band and with similar event numbers.
 
 The speed filter and the land filter of `src/network.py` are applied as in
-the network. The direction filter is not: ERA5 gives one mean swell
-direction per node, and a far swell of low height does not turn it. This is
-the main weakness of the extension, and a second reason to read its sources
-as candidates and not as edges of the network.
+the network. The direction filter is not: the mean swell direction of ERA5
+mixes all swell at a node, and a far swell of low height does not turn it.
+The direction is checked afterwards with the single swells of ERA5
+(`src/partitions.py`). The sources stay candidates and not edges of the
+network.
 """
 import numpy as np
 
-from src.events import MAX_GAP_STEPS, find_episodes, monthly_thresholds
+from src.era5 import PEAK_PERIOD_VAR, PROJECT_YEARS, SWELL_VARS, open_year
+from src.events import MAX_GAP_STEPS, find_episodes, monthly_thresholds, node_columns
 from src.links import MIN_LAG_STEPS, TOLERANCE_STEPS, latitude_band, max_lag_steps
 
 ARRIVAL_PCT = 95.0      # percentile of the peak wave period, per node and calendar month
 SOURCE_GROUPS = 5       # groups of sources by event number within each latitude band
+
+
+def period_at(masks, node_ids):
+    """Peak wave period at the given nodes for all years: the time stamps and a time x node table (NaN where missing)."""
+    rows, cols = node_columns(masks)
+    rows, cols = rows[node_ids], cols[node_ids]
+    times, parts = [], []
+    for year in PROJECT_YEARS:
+        ds = open_year(year, SWELL_VARS[:1], optional=(PEAK_PERIOD_VAR,))
+        times.append(ds.valid_time.values)
+        parts.append(ds[PEAK_PERIOD_VAR].values[:, rows, cols].astype(np.float32))
+        ds.close()
+    return np.concatenate(times), np.concatenate(parts)
 
 
 def arrival_events(period, months, pct=ARRIVAL_PCT, max_gap=MAX_GAP_STEPS):
@@ -111,6 +126,25 @@ def scan(source, target, max_lag=None, min_lag=MIN_LAG_STEPS, tol=TOLERANCE_STEP
             best_lag[better] = (lag - tol + np.asarray(order)[peak])[better]
         window = [*window[1:], count(lag + tol + 1)]
     return best_q, best_lag
+
+
+def best_windows(source_events, target_steps):
+    """
+    Window centre and link measure of every source, as `scan` finds them.
+
+    The far-source table holds the travel time and not the window, and the
+    slices have to count the events of the window. The first window with the
+    largest count is the best one, as in the scan.
+    """
+    top = max_lag_steps()
+    counts = np.zeros((top + 2, source_events.shape[1]), np.int32)
+    for lag in range(MIN_LAG_STEPS, top + 1):
+        t = target_steps - lag
+        counts[lag] = source_events[t[t >= 0]].sum(0)
+    window = counts[:-2] + counts[1:-1] + counts[2:]            # row w holds the window centred on w + 1
+    best = window.argmax(0)
+    norm = np.sqrt(source_events.sum(0) * float(len(target_steps)))
+    return best + 1, window[best, np.arange(window.shape[1])] / norm
 
 
 def source_groups(n_events, latitude, n_targets, n_groups=SOURCE_GROUPS):

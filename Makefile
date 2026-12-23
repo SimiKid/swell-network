@@ -7,7 +7,7 @@
 PYTHON ?= .venv/bin/python
 
 .PHONY: help venv lock hooks test lint check masks buoys events links network null-check sensitivity travel-times pipeline \
-	derived-check far-sources wind-sea statistics centrality null-models communities source-maps robustness spreading validation time-slices el-nino far-slices analysis
+	derived-check far-sources far-direction wind-sea statistics centrality null-models communities source-maps robustness spreading validation time-slices el-nino far-slices analysis
 
 help:  ## list the targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -100,6 +100,9 @@ travel-times:  ## step 11c, optional: why the travel times are short; needs wind
 
 far-sources:  ## extension, optional and not agreed: far sources of five coasts from the wave period
 	$(PYTHON) pipeline/ext_far_sources.py
+
+far-direction:  ## extension, optional and not agreed: direction filter of the far sources; needs 01b and far-sources
+	$(PYTHON) pipeline/ext_far_direction.py
 
 far-slices:  ## extension, optional and not agreed: the far sources by season and by El Niño state
 	$(PYTHON) pipeline/ext_far_slices.py
