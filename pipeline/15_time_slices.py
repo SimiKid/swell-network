@@ -52,6 +52,7 @@ from src.network import bearing_deg, load_network  # noqa: E402
 FIRST = PROJECT_YEARS[0]
 YEARS = np.arange(FIRST, PROJECT_YEARS[-1])     # years from July to June that the data covers in full
 MAP_SHUFFLES = 999
+DIFFERENCE_STEPS = (-30, -20, -10, -5, 5, 10, 20, 30)      # borders of the colours of the maps
 BATCH = 10                                      # shuffles of the maps computed at once
 UNITS = {"events": "per year", "supply": "sum of q", "distance": "km", "bearing": "degrees", "across": "share"}
 COLOURS = {1: "#d62728", 0: "#7f7f7f", -1: "#1f77b4"}
@@ -86,12 +87,11 @@ def draw_enso_maps(masks, lat, lon, panels):
     with F.report_style():
         fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.15))
         for ax, (title, values, changed) in zip(axes, panels):
-            limit = float(np.nanquantile(np.abs(values), 0.98))
-            mesh = F.report_map(ax, masks, values, title, missing=F.NO_LINKS, cmap=F.DIFFERENCE, vmin=-limit,
-                                vmax=limit)
+            mesh = F.report_map(ax, masks, values, title, missing=F.NO_LINKS, scale=F.DIFFERENCE,
+                                levels=DIFFERENCE_STEPS, extend="both")
             F.parallel(ax)
-            ax.scatter(lon[changed], lat[changed], s=1.2, c=F.INK, linewidths=0)
-            F.colour_bar(fig, mesh, ax, "difference of the sum of q", extend="both", aspect=25)
+            F.mark_nodes(ax, lon[changed], lat[changed])
+            F.colour_bar(fig, mesh, ax, "difference of the sum of q")
         F.save_report_figure(fig, "15_enso_maps")
 
 

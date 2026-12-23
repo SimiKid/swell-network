@@ -60,7 +60,7 @@ RESOLUTIONS = (0.5, 2.0)        # other resolutions than src.communities.RESOLUT
 N_NULL = 5                      # random networks per null model
 MIN_NODES = 20                  # communities below this size are listed together as small
 ARROW_SHARE = 0.10              # the map shows the flows from basin to basin above this share
-COLOURS = (F.BLUE, F.ORANGE, F.GREEN, F.VERMILION, F.PINK, F.SKY, F.YELLOW, "#8c564b", "#5b4b9a", "#7f7f7f")
+COLOURS = (*F.MAP_GROUPS, F.SKY, F.YELLOW, "#8c564b", "#5b4b9a", "#7f7f7f")
 
 
 def lat_text(latitude):
@@ -94,21 +94,20 @@ def draw_basins(masks, labels_full, centres, shares):
     with F.report_style():
         fig, ax = plt.subplots(figsize=(4.1, 2.8))
         shown = np.where(labels_full >= 0, np.minimum(labels_full, len(COLOURS) - 1), np.nan)
-        F.report_map(ax, masks, shown, missing=F.NO_LINKS, cmap=ListedColormap(COLOURS), vmin=-0.5,
-                     vmax=len(COLOURS) - 0.5)
-        F.outline(ax, masks, shown, colour="white", width=1.2)
+        F.report_map(ax, masks, shown, missing=F.NO_LINKS, colours=COLOURS)
+        F.outline(ax, masks, shown)
         for a, b in zip(*np.nonzero(shares > ARROW_SHARE)):
             if a != b:
                 start, end = np.array(centres[a + 1]), np.array(centres[b + 1])
                 ax.annotate("", end, xytext=start, zorder=3,
                             arrowprops={"arrowstyle": "simple,tail_width=0.35,head_width=1,head_length=0.9",
-                                        "mutation_scale": 60 * shares[a, b], "fc": "white", "ec": F.INK, "lw": 0.5,
+                                        "mutation_scale": 60 * shares[a, b], "fc": F.CREAM, "ec": F.INK, "lw": 0.5,
                                         "shrinkA": 11, "shrinkB": 11})
                 ax.text(*(start + 0.45 * (end - start)), f"{100 * shares[a, b]:.0f}%", ha="center", va="center",
-                        fontsize=7, zorder=4, bbox={"boxstyle": "round,pad=0.18", "fc": "white", "ec": F.INK, "lw": 0.4})
+                        fontsize=7, zorder=4, bbox={"boxstyle": "round,pad=0.18", "fc": F.CREAM, "ec": F.INK, "lw": 0.4})
         for number, (x, y) in centres.items():
             ax.text(x, y, str(number), ha="center", va="center", fontsize=9, fontweight="bold",
-                    bbox={"boxstyle": "circle,pad=0.3", "fc": "white", "ec": "none"}, zorder=4)
+                    bbox={"boxstyle": "circle,pad=0.3", "fc": F.CREAM, "ec": F.INK, "lw": 0.5}, zorder=4)
         F.save_report_figure(fig, "10_communities")
 
 

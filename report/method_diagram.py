@@ -82,14 +82,14 @@ def main():
                      lon_step=20, lat_step=20)
         ax.set_anchor("N")
         ax.annotate("", (lon[j], lat[j]), xytext=(lon[i], lat[i]),
-                    arrowprops={"arrowstyle": "-|>", "color": F.INK, "lw": 1.1, "shrinkA": 4, "shrinkB": 5})
+                    arrowprops={"arrowstyle": "-|>", "color": F.CREAM, "lw": 1.1, "shrinkA": 4, "shrinkB": 5})
         ax.plot(lon[i], lat[i], "o", color=F.BLUE, ms=6.5, mec="white", mew=0.7, zorder=5)
-        F.mark_coast(ax, lon[j], lat[j])
-        ax.text(lon[i], lat[i] + 3, "source", ha="center", fontsize=7)
-        ax.text(lon[j], lat[j] - 6, "target", ha="center", fontsize=7)
+        ax.plot(lon[j], lat[j], "o", color=F.TARGET, ms=6.5, mec="white", mew=0.7, zorder=5)
+        F.name_place(ax, lon[i], lat[i] + 4.5, "source", fontsize=7)
+        F.name_place(ax, lon[j], lat[j] - 5.5, "target", fontsize=7)
 
         steps, shown = {}, (pd.DatetimeIndex(events.time) >= t[0]) & (pd.DatetimeIndex(events.time) <= t[-1])
-        for name, node, colour in (("source", i, F.BLUE), ("target", j, F.STAR)):
+        for name, node, colour in (("source", i, F.BLUE), ("target", j, F.TARGET)):
             ax = axes[name]
             height = era5.shts.values[:, rows[node], cols[node]]
             mine = events[shown & (events.node_id == node)]

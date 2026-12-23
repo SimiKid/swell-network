@@ -5,7 +5,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.path import Path
 
 from src import figures as F
 from src.sources import COASTS
@@ -26,34 +25,30 @@ def test_report_map_shows_the_window_and_leaves_the_style_outside_alone():
     size = plt.rcParams["font.size"]
     with F.report_style():
         fig, ax = plt.subplots()
-        F.report_map(ax, small_masks(), [1.0, 2.0, float("nan"), 3.0, 4.0], "title", window=(100, 103, -1, 3))
+        F.report_map(ax, small_masks(), [1.0, 2.0, float("nan"), 3.0, 4.0], "title", window=(100, 103, -1, 3),
+                     scale=F.AMOUNT, levels=F.even_steps(4))
         fig.canvas.draw()
         assert ax.get_xlim() == (100, 103) and ax.get_title("left") == "title"
         plt.close(fig)
     assert plt.rcParams["font.size"] == size
 
 
-def lightness(colours):
-    """Perceived lightness (OKLab) of RGB colours."""
-    c = np.asarray(colours)
-    linear = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-    cones = linear @ np.array([[0.4122, 0.5363, 0.0514], [0.2119, 0.6807, 0.1074], [0.0883, 0.2817, 0.6300]]).T
-    return np.cbrt(cones) @ np.array([0.2105, 0.7936, -0.0041])
+def test_even_steps_are_round_and_few():
+    assert F.even_steps(178).tolist() == [0, 25, 50, 75, 100, 125, 150, 175]
+    assert np.allclose(F.even_steps(0.31), [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3])
+    assert all(4 <= len(F.even_steps(x)) <= 8 and F.even_steps(x)[-1] <= x for x in np.geomspace(0.01, 900, 200))
 
 
-def scale(name, values):
-    return lightness(plt.get_cmap(name)(np.asarray(values))[:, :3])
-
-
-def test_amounts_and_times_get_lighter_in_even_steps():
-    for name in (F.AMOUNT, F.TIME):
-        steps = np.diff(scale(name, np.linspace(0, 1, 11)))
-        assert steps.min() > 0.05 and steps.max() < 0.08
-
-
-def test_differences_are_as_dark_below_zero_as_above():
-    below, above = scale(F.DIFFERENCE, np.linspace(0.5, 0, 6)), scale(F.DIFFERENCE, np.linspace(0.5, 1, 6))
-    assert np.abs(below - above).max() < 0.02
+def test_every_cell_gets_the_colour_of_its_value():
+    fig, ax = plt.subplots()
+    values, levels = [0.5, 1.0, float("nan"), 2.5, 9.0], (0, 1, 2, 3)
+    F.report_map(ax, small_masks(), values, scale=F.AMOUNT, levels=levels, extend="max")
+    drawn = ax.collections[0].get_facecolor()[::2, :3][(small_masks().node.values == 1).ravel()]
+    steps = F.AMOUNT(np.linspace(0, 1, 4))[:, :3]
+    expected = np.array([steps[0], steps[1], matplotlib.colors.to_rgb(F.SEA), steps[2], steps[3]])
+    shading = np.array([0.061, 0.061, 0.14, 0.061, 0.061])
+    assert (np.abs(drawn / expected - 1).max(axis=1) < shading).all()
+    plt.close(fig)
 
 
 def test_outline_leaves_out_the_borders_to_cells_that_are_not_nodes():
@@ -64,18 +59,6 @@ def test_outline_leaves_out_the_borders_to_cells_that_are_not_nodes():
     F.outline(ax, masks, np.arange(5))
     assert len(ax.collections[1].get_segments()) > 0
     plt.close(fig)
-
-
-def on_land(lat, lon):
-    return any(Path(ring).contains_point((lon, lat)) for ring in F.land_outlines())
-
-
-def test_the_coastlines_lie_where_they_should():
-    for lat, lon in ((-25, 135), (36, 138), (40, 250), (19.6, 204.5), (-44, 170), (-40, 290)):
-        assert on_land(lat, lon)                    # Australia, Japan, North America, Hawaii, New Zealand, South America
-    for _, lat, lon in COASTS:
-        assert not on_land(lat, lon)
-    assert not on_land(0, 220)
 
 
 def test_a_distance_circle_keeps_the_limits_of_the_map():

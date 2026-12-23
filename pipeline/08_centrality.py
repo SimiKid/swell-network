@@ -58,7 +58,7 @@ from src.network import bearing_deg, load_network  # noqa: E402
 TOP_SHARE = 0.05        # the summary describes the top 5% of the nodes of every measure
 TOP_LISTED = 5          # and lists this many single nodes
 WEST_EDGE_LON = 124.0   # nodes at or west of this longitude lie within three cells of the western box edge
-BOX_DEG = 10            # size of the boxes in which the map averages the directions of the edges
+BOX_DEG = 15            # size of the boxes in which the map averages the directions of the edges
 BAND_NAMES = (f"north of {BAND_LIMIT_DEG:g} N", f"{BAND_LIMIT_DEG:g} S to {BAND_LIMIT_DEG:g} N",
               f"south of {BAND_LIMIT_DEG:g} S")
 
@@ -132,14 +132,15 @@ def flow_by_box(edges, lat, lon, ends):
 
 def draw_pairs(masks, table, name, panels, unit, arrows=(None, None)):
     """Two maps side by side: a measure of the sources and the same measure of the sinks, with optional arrows."""
+    levels = F.even_steps(min(np.nanpercentile(table[column], 99) for column, _ in panels))     # one scale for both
     with F.report_style():
         fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.15))
         for ax, (column, title), flow in zip(axes, panels, arrows):
-            mesh = F.report_map(ax, masks, table[column], title, missing=F.NO_LINKS, cmap=F.AMOUNT, vmin=0,
-                                vmax=np.nanpercentile(table[column], 99))
+            mesh = F.report_map(ax, masks, table[column], title, missing=F.NO_LINKS, scale=F.AMOUNT,
+                                levels=levels, extend="max")
             if flow is not None:
                 F.flow_arrows(ax, *flow)
-            F.colour_bar(fig, mesh, ax, unit, extend="max", aspect=25)
+            F.colour_bar(fig, mesh, ax, unit)
         F.save_report_figure(fig, name)
 
 

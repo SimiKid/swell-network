@@ -48,6 +48,7 @@ from src.network import bearing_deg  # noqa: E402
 
 FAR_SOURCES_FILE = PROCESSED / "far_sources.csv"
 FIRST = PROJECT_YEARS[0]
+Q_STEPS = (0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.25, 0.3)     # borders of the colours of the maps
 MIN_ACROSS = 10                 # candidates across the equator that a target needs before their share is tested
 SHOWN = ("Hawaii, south side", "California")
 UNITS = {"events": "arrivals per year", "supply": "sum of q", "distance": "km", "bearing": "degrees",
@@ -78,14 +79,14 @@ def draw_slices(masks, panels):
     with F.report_style():
         fig, axes = plt.subplots(len(panels) // 2, 2, figsize=(5.2, 1.85 * (len(panels) // 2)), squeeze=False)
         for ax, (title, values, coast_lon, coast_lat) in zip(axes.ravel(), panels):
-            mesh = F.report_map(ax, masks, values, title, cmap=F.AMOUNT, vmin=0, vmax=0.3)
+            mesh = F.report_map(ax, masks, values, title, scale=F.AMOUNT, levels=Q_STEPS, extend="max")
             F.parallel(ax)
             F.mark_coast(ax, coast_lon, coast_lat)
         for ax in axes[:-1].ravel():
             ax.tick_params(labelbottom=False)
         for ax in axes[:, 1]:
             ax.tick_params(labelleft=False)
-        F.colour_bar(fig, mesh, axes, "link measure q", extend="max", pad=0.01)
+        F.colour_bar(fig, mesh, axes, "link measure q", pad=0.01)
         F.save_report_figure(fig, "ext_far_slices")
 
 

@@ -41,7 +41,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 from scipy.stats import spearmanr
 
@@ -56,7 +55,7 @@ from src.network import load_network  # noqa: E402
 
 OTHER_KM = (3000.0, 4000.0, 6000.0, 7000.0)     # other longest distances
 OTHER_BELTS = (20.0, 25.0, 35.0, 40.0)          # other edges of the storm belt
-CLASSES = (("real, found by the rules", F.BLUE), ("real, missed", F.ORANGE), ("named, but not real", F.PALE_BLUE))
+CLASSES = (("real, found by the rules", "#58c3c8"), ("real, missed", "#f79a4b"), ("named, but not real", "#3f74a6"))
 # As in the source maps of step 11, but with the cells far to the west that the rules name for eastern Australia.
 WINDOWS = {**F.COAST_WINDOWS, "eastern Australia": (119, 219, -61, 1)}
 
@@ -72,9 +71,9 @@ def draw_coasts(masks, panels):
         fig, axes = plt.subplots(2, 2, figsize=(5.4, 4.0))
         for ax, (name, score, values, coast_lon, coast_lat) in zip(axes.ravel(), panels):
             F.report_map(ax, masks, values, f"{name}: {score}", window=WINDOWS[name], lon_step=20, lat_step=20,
-                         cmap=ListedColormap([colour for _, colour in CLASSES]), vmin=-0.5, vmax=2.5)
+                         colours=[colour for _, colour in CLASSES])
             F.distance_circle(ax, coast_lon, coast_lat, G.MAX_KM)
-            F.parallel(ax, G.BELT_DEG * np.sign(coast_lat), color=F.INK, lw=0.55, ls=(0, (5, 3)))
+            F.parallel(ax, G.BELT_DEG * np.sign(coast_lat), lw=0.6, alpha=1, ls=(0, (5, 3)))
             F.mark_coast(ax, coast_lon, coast_lat)
         fig.legend(handles=[Patch(color=colour, label=label) for label, colour in CLASSES],
                    loc="outside lower center", ncol=3)

@@ -27,7 +27,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.colors import ListedColormap
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
@@ -41,13 +40,13 @@ from src.sources import COASTS  # noqa: E402
 
 # One colour per class of the map: the nodes by region, then the masked cells.
 MAP_CLASSES = (
-    ("node, open Pacific", F.BLUE),
-    ("node, marginal sea", F.GREEN),
-    ("node, Indian Ocean sector", F.ORANGE),
-    ("sea ice", F.PINK),
-    ("non-Pacific", F.VERMILION),
-    ("isolated", F.YELLOW),
-    ("land", F.LAND),
+    ("node, open Pacific", "#245f8a"),
+    ("node, marginal sea", "#4fb0b5"),
+    ("node, Indian Ocean sector", "#8a6bb8"),
+    ("sea ice", "#eaf4f7"),
+    ("non-Pacific", F.NOT_NODES),
+    ("isolated", F.VERMILION),
+    ("land", "#7a983f"),
 )
 BUOY_FILES = ("03_buoy_stations.csv", "14b_south_buoys.csv")    # positions of the buoys, written by steps 03 and 14b
 COAST_LABELS = {"Hawaii (north shore)": ("Hawaii", 0, 7), "California": ("California", 15, 4),
@@ -85,22 +84,19 @@ def draw_masks(masks):
     colours = [c for _, c in MAP_CLASSES]
     with F.report_style():
         fig, ax = plt.subplots(figsize=(5.8, 2.8))
-        F.report_map(ax, masks)
-        ax.pcolormesh(masks.longitude, masks.latitude, np.ma.masked_equal(cls, 6), cmap=ListedColormap(colours),
-                      vmin=-0.5, vmax=len(colours) - 0.5, shading="nearest", zorder=1)
-        F.parallel(ax, color="white")
+        F.report_map(ax, masks, np.where(cls == 6, np.nan, cls), colours=colours)
+        F.parallel(ax)
         buoy_lat, buoy_lon = buoy_positions()
-        buoys = ax.scatter(buoy_lon, buoy_lat, s=9, color=F.YELLOW, edgecolors=F.INK, linewidths=0.4, zorder=4,
+        buoys = ax.scatter(buoy_lon, buoy_lat, s=9, color=F.YELLOW, edgecolors=F.INK, linewidths=0.5, zorder=4,
                            label=f"buoy ({len(buoy_lat)})")
         for name, lat, lon in COASTS:
             text, right, up = COAST_LABELS[name]
-            F.mark_coast(ax, lon, lat, size=8)
-            ax.text(lon + right, lat + up, text, ha="center", va="center", fontsize=6.5, color="white", zorder=4,
-                    path_effects=F.halo(1.2, F.INK))
-        star = Line2D([], [], marker="*", color=F.STAR, markersize=7, markeredgecolor="white", markeredgewidth=0.5,
+            F.mark_coast(ax, lon, lat)
+            F.name_place(ax, lon + right, lat + up, text)
+        coast = Line2D([], [], marker="h", color=F.CREAM, markersize=5.5, markeredgecolor=F.MARKER_EDGE, markeredgewidth=0.9,
                       linestyle="none", label="coast of the source maps")
         handles = [Patch(color=c, label=f"{name} ({int((cls == k).sum()):,})")
-                   for k, (name, c) in enumerate(MAP_CLASSES) if (cls == k).any()] + [buoys, star]
+                   for k, (name, c) in enumerate(MAP_CLASSES) if (cls == k).any()] + [buoys, coast]
         ax.legend(handles=handles, loc="center left", bbox_to_anchor=(1.01, 0.5), handlelength=1, handleheight=1,
                   labelspacing=0.7)
         F.save_report_figure(fig, "02_masks")
