@@ -127,7 +127,7 @@ Slides, video, full rerun from a clean clone & All & \\
 
 \section{Data Collection \& Data Description}
 
-The project uses two public sources. ERA5 builds the network. The buoys check ERA5 and the edges against measurements and are not used to build the network.
+The project uses three public sources. ERA5 builds the network. The buoys of two providers check ERA5 and the edges against measurements and are not used to build the network.
 
 \subsection{ERA5 reanalysis}
 
@@ -144,6 +144,10 @@ ERA5 is the global reanalysis of the European Centre for Medium-Range Weather Fo
 \subsection{NOAA buoys}
 
 The National Data Buoy Center publishes hourly records of moored buoys \citep{NDBC}. We use 13 stations in the North Pacific. Three lie on the storm track near Alaska, six off the west coast of the United States and four around Hawaii. They measure the height and the dominant period of the total sea state. The 246 files hold 5,146,792 rows.
+
+\subsection{Buoys of the southern hemisphere}
+
+The validation in the south uses six Waverider buoys off New South Wales \citep{IMOSNSW} and NOAA buoy 51209 off American Samoa \citep{NDBC}. The data off New South Wales was sourced from the Integrated Marine Observing System (IMOS), which is supported by the Australian Government. The NSW Office of Environment and Heritage funded the collection, and Manly Hydraulics Laboratory runs the buoys (licence CC BY 4.0).
 
 \subsection{Buoy cleaning and quality flag} \label{sec:flag}
 
@@ -472,7 +476,7 @@ A coast therefore gets a range and not one number (Table~\ref{tab:ranges}). Swel
 
 \begin{table}[!ht]
 \centering
-\caption{Ranges of the travel times in days. Sources: the middle 80\% of all sources of the coast. Source at 3,000 km: the most common delay, the mean delay (for two choices of the delays that count), the swell time, and the middle 80\% of the single arrivals.}
+\caption{Ranges of the travel times in days. Sources: the middle 80\% of all sources of the coast. Source at 3,000 km: the most common delay, the mean delay (for two choices of the delays that count), the swell time, and the middle 80\% of the single arrivals. Arrivals are counted only at delays that swell of 10 to 25 s can have, so the late end of the last column is partly set by the method.}
 \label{tab:ranges}
 \begin{tabular}{lrrrrr}
 \hline
