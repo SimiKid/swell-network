@@ -7,7 +7,8 @@
 PYTHON ?= .venv/bin/python
 
 .PHONY: help venv lock hooks test lint check masks buoys events links network null-check sensitivity travel-times pipeline \
-	derived-check far-sources far-direction wind-sea statistics centrality null-models communities source-maps robustness spreading validation time-slices el-nino far-slices analysis
+	derived-check far-sources far-direction wind-sea statistics centrality null-models communities source-maps robustness spreading validation time-slices el-nino far-slices analysis \
+	east-australia validation-south extras
 
 help:  ## list the targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -77,23 +78,39 @@ time-slices:  ## step 15: the network by season and by El Niño state
 el-nino:  ## step 16: the in-strength per year against the strength of El Niño
 	$(PYTHON) pipeline/16_el_nino.py
 
-analysis:  ## the analysis steps from 07 on, in order; they need the network of step 06
+analysis:  ## all steps from 07 on that need no further download, in order; they need the network of step 06
 	$(PYTHON) pipeline/07_network_statistics.py
 	$(PYTHON) pipeline/08_centrality.py
 	$(PYTHON) pipeline/09_null_models.py
 	$(PYTHON) pipeline/10_communities.py
 	$(PYTHON) pipeline/11_source_maps.py
+	$(PYTHON) pipeline/11b_east_australia.py
+	$(PYTHON) pipeline/ext_wind_sea.py
+	$(PYTHON) pipeline/11c_travel_times.py
 	$(PYTHON) pipeline/12_robustness.py
 	$(PYTHON) pipeline/13_spreading.py
 	$(PYTHON) pipeline/14_validation.py
 	$(PYTHON) pipeline/15_time_slices.py
 	$(PYTHON) pipeline/16_el_nino.py
+	$(PYTHON) pipeline/ext_far_sources.py
+	$(PYTHON) pipeline/ext_far_slices.py
+
+extras:  ## after analysis: the hour of step 06b, and the steps that need the downloads 01b and 01c
+	$(PYTHON) pipeline/06b_sensitivity.py
+	$(PYTHON) pipeline/14b_validation_south.py
+	$(PYTHON) pipeline/ext_far_direction.py
 
 null-check:  ## step 05b, optional: the chance model with shifts inside the year
 	$(PYTHON) pipeline/05b_check_null.py
 
 sensitivity:  ## step 06b, optional: the answers with other constants, takes about an hour
 	$(PYTHON) pipeline/06b_sensitivity.py
+
+east-australia:  ## step 11b, optional: why eastern Australia has so few sources
+	$(PYTHON) pipeline/11b_east_australia.py
+
+validation-south:  ## step 14b, optional: ERA5, events and edges against southern buoys; needs 01c
+	$(PYTHON) pipeline/14b_validation_south.py
 
 travel-times:  ## step 11c, optional: why the travel times are short; needs wind-sea
 	$(PYTHON) pipeline/11c_travel_times.py

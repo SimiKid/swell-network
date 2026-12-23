@@ -52,6 +52,14 @@ The script fetches the buoys first. It then sends one ERA5 request per year. Cop
 .venv/bin/python pipeline/01b_download_partitions.py
 ```
 
+### Buoys of the southern hemisphere (optional)
+
+`pipeline/01c_download_south_buoys.py` fetches six Waverider buoys off New South Wales from the Australian Ocean Data Network and NOAA buoy 51209 off American Samoa into `data/buoys_south/`, about 30 MB. Only step 14b needs them. The New South Wales data is licensed under CC BY 4.0 and has to be credited, as in the data section of the report. Its files also ask not to pass the data on to third parties, so every group member runs the script instead of copying the folder.
+
+```bash
+.venv/bin/python pipeline/01c_download_south_buoys.py
+```
+
 ## Pipeline
 
 Run the steps in order from the repository root, after the data is in `data/`. To read the data from another folder, for example a shared copy, set the environment variable `SWELL_DATA` to that folder. It needs the same layout as `data/`, and the derived files go to its `processed/` folder.
@@ -154,7 +162,7 @@ Takes about 1 minute and 1.5 GB of memory after the far-source extension. Writes
 
 ## Extension: wind-sea check (proposal)
 
-`pipeline/ext_wind_sea.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and no other step reads its output. The group and the teaching assistants have to agree before the report uses it.
+`pipeline/ext_wind_sea.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and only the optional step 11c reads its output, for the wind-sea curves of its figure and table. The group and the teaching assistants have to agree before the report uses it.
 
 A storm that moves from one node to the next gives an edge although no swell travelled between the two. The extension looks for these edges with the wind sea, the part of the sea that the local wind is raising: the square root of `swh`^2 - `shts`^2. A storm was at a node when its wind sea was above the 95th percentile of the calendar month. An event is local when a storm was at its node in the 48 hours before its peak. An edge fails the wind-sea check when more than half of the target events that it counted are local. The result is a flag per edge, like the period check of step 6, and a map of the share of local events per node. `results/ext_wind_sea.md` holds the result and its limits, and `src/windsea.py` explains the method.
 
