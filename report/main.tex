@@ -107,7 +107,6 @@ El Ni\~no in depth & Simone & \ref{sec:res-time} \\
 Related work & Ali & \ref{sec:related} \\
 Discussion and conclusion, with input from all members & Ali & \ref{sec:discussion}, \ref{sec:conclusion} \\
 Limits of the own part, one short paragraph each & All & \ref{sec:limits} \\
-Agreement on the two extensions, station 51001 & Group & \ref{sec:res-validation}, \ref{sec:res-period}, \ref{sec:flag} \\
 Slides, video, full rerun from a clean clone & All & \\
 \hline
 \end{tabular}
@@ -166,7 +165,7 @@ r_d = \frac{\sqrt{\frac{1}{|H_d|}\sum_{h \in H_d} \left(a_h - b_h\right)^2}}{\fr
 \end{equation}
 where $a_h$ and $b_h$ are the hourly wave heights of the two buoys and $H_d$ is the set of hours in which both are valid. A day is suspect when the median of $r$ over 31 days around it is above 0.12. The constants were chosen by hand after inspection of the record.
 
-The flag shows that the two buoys disagree and not which one is right. ERA5 must not decide this, because a buoy that was chosen by its agreement with ERA5 would make the validation circular. The flag is therefore set at both stations, and the validation ignores flagged hours. Station 51101 represents the node that the two share. \pending{Decision of the group on whether station 51001 is kept with the flag or dropped.}
+The flag shows that the two buoys disagree and not which one is right. ERA5 must not decide this, because a buoy that was chosen by its agreement with ERA5 would make the validation circular. The flag is therefore set at both stations, and the validation ignores flagged hours. Station 51101 represents the node that the two share.
 
 \subsection{Access and reproducibility}
 
@@ -354,7 +353,6 @@ American Samoa (51209) & 62 & 0.91 & $-0.19$ & 57\% \\
 \end{table}
 
 \paragraph{Moving storms.} The edges are 21\% faster than the swell of their events in the median, and 32\% within the mid-latitudes, where the storms move. This is the pattern that storm motion would give. The period check flags 30.2\% of the edges. In the wind-sea check 49.0\% of the events are local, against 18.9\% for random times, and 10.4\% of the edges fail. The two checks use different data and point at the same edges. Among the edges that travel at the speed of their swell (ratio 0.9 to 1.1) 1.0\% fail the wind-sea check, and among those that are at least 40\% too fast 29.0\% do. Without the failing edges the strongest 5\% of the sources still lie south of 20 S. Hawaii and California keep all their sources, and Chile loses one of 405. Moving storms are therefore a part of the network, and the main results do not rest on them.
-\pending[Group]{Decide whether the wind-sea check stays in the report. It is built as an extension (\texttt{pipeline/ext\_wind\_sea.py}) and reported to the teaching assistants at the next checkpoint.}
 
 \subsection{Sensitivity to the chosen constants} \label{sec:res-sensitivity}
 
@@ -505,8 +503,6 @@ Two results are negative. The first is eastern Australia. It has only 23 sources
 The second is the equator. No coast has a source on the other side of the equator, although \citet{Snodgrass1966} followed swell from the southern hemisphere to Hawaii. The next section takes up this gap.
 
 \subsection{Answer 3. Height finds near sources, period finds far ones} \label{sec:res-period}
-
-\pending[Group]{Confirm that the far-source extension stays in the report, and tell the teaching assistants at the next checkpoint. The fourth answer uses it as well.}
 
 The network uses the largest swell at a coast. The node north of Hawaii has only 11 events from June to August in 21 years, so the summer swell from the south is almost absent from its events. With arrivals defined by the wave period, the picture changes (Table~\ref{tab:far}, Fig.~\ref{fig:far}). The south side of Hawaii has 855 candidate sources, 508 of them south of the equator. California has 987, with 532 south of the equator. In the network both have none there. The farthest candidate of California lies 12,077 km away.
 

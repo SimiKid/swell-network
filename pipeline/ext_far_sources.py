@@ -2,9 +2,9 @@
 """
 Extension (optional, not a milestone): far sources of five coasts, from arrival events on the wave period.
 
-Status: a proposal. It changes nothing in the events, the links or the
-network of steps 4 to 6, and no other step reads its output. The group and
-the teaching assistants have to agree before the report uses it.
+Status: an extension of the network that the report uses, agreed by the group
+on 23 December 2026. It changes nothing in the events, the links or the
+network of steps 4 to 6.
 
 The network of step 6 has no Southern Ocean sources for Hawaii and
 California, because swell from a far storm is too low at the target to give
@@ -138,8 +138,8 @@ def main():
     lines = [
         "# Extension: far sources from arrival events on the wave period",
         "",
-        "Status: a proposal, not part of the swell network. It changes nothing in the events, links or network of "
-        "steps 4 to 6. The group and the teaching assistants have to agree before the report uses it.",
+        "Status: an extension, not part of the swell network. It changes nothing in the events, links or network of "
+        "steps 4 to 6. The group agreed on 23 December 2026 to keep it in the report.",
         "",
         "## Rule",
         "",

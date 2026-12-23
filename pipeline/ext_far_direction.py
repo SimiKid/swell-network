@@ -2,8 +2,8 @@
 """
 Extension (optional, not a milestone): the direction filter for the far-source candidates.
 
-Status: a proposal, like `pipeline/ext_far_sources.py`, whose candidates it
-reads. It changes nothing in the events, the links or the network.
+Status: an extension that the report uses, like `pipeline/ext_far_sources.py`,
+whose candidates it reads. Agreed by the group on 23 December 2026. It changes nothing in the events, the links or the network.
 
 A candidate source is a node whose swell events are followed by long-period
 arrivals at a coast. This step checks whether the swell of these arrivals
@@ -174,7 +174,7 @@ def main():
     lines = [
         "# Extension: the direction filter for the far-source candidates",
         "",
-        "Status: a proposal. It uses the candidates of `ext_far_sources.md` and the three single swells per cell of ERA5. "
+        "Status: an extension. It uses the candidates of `ext_far_sources.md` and the three single swells per cell of ERA5. "
         "The method is explained in `src/partitions.py`.",
         "",
         "## Rule",
@@ -243,7 +243,7 @@ def main():
         "two or join two into one.",
         "- The mean period of a swell is shorter than its peak period. The swell of the arrival is the closest one, not "
         "an exact match.",
-        "- The candidates stay a proposal beside the network. The event rule of the network is not changed.",
+        "- The candidates stay beside the network and are not edges. The event rule of the network is not changed.",
     ]
     text = "\n".join(lines) + "\n"
     (RESULTS / "ext_far_direction.md").write_text(text)

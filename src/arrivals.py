@@ -1,9 +1,9 @@
 """
 Extension, not part of the swell network: far sources of a coast, from arrival events on the wave period.
 
-This module and `pipeline/ext_far_sources.py` are a proposal. They change
-nothing in the events, the links or the network of Milestones 3 to 5. The
-group and the teaching assistants have to agree before the report uses them.
+This module and `pipeline/ext_far_sources.py` are an extension that the report
+uses, agreed by the group on 23 December 2026. They change nothing in the
+events, the links or the network of Milestones 3 to 5.
 
 Why. The network misses far sources. Hawaii and California have no source in
 the Southern Ocean, although swell from there reaches them every summer (see

@@ -115,16 +115,16 @@ validation-south:  ## step 14b, optional: ERA5, events and edges against souther
 travel-times:  ## step 11c, optional: why the travel times are short; needs wind-sea
 	$(PYTHON) pipeline/11c_travel_times.py
 
-far-sources:  ## extension, optional and not agreed: far sources of five coasts from the wave period
+far-sources:  ## extension: far sources of five coasts from the wave period
 	$(PYTHON) pipeline/ext_far_sources.py
 
-far-direction:  ## extension, optional and not agreed: direction filter of the far sources; needs 01b and far-sources
+far-direction:  ## extension: direction filter of the far sources; needs 01b and far-sources
 	$(PYTHON) pipeline/ext_far_direction.py
 
-far-slices:  ## extension, optional and not agreed: the far sources by season and by El Niño state
+far-slices:  ## extension: the far sources by season and by El Niño state
 	$(PYTHON) pipeline/ext_far_slices.py
 
-wind-sea:  ## extension, optional and not agreed: local events and the wind-sea check of the edges
+wind-sea:  ## extension: local events and the wind-sea check of the edges
 	$(PYTHON) pipeline/ext_wind_sea.py
 
 derived-check:  ## compare events.nc, links.nc and network.nc with results/derived_files.csv

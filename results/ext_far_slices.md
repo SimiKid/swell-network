@@ -1,6 +1,6 @@
 # Extension: the far sources in time slices
 
-Status: a proposal. It uses all candidate sources of `ext_far_sources.py`, before the direction filter. `ext_far_direction.md` repeats the shares with the candidates that pass the filter. The group and the teaching assistants have to agree before the report uses it.
+Status: an extension. It uses all candidate sources of `ext_far_sources.py`, before the direction filter. `ext_far_direction.md` repeats the shares with the candidates that pass the filter. The group agreed on 23 December 2026 to keep it in the report.
 
 The candidates stay fixed and their link measure is counted again per slice, with the method and the shuffle test of step 15 (`src/slices.py`, 9,999 shuffles). The windows give back the link measure of the extension (largest difference 5.0e-05). The peak period ends in 2024, so there are 19 years from July to June, 6 of them El Niño and 10 La Niña (RONI). The adjusted p-value covers all 42 tests of this file (Benjamini and Hochberg). Bold: 0.05 or less.
 

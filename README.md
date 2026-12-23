@@ -126,9 +126,9 @@ Further edge attributes are the travel time `lag_h`, the distance, the speed, th
 
 The pipeline steps and the milestones of `docs/PLAN.md` are numbered differently. Step 04 is Milestone 3, step 05 is Milestone 4, step 06 is Milestone 5, steps 07 and 08 are Milestone 6, steps 09 and 10 are Milestone 7, and step 11 is Milestone 8.
 
-## Extension: far sources (proposal)
+## Extension: far sources
 
-`pipeline/ext_far_sources.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and only the two extensions below read its output. The group and the teaching assistants have to agree before the report uses it.
+`pipeline/ext_far_sources.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and only the two extensions below read its output. The group agreed on 23 December 2026 to keep it in the report.
 
 The network has no Southern Ocean sources for Hawaii and California, because swell from a far storm is too low at the coast to give an event there. The extension looks for the same swell by its period: the longest waves of a far storm arrive first, as a jump of the peak wave period. It defines arrival events on the peak period at five coastal nodes and tests every node as a source of these arrivals, with the link measure, the whole-year shifts and the 99.9th percentile of step 5, and with the speed and land filters of step 6. The direction is checked by the next extension. The sources are candidates and not edges of the network. `results/ext_far_sources.md` holds the result and its limits, and `src/arrivals.py` explains the method.
 
@@ -138,7 +138,7 @@ The network has no Southern Ocean sources for Hawaii and California, because swe
 
 Needs steps 2 and 4, and step 6 for the comparison with the network. Takes about 1 minute and 2 GB of memory. Writes `data/processed/far_sources.csv`, `results/ext_far_sources.md` and `results/ext_far_sources.png`.
 
-## Extension: direction filter for the far sources (proposal)
+## Extension: direction filter for the far sources
 
 `pipeline/ext_far_direction.py` checks whether the swell of the arrivals comes from the side of the candidate source, within 45 degrees as in the network. It uses the three single swells per cell of ERA5, and of these the one that carries the arrival: the swell whose mean period is closest to the peak wave period. It compares the result with ordinary times of the same months, repeats it with other constants, and checks the seasonal shares with the candidates that remain. The method is explained in `src/partitions.py`. Result and limits: `results/ext_far_direction.md`.
 
@@ -149,9 +149,9 @@ Needs steps 2 and 4, and step 6 for the comparison with the network. Takes about
 
 Needs the swell partitions (`pipeline/01b_download_partitions.py`, see above). Takes about 30 seconds and 2 GB of memory. Writes `data/processed/far_direction.csv`, `results/ext_far_direction.md` and `results/ext_far_direction.png`.
 
-## Extension: far sources in time slices (proposal)
+## Extension: far sources in time slices
 
-`pipeline/ext_far_slices.py` repeats the comparison of step 15 for the candidate sources of the far-source extension. The network has no source across the equator at Hawaii and California, so step 15 cannot show whether the Southern Ocean feeds them mostly in the northern summer. The candidates can. It is a proposal like the far sources themselves. Result and limits: `results/ext_far_slices.md`.
+`pipeline/ext_far_slices.py` repeats the comparison of step 15 for the candidate sources of the far-source extension. The network has no source across the equator at Hawaii and California, so step 15 cannot show whether the Southern Ocean feeds them mostly in the northern summer. The candidates can. Result and limits: `results/ext_far_slices.md`.
 
 ```bash
 .venv/bin/python pipeline/ext_far_sources.py
@@ -160,9 +160,9 @@ Needs the swell partitions (`pipeline/01b_download_partitions.py`, see above). T
 
 Takes about 1 minute and 1.5 GB of memory after the far-source extension. Writes `results/ext_far_slices.md` and `results/ext_far_slices.png`.
 
-## Extension: wind-sea check (proposal)
+## Extension: wind-sea check
 
-`pipeline/ext_wind_sea.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and only the optional step 11c reads its output, for the wind-sea curves of its figure and table. The group and the teaching assistants have to agree before the report uses it.
+`pipeline/ext_wind_sea.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and only the optional step 11c reads its output, for the wind-sea curves of its figure and table. The group agreed on 23 December 2026 to keep it in the report.
 
 A storm that moves from one node to the next gives an edge although no swell travelled between the two. The extension looks for these edges with the wind sea, the part of the sea that the local wind is raising: the square root of `swh`^2 - `shts`^2. A storm was at a node when its wind sea was above the 95th percentile of the calendar month. An event is local when a storm was at its node in the 48 hours before its peak. An edge fails the wind-sea check when more than half of the target events that it counted are local. The result is a flag per edge, like the period check of step 6, and a map of the share of local events per node. `results/ext_wind_sea.md` holds the result and its limits, and `src/windsea.py` explains the method.
 

@@ -2,9 +2,9 @@
 """
 Extension (optional, not a milestone): swell that arrived against swell that a storm left behind.
 
-Status: a proposal. It changes nothing in the events, the links or the
-network of steps 4 to 6, and no other step reads its output. The group and
-the teaching assistants have to agree before the report uses it.
+Status: an extension of the network that the report uses, agreed by the group
+on 23 December 2026. It changes nothing in the events, the links or the
+network of steps 4 to 6.
 
 A storm that moves from node i to node j gives an edge i -> j although no
 swell travelled from i to j. This step looks for these edges with the wind
@@ -157,8 +157,8 @@ def main():
     lines = [
         "# Extension: local events and the wind-sea check of the edges",
         "",
-        "Status: a proposal, not part of the swell network. It changes nothing in the events, links or network of "
-        "steps 4 to 6. The group and the teaching assistants have to agree before the report uses it.",
+        "Status: an extension, not part of the swell network. It changes nothing in the events, links or network of "
+        "steps 4 to 6. The group agreed on 23 December 2026 to keep it in the report.",
         "",
         "## Rule",
         "",
