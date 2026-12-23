@@ -9,10 +9,11 @@ report. This module holds what they share, so that they read as one set:
   of the report), so a label of 8 points is 8 points on the page.
 - `report_map` draws one value per node on a map with a pale sea, grey land and
   degree labels, and `mark_coast` marks a coast with the same star everywhere.
-- Colours follow the kind of the value. An amount and a travel time run from
-  light to dark in equal steps of lightness, so a darker cell always means
-  more. A difference runs from blue over white to red. The five colours for
-  groups were checked for readers with a colour vision deficiency.
+- Colours follow the kind of the value. Amounts use viridis and travel times
+  plasma: both have even steps of lightness, so equal steps of the value look
+  equal, also in grey. A difference runs from blue over white to red. The
+  colours for groups are those of Okabe and Ito, which readers with a colour
+  vision deficiency can tell apart.
 
 The land of the maps is the land of the 2 degree grid, which the analysis uses,
 with rounded corners. Only the look is defined here. The values come from the
@@ -21,7 +22,7 @@ pipeline steps.
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.collections import LineCollection
-from matplotlib.colors import LinearSegmentedColormap, ListedColormap
+from matplotlib.colors import ListedColormap
 from matplotlib.patches import PathPatch
 from matplotlib.path import Path
 from matplotlib.ticker import FuncFormatter, MultipleLocator
@@ -33,33 +34,22 @@ from src.maps import node_grid, rounded_land
 TEXT_WIDTH = 6.8            # inches, the text width of the report
 DPI = 300
 
-INK = "#24323f"             # text, single lines and outlines
-SOFT = "#5d6975"            # axes, their numbers and notes
-GREY = "#a3adb6"            # reference lines and points in the background
+INK = "#1f2933"             # text, single lines and outlines
+SOFT = "#4a5561"            # axes, their numbers and notes
+GREY = "#8f9aa5"            # reference lines and points in the background
 GRID = "#e4e9ed"            # grid lines
 SEA = "#eef4f8"             # sea without a value
 LAND, COAST = "#d8d5cf", "#a09b92"
 OTHER_SEA = "#e6e4e0"       # sea cells that are not nodes, such as the Caribbean
-NO_LINKS = "#8f99a3"        # nodes that a measure does not cover
-STAR = "#d7191c"            # the coast of a map
+NO_LINKS = "#8f8f8f"        # nodes that a measure does not cover
+STAR = "#e31a1c"            # the coast of a map
 
-# Groups, in this order. Every pair can be told apart with the common colour vision deficiencies.
-BLUE, SAND, TEAL, CORAL, LILAC = "#2a6fa8", "#e5a93c", "#2a9d8c", "#d0653f", "#b08ad6"
-PALE_BLUE = "#a9cbe0"
+# Groups: Okabe and Ito (2008), Color Universal Design
+BLUE, ORANGE, GREEN, VERMILION = "#0072b2", "#e69f00", "#009e73", "#d55e00"
+PINK, SKY, YELLOW = "#cc79a7", "#56b4e9", "#f0e442"
+PALE_BLUE = "#a9d6f2"       # a light partner of the blue
 
-
-def ramp(name, *colours):
-    """A colour scale through the given colours."""
-    return LinearSegmentedColormap.from_list(name, colours)
-
-
-# Equal steps of lightness (OKLab) from light to dark, and two such halves for the differences.
-AMOUNT = ramp("amount", "#dff0ea", "#afddd1", "#82c8c3", "#57b1b6", "#3e96ae", "#2c7ba1", "#246090", "#204777",
-              "#1b2f5e")
-TIME = ramp("time", "#fde7c3", "#fac690", "#f4a274", "#e87e66", "#d25f6a", "#b4476d", "#903470", "#692b67",
-            "#43205c")
-DIFFERENCE = ramp("difference", "#1d4f7c", "#36709e", "#5292bf", "#85b3d2", "#b9d4e4", "#f4f3f0", "#f4c5b0", "#e9987c",
-                  "#d86b4e", "#b34a36", "#8f2a20")
+AMOUNT, TIME, DIFFERENCE = "viridis", "plasma", "RdBu_r"
 
 # Part of the ocean around the sources of each coast of `src.sources.COASTS`: west, east, south, north.
 # All have the same shape, and the one of eastern Australia shows half the distance.
@@ -106,8 +96,8 @@ STYLE = {
     "grid.linewidth": 0.6,
     "lines.linewidth": 1.4,
     "lines.solid_capstyle": "round",
-    "hatch.linewidth": 0.35,
-    "hatch.color": INK,
+    "hatch.linewidth": 0.5,
+    "hatch.color": "white",
     "figure.dpi": DPI,
     "figure.constrained_layout.use": True,
 }
@@ -188,15 +178,15 @@ def outline(ax, masks, groups, colour=INK, width=0.5):
 
 
 def hatch_nodes(ax, masks, selected):
-    """Hatch the cells of the nodes where `selected` is true."""
+    """Hatch the cells of the nodes where `selected` is true, in white because their colours are mostly dark."""
     grid = np.nan_to_num(node_grid(masks, np.where(selected, 1.0, np.nan)))
     lon, lat = masks.longitude.values, masks.latitude.values
     half = abs(lat[1] - lat[0]) / 2
     cells = [Path.unit_rectangle().transformed(Affine2D().scale(2 * half).translate(lon[c] - half, lat[r] - half))
              for r, c in zip(*np.nonzero(grid))]
     if cells:
-        ax.add_patch(PathPatch(Path.make_compound_path(*cells), facecolor="none", edgecolor=INK, linewidth=0,
-                               hatch="/" * 11, zorder=1.6))
+        ax.add_patch(PathPatch(Path.make_compound_path(*cells), facecolor="none", edgecolor="white", linewidth=0,
+                               hatch="/" * 9, zorder=1.6))
 
 
 def mark_coast(ax, lon, lat, size=9):

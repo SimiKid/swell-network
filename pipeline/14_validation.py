@@ -99,7 +99,7 @@ def draw_buoy_edges(edge_table):
         fig, ax = plt.subplots(figsize=(3.6, 2.75))
         top = max(edge_table.edge_lag_h.max(), edge_table.buoy_lag_h.max()) / days + 0.25
         within = AGREE_H / 24
-        ax.fill_between([0, top], [-within, top - within], [within, top + within], color=F.PALE_BLUE, alpha=0.35, lw=0,
+        ax.fill_between([0, top], [-within, top - within], [within, top + within], color=F.SKY, alpha=0.2, lw=0,
                         label=f"within {AGREE_H} hours")
         ax.plot([0, top], [0, top], color=F.INK, lw=0.9, ls=(0, (4, 3)), label="equal delays")
         for sel, marker, label in ((strict, "o", "edge in the strict network"),

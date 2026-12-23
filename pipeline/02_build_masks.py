@@ -39,12 +39,12 @@ from src.masks import (CATEGORIES, INDIAN_SECTOR, ISOLATED, LAND, MARGINAL_SEA, 
 
 # One colour per class of the map: the nodes by region, then the masked cells.
 MAP_CLASSES = (
-    ("node, open Pacific", F.PALE_BLUE),
-    ("node, marginal sea", F.TEAL),
-    ("node, Indian Ocean sector", F.SAND),
-    ("sea ice", F.LILAC),
-    ("non-Pacific", "#e9b7a4"),
-    ("isolated", F.CORAL),
+    ("node, open Pacific", F.BLUE),
+    ("node, marginal sea", F.GREEN),
+    ("node, Indian Ocean sector", F.ORANGE),
+    ("sea ice", F.PINK),
+    ("non-Pacific", F.VERMILION),
+    ("isolated", F.YELLOW),
     ("land", F.LAND),
 )
 

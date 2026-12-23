@@ -54,6 +54,7 @@ from src.masks import load_masks, node_table  # noqa: E402
 TARGETS = (("Hawaii, north side", 22.0, 202.0), ("Hawaii, south side", 18.0, 202.0),
            ("California", 36.0, 236.0), ("central Chile", -34.0, 286.0), ("eastern Australia", -34.0, 152.0))
 FAR_KM = 5000.0         # a source counts as far from this distance on
+COLOUR_DAYS = 10        # end of the colour scale of the maps; 99% of the travel times lie below it
 SUMMER = (5, 6, 7, 8, 9)    # months of the southern winter, when the Southern Ocean sends the most swell north
 
 FAR_SOURCES_FILE = PROCESSED / "far_sources.csv"
@@ -67,8 +68,7 @@ def draw_sources(masks, panels, file_name, window=None):
         for column, (name, by_height, by_period, coast_lon, coast_lat) in zip(axes.T, panels):
             for ax, values in zip(column, (by_height, by_period)):
                 mesh = F.report_map(ax, masks, values, f"{int(np.isfinite(values).sum())} sources", window=window,
-                                    lon_step=60, cmap=F.TIME, vmin=0, vmax=L.MAX_LAG_DAYS)
-                F.outline(ax, masks, np.isfinite(values), width=0.4)
+                                    lon_step=60, cmap=F.TIME, vmin=0, vmax=COLOUR_DAYS)
                 F.mark_coast(ax, coast_lon, coast_lat, size=8)
             column[0].set_title(f"{name}\n{column[0].get_title(loc='left')}")
             column[0].tick_params(labelbottom=False)
@@ -76,7 +76,7 @@ def draw_sources(masks, panels, file_name, window=None):
             ax.tick_params(labelleft=False)
         axes[0, 0].set_ylabel("by swell height")
         axes[1, 0].set_ylabel("by wave period")
-        F.colour_bar(fig, mesh, axes, "travel time (days)", location="bottom", shrink=0.4)
+        F.colour_bar(fig, mesh, axes, "travel time (days)", extend="max", location="bottom", shrink=0.4)
         F.save_report_figure(fig, file_name)
 
 

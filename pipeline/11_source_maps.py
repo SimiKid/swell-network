@@ -72,7 +72,6 @@ def draw_source_maps(masks, lat, lon, coast_data):
                 values[src] = mine[column].to_numpy() / (24 if column == "lag_h" else 1)
                 F.report_map(ax, masks, values, window=F.COAST_WINDOWS[name], lon_step=2 * step, lat_step=step,
                              cmap=cmap, vmin=0, vmax=vmax)
-                F.outline(ax, masks, np.isfinite(values))
                 F.hatch_nodes(ax, masks, fails)
                 F.mark_coast(ax, lon[k], lat[k])
             row[0].set_title(f"{name}, {len(mine)} sources")
@@ -95,7 +94,7 @@ def draw_travel_times(coast_data):
             speed, _ = S.fitted_speed(dist[strict], lag_days[strict])
             x = np.array([0, max(lag_days.max(), 1)])
             if not np.isnan(speed):
-                ax.plot(x, speed * x, color=F.CORAL, lw=1.2, label="fitted speed, strict network")
+                ax.plot(x, speed * x, color=F.VERMILION, lw=1.2, label="fitted speed, strict network")
                 ax.text(0, 1.03, f"{speed:,.0f} km per day", transform=ax.transAxes, fontsize=7, color=F.SOFT)
             ax.set_title(name, pad=13)
             ax.grid()

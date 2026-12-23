@@ -170,19 +170,19 @@ def draw_event_example(t, h, p, thr, mine):
         fig, (ax, axp) = plt.subplots(2, 1, figsize=(F.TEXT_WIDTH, 2.7), sharex=True,
                                       gridspec_kw={"height_ratios": [2, 1]})
         exceed = (h > thr) & (p >= E.MIN_PERIOD)
-        ax.fill_between(t, 0, h, color=F.PALE_BLUE, alpha=0.35, lw=0)
+        ax.fill_between(t, 0, h, color=F.SKY, alpha=0.2, lw=0)
         ax.plot(t, h, color=F.BLUE, label="swell height")
-        ax.bar(t[exceed], h[exceed], width=E.STEP_HOURS / 24, color=F.CORAL, alpha=0.45, label="exceedance")
+        ax.bar(t[exceed], h[exceed], width=E.STEP_HOURS / 24, color=F.VERMILION, alpha=0.45, label="exceedance")
         ax.step(t, thr, where="mid", color=F.INK, ls=(0, (4, 3)), lw=0.9,
                 label=f"threshold ({E.EVENT_PCT:g}th percentile of the month)")
-        ax.scatter(mine.time, mine.height, color=F.CORAL, edgecolor="white", linewidth=0.8, zorder=3, s=36,
+        ax.scatter(mine.time, mine.height, color=F.VERMILION, edgecolor="white", linewidth=0.8, zorder=3, s=36,
                    label="event (peak of an episode)")
         ax.set_ylabel("swell height (m)")
         ax.set_ylim(0, 1.1 * np.nanmax(h))
         handles, labels = ax.get_legend_handles_labels()
         fig.legend(handles, labels, loc="outside upper center", ncol=4, columnspacing=1.6)
-        axp.fill_between(t, E.MIN_PERIOD, p, where=p >= E.MIN_PERIOD, interpolate=True, color=F.TEAL, alpha=0.2, lw=0)
-        axp.plot(t, p, color=F.TEAL)
+        axp.fill_between(t, E.MIN_PERIOD, p, where=p >= E.MIN_PERIOD, interpolate=True, color=F.GREEN, alpha=0.2, lw=0)
+        axp.plot(t, p, color=F.GREEN)
         axp.axhline(E.MIN_PERIOD, color=F.INK, ls=(0, (4, 3)), lw=0.9)
         axp.set_ylabel("mean swell\nperiod (s)")
         axp.set_yticks([10, 15])

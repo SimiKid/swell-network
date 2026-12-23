@@ -137,8 +137,8 @@ def draw_filter_steps(lag_days, dist, final, event_peak):
                                   mincnt=1, extent=(0, 14.5, 0, ymax), linewidths=0.1, zorder=1))
             for period, style in ((W.MIN_PERIOD_S, (0, (4, 3))), (event_peak, "-"), (W.MAX_PERIOD_S, (0, (4, 3)))):
                 v = W.group_speed_km_day(period)
-                ax.plot(x, v * x, ls=style, color=F.CORAL, lw=1.2,
-                        path_effects=[withStroke(linewidth=2.6, foreground="white")])
+                ax.plot(x, v * x, ls=style, color="white", lw=1.2,
+                        path_effects=[withStroke(linewidth=2.6, foreground=F.INK)])
                 ax.annotate(f"{period:.0f} s", (ymax / v, ymax), xytext=(0, 2), textcoords="offset points",
                             ha="center", va="bottom", fontsize=7, color=F.SOFT, annotation_clip=False)
             ax.set_xlim(0, 14.5)

@@ -59,7 +59,7 @@ from src.network import load_network  # noqa: E402
 RESOLUTIONS = (0.5, 2.0)        # other resolutions than src.communities.RESOLUTION
 N_NULL = 5                      # random networks per null model
 MIN_NODES = 20                  # communities below this size are listed together as small
-COLOURS = (F.BLUE, F.SAND, F.TEAL, F.CORAL, F.LILAC, "#8fc1dc", "#8a5a44", "#c9cf6b", "#4b4a86", "#7f7f7f")
+COLOURS = (F.BLUE, F.ORANGE, F.GREEN, F.VERMILION, F.PINK, F.SKY, F.YELLOW, "#8c564b", "#5b4b9a", "#7f7f7f")
 
 
 def lat_text(latitude):

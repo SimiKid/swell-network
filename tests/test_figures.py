@@ -47,15 +47,19 @@ def lightness(colours):
     return np.cbrt(cones) @ np.array([0.2105, 0.7936, -0.0041])
 
 
-def test_amounts_and_times_get_darker_in_even_steps():
-    for scale in (F.AMOUNT, F.TIME):
-        steps = -np.diff(lightness(scale(np.linspace(0, 1, 9))[:, :3]))
-        assert steps.min() > 0.06 and steps.max() < 0.095
+def scale(name, values):
+    return lightness(plt.get_cmap(name)(np.asarray(values))[:, :3])
+
+
+def test_amounts_and_times_get_lighter_in_even_steps():
+    for name in (F.AMOUNT, F.TIME):
+        steps = np.diff(scale(name, np.linspace(0, 1, 11)))
+        assert steps.min() > 0.05 and steps.max() < 0.08
 
 
 def test_differences_are_as_dark_below_zero_as_above():
-    below, above = (lightness(F.DIFFERENCE(x)[:, :3]) for x in (np.linspace(0.5, 0, 6), np.linspace(0.5, 1, 6)))
-    assert np.abs(below - above).max() < 0.04
+    below, above = scale(F.DIFFERENCE, np.linspace(0.5, 0, 6)), scale(F.DIFFERENCE, np.linspace(0.5, 1, 6))
+    assert np.abs(below - above).max() < 0.02
 
 
 def test_outline_leaves_out_the_borders_to_cells_that_are_not_nodes():

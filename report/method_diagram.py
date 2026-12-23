@@ -118,7 +118,7 @@ def main():
         ax = axes["q"]
         delay = np.arange(1, len(q) + 1) / L.STEPS_PER_DAY
         best = np.abs(np.arange(1, len(q) + 1) - edge.window_steps) <= L.TOLERANCE_STEPS
-        ax.bar(delay, q, width=0.8 / L.STEPS_PER_DAY, color=np.where(best, F.CORAL, F.PALE_BLUE))
+        ax.bar(delay, q, width=0.8 / L.STEPS_PER_DAY, color=np.where(best, F.VERMILION, F.PALE_BLUE))
         ax.axhline(chance, color=F.INK, lw=0.8, ls=(0, (4, 3)))
         ax.text(14.2, chance + 0.006, "chance", ha="right", va="bottom", fontsize=7)
         ax.text(2.9, q.max(), f"q = {edge.q:.2f}\ntravel time\n{edge.lag_h / 24:g} days", va="top", fontsize=7)
@@ -137,7 +137,7 @@ def main():
                 (0.52, "Land on the path", f"{edge.land_km:,.0f} km", f"at most {W.LAND_TOL_KM:,.0f}"),
                 (0.18, "Direction", f"{edge.direction_diff_deg:.0f}° from the path",
                  f"at most {W.DIRECTION_TOL_DEG:g}°")):
-            ax.plot([0.01, 0.04, 0.09], [y, y - 0.05, y + 0.06], color=F.TEAL, lw=1.8, transform=ax.transAxes,
+            ax.plot([0.01, 0.04, 0.09], [y, y - 0.05, y + 0.06], color=F.GREEN, lw=1.8, transform=ax.transAxes,
                     clip_on=False, solid_capstyle="round")
             ax.text(0.15, y, f"{name}: {value}", transform=ax.transAxes, va="center")
             ax.text(0.15, y - 0.13, f"allowed: {limit}", transform=ax.transAxes, va="center", fontsize=7,

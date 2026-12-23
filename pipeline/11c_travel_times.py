@@ -84,7 +84,7 @@ def draw_gap(names, ratio, profiles):
     with F.report_style():
         fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.35))
         centre = [500, 1500, 2500, 3500, 4500, 5500, 7000]
-        for name, colour, marker in zip(names, (F.INK, F.TEAL, F.BLUE, F.CORAL), "osD^"):
+        for name, colour, marker in zip(names, (F.INK, F.GREEN, F.BLUE, F.VERMILION), "osD^"):
             axes[0].plot(centre, ratio[name], marker=marker, ms=4.5, mec="white", mew=0.6, color=colour,
                          label=name)
         axes[0].axhline(1, color=F.INK, lw=0.9, ls=(0, (4, 3)))
@@ -93,7 +93,7 @@ def draw_gap(names, ratio, profiles):
         axes[0].set_ylabel("speed of the edge / speed of its swell")
         axes[0].set_title(F.lettered("a", "Speed of the edges by distance"))
         axes[0].legend()
-        for (name, profile), colour, marker in zip(profiles.items(), (F.BLUE, F.LILAC, F.SAND), "osD"):
+        for (name, profile), colour, marker in zip(profiles.items(), (F.BLUE, F.PINK, F.ORANGE), "osD"):
             axes[1].plot((BINS[:-1] + BINS[1:]) / 2, 100 * profile, marker=marker, ms=4.5, mec="white", mew=0.6,
                          color=colour, label=SHORT.get(name, name))
         axes[1].axvline(1, color=F.INK, lw=0.9, ls=(0, (4, 3)))
