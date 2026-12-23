@@ -124,6 +124,8 @@ def draw_region(masks, sources, from_sw, window, coast_lon, coast_lat):
             F.colour_bar(fig, mesh, ax, "", aspect=25)
             for la, lons in OFFSHORE:
                 ax.plot([min(lons), max(lons)], [la, la], color="white", lw=1.1, ls=(0, (4, 3)), zorder=3)
+            for x, y, text in ((144.8, -30, "Australia"), (177, -47.5, "New\nZealand")):
+                ax.text(x, y, text, ha="center", va="center", fontsize=6.5, path_effects=F.halo(1.8), zorder=4)
             F.mark_coast(ax, coast_lon, coast_lat)
         F.save_report_figure(fig, OUT)
 

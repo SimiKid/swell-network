@@ -216,3 +216,9 @@ def test_survival_gives_the_share_at_or_above_each_value():
     x, share = M.survival([1, 1, 2, 5])
     assert x.tolist() == [1, 2, 5]
     assert share == pytest.approx([1.0, 0.5, 0.25])
+
+
+def test_mean_direction_across_north_and_of_opposite_edges():
+    east, north = M.mean_direction([350, 10, 90, 270], [1, 1, 2, 2], [0, 0, 1, 1], 3)
+    assert abs(east[0]) < 1e-9 and north[0] == pytest.approx(np.cos(np.radians(10)))
+    assert np.hypot(east[1], north[1]) < 1e-9 and np.isnan(east[2])

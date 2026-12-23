@@ -73,6 +73,8 @@ def draw_coasts(masks, panels):
         for ax, (name, score, values, coast_lon, coast_lat) in zip(axes.ravel(), panels):
             F.report_map(ax, masks, values, f"{name}: {score}", window=WINDOWS[name], lon_step=20, lat_step=20,
                          cmap=ListedColormap([colour for _, colour in CLASSES]), vmin=-0.5, vmax=2.5)
+            F.distance_circle(ax, coast_lon, coast_lat, G.MAX_KM)
+            F.parallel(ax, G.BELT_DEG * np.sign(coast_lat), color=F.INK, lw=0.55, ls=(0, (5, 3)))
             F.mark_coast(ax, coast_lon, coast_lat)
         fig.legend(handles=[Patch(color=colour, label=label) for label, colour in CLASSES],
                    loc="outside lower center", ncol=3)

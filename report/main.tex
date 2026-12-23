@@ -279,7 +279,7 @@ Of the 5,246 cells, 868 are land, 166 are not Pacific and 76 have seasonal sea i
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=0.85\linewidth]{../results/02_masks}
-    \caption{Nodes by region and masked cells of the ERA5 box, 2005 to 2025.}
+    \caption{Nodes by region and masked cells of the ERA5 box, 2005 to 2025, with the buoys and the four coasts of Fig.~\ref{fig:source-maps}. Coastlines in all maps: Natural Earth.}
     \label{fig:masks}
 \end{figure}
 
@@ -396,7 +396,7 @@ The sources and the sinks of the Pacific are different places (Fig.~\ref{fig:sou
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=\linewidth]{../results/08_sources_sinks}
-    \caption{Sources and sinks of the network. Left, out-strength. Right, in-strength. Dark grey nodes have no links.}
+    \caption{Sources and sinks of the network. Left, out-strength. Right, in-strength. Arrows, mean direction of the edges that leave (left) or reach (right) each box of 10 by 10 degrees, weighted by $q$. They are short where the directions are mixed. Dark grey nodes have no links.}
     \label{fig:sources-sinks}
 \end{figure}
 
@@ -427,7 +427,7 @@ Not every pattern survives this comparison. The distance model reaches 76\% of t
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=0.6\linewidth]{../results/10_communities}
-    \caption{Swell basins by the Louvain method, the run with the largest modularity of ten seeds. Dark grey nodes have no links.}
+    \caption{Swell basins by the Louvain method, the run with the largest modularity of ten seeds. Arrows, share of the link measure sent out by a basin that ends in another one, where above 10\%. Dark grey nodes have no links.}
     \label{fig:communities}
 \end{figure}
 
@@ -458,7 +458,7 @@ Fig.~\ref{fig:source-maps} and Table~\ref{tab:sources} show the sources of four 
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=0.65\linewidth]{../results/11_source_maps}
-    \caption{Sources of four coasts (red star). Left, link measure $q$ of the edge from each source to the coast. Right, travel time in days. Hatched sources fail the period check and are not in the strict network. Eastern Australia is drawn at twice the scale.}
+    \caption{Sources of four coasts (red star). Left, link measure $q$ of the edge from each source to the coast. Right, travel time in days. Dashed, great-circle distance from the coast. Hatched sources fail the period check and are not in the strict network. Eastern Australia is drawn at twice the scale.}
     \label{fig:source-maps}
 \end{figure}
 
@@ -554,7 +554,7 @@ Eastern Australia & 23 & 0 & 0 & 108 & 2 & 2 & 91 & 0 \\
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=\linewidth]{../results/ext_far_sources}
-    \caption{Sources by swell height (top) and candidate sources by wave period before the direction filter (bottom), coloured by travel time. The star marks the target. Eastern Australia is in Table~\ref{tab:far} only.}
+    \caption{Sources by swell height (top) and candidate sources by wave period before the direction filter (bottom), coloured by travel time. The star marks the target, the line the equator and the dashed circle 5,000 km from the target. Eastern Australia is in Table~\ref{tab:far} only.}
     \label{fig:far}
 \end{figure}
 
@@ -589,7 +589,7 @@ California & Share from across the equator & 28\% & 56\% & 0.001 \\
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=0.76\linewidth]{../results/ext_far_slices}
-    \caption{Link measure of the candidate sources by wave period, from October to March (left) and from April to September (right). The star marks the target.}
+    \caption{Link measure of the candidate sources by wave period, from October to March (left) and from April to September (right). The star marks the target and the line the equator.}
     \label{fig:far-slices}
 \end{figure}
 
@@ -602,7 +602,7 @@ Over the whole Pacific there is a change in the sinks (Fig.~\ref{fig:enso-maps})
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=\linewidth]{../results/15_enso_maps}
-    \caption{Out-strength (left) and in-strength (right) in El Ni\~no years minus La Ni\~na years. Dots mark nodes with a p-value of 0.05 or less. Dark grey nodes have no links.}
+    \caption{Out-strength (left) and in-strength (right) in El Ni\~no years minus La Ni\~na years. Dots mark nodes with a p-value of 0.05 or less, the line marks the equator. Dark grey nodes have no links.}
     \label{fig:enso-maps}
 \end{figure}
 
@@ -613,7 +613,7 @@ Could the question be answered for a time without wave data, such as one million
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=0.79\linewidth]{../results/17_geography_coasts}
-    \caption{Sources of four coasts (red star) by the four rules without wave data, against the sources of the network. Found: share of the real sources that the rules name. Right: share of the named cells that are real sources. Grey cells are not nodes.}
+    \caption{Sources of four coasts (red star) by the four rules without wave data, against the sources of the network. Found: share of the real sources that the rules name. Right: share of the named cells that are real sources. Dashed, the limits of two rules: 5,000 km from the coast and 30 degrees from the equator. Grey cells are not nodes.}
     \label{fig:geography}
 \end{figure}
 

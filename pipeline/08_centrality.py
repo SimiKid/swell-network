@@ -53,11 +53,12 @@ from src.era5 import RESULTS  # noqa: E402
 from src.links import BAND_LIMIT_DEG, latitude_band  # noqa: E402
 from src.maps import draw_map, neighbour_mean, position  # noqa: E402
 from src.masks import INDIAN_SECTOR, MARGINAL_SEA, load_masks  # noqa: E402
-from src.network import load_network  # noqa: E402
+from src.network import bearing_deg, load_network  # noqa: E402
 
 TOP_SHARE = 0.05        # the summary describes the top 5% of the nodes of every measure
 TOP_LISTED = 5          # and lists this many single nodes
 WEST_EDGE_LON = 124.0   # nodes at or west of this longitude lie within three cells of the western box edge
+BOX_DEG = 10            # size of the boxes in which the map averages the directions of the edges
 BAND_NAMES = (f"north of {BAND_LIMIT_DEG:g} N", f"{BAND_LIMIT_DEG:g} S to {BAND_LIMIT_DEG:g} N",
               f"south of {BAND_LIMIT_DEG:g} S")
 
@@ -107,13 +108,37 @@ def centralities(edges, nodes):
     return table
 
 
-def draw_pairs(masks, table, name, panels, unit):
-    """Two maps side by side: a measure of the sources and the same measure of the sinks."""
+def flow_by_box(edges, lat, lon, ends):
+    """
+    Mean direction in which the swell travels, per box of the map, weighted by q.
+
+    `ends` = "source" takes the edges that leave the nodes of a box and their
+    direction at the start. "target" takes the edges that arrive and their
+    direction at the end. Boxes with fewer than half of their nodes are left
+    out. Returns the centre of every box and the mean arrow.
+    """
+    s, t = edges.source.to_numpy(), edges.target.to_numpy()
+    if ends == "source":
+        at, bearing = s, bearing_deg(lat[s], lon[s], lat[t], lon[t])
+    else:                                                       # away from the source, seen at the target
+        at, bearing = t, bearing_deg(lat[t], lon[t], lat[s], lon[s]) + 180
+    row, col = ((lat + 61) // BOX_DEG).astype(int), ((lon - 119) // BOX_DEG).astype(int)
+    box, n_boxes = row * 100 + col, 100 * (row.max() + 1)
+    east, north = M.mean_direction(bearing, edges.q.to_numpy(), box[at], n_boxes)
+    linked = np.bincount(box[np.unique(at)], minlength=n_boxes)
+    k = np.flatnonzero(linked >= (BOX_DEG / 2) ** 2 / 2)
+    return 119 + (k % 100 + 0.5) * BOX_DEG, -61 + (k // 100 + 0.5) * BOX_DEG, east[k], north[k]
+
+
+def draw_pairs(masks, table, name, panels, unit, arrows=(None, None)):
+    """Two maps side by side: a measure of the sources and the same measure of the sinks, with optional arrows."""
     with F.report_style():
         fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.15))
-        for ax, (column, title) in zip(axes, panels):
+        for ax, (column, title), flow in zip(axes, panels, arrows):
             mesh = F.report_map(ax, masks, table[column], title, missing=F.NO_LINKS, cmap=F.AMOUNT, vmin=0,
                                 vmax=np.nanpercentile(table[column], 99))
+            if flow is not None:
+                F.flow_arrows(ax, *flow)
             F.colour_bar(fig, mesh, ax, unit, extend="max", aspect=25)
         F.save_report_figure(fig, name)
 
@@ -275,7 +300,8 @@ def main():
 
     # ---- figure: sources and sinks ---------------------------------------------------------------
     draw_pairs(masks, main_table, "08_sources_sinks", (("out_strength", F.lettered("a", "Out-strength")),
-                                                       ("in_strength", F.lettered("b", "In-strength"))), "sum of q")
+                                                       ("in_strength", F.lettered("b", "In-strength"))), "sum of q",
+               [flow_by_box(edges, lat, lon, ends) for ends in ("source", "target")])
     draw_pairs(masks, main_table, "08_pagerank", (("pagerank_source", F.lettered("a", "PageRank on the reversed network")),
                                                   ("pagerank_sink", F.lettered("b", "PageRank"))),
                "multiple of the equal share")

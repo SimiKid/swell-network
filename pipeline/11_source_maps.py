@@ -53,6 +53,9 @@ from src.network import group_speed_km_day, load_network  # noqa: E402
 COMMUNITY_FILE = RESULTS / "10_node_communities.csv"
 BASINS = {1: "western North Pacific", 2: "south-east Pacific", 3: "north-east Pacific",
           4: "central South Pacific", 5: "Tasman Sea and Indian Ocean sector"}
+# Distances of the two circles around each coast in km, and the direction from the coast in which they are labelled.
+CIRCLES_KM = {"Hawaii (north shore)": (2000, 4000, 245), "California": (2000, 4000, 222),
+              "central Chile": (2000, 4000, 318), "eastern Australia": (1000, 2000, 72)}
 DISTANCE_LIMITS = (1000, 3000, 5000)        # km, classes of the distance table
 DAY_LIMITS = (1, 2, 4)                      # days, classes of the travel-time table
 
@@ -73,6 +76,8 @@ def draw_source_maps(masks, lat, lon, coast_data):
                 F.report_map(ax, masks, values, window=F.COAST_WINDOWS[name], lon_step=2 * step, lat_step=step,
                              cmap=cmap, vmin=0, vmax=vmax)
                 F.hatch_nodes(ax, masks, fails)
+                for km in CIRCLES_KM[name][:2]:
+                    F.distance_circle(ax, lon[k], lat[k], km, CIRCLES_KM[name][2])
                 F.mark_coast(ax, lon[k], lat[k])
             row[0].set_title(f"{name}, {len(mine)} sources")
             row[1].tick_params(labelleft=False)

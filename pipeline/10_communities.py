@@ -59,6 +59,7 @@ from src.network import load_network  # noqa: E402
 RESOLUTIONS = (0.5, 2.0)        # other resolutions than src.communities.RESOLUTION
 N_NULL = 5                      # random networks per null model
 MIN_NODES = 20                  # communities below this size are listed together as small
+ARROW_SHARE = 0.10              # the map shows the flows from basin to basin above this share
 COLOURS = (F.BLUE, F.ORANGE, F.GREEN, F.VERMILION, F.PINK, F.SKY, F.YELLOW, "#8c564b", "#5b4b9a", "#7f7f7f")
 
 
@@ -81,14 +82,30 @@ def community_map(ax, masks, labels_full, title):
                     norm=BoundaryNorm(np.arange(len(COLOURS) + 1) - 0.5, len(COLOURS)))
 
 
-def draw_basins(masks, labels_full, centres):
-    """Map of the reported division. `centres` holds the position of the number of each large basin."""
+def draw_basins(masks, labels_full, centres, shares):
+    """
+    Map of the reported division.
+
+    `centres` holds the position of the number of each large basin. `shares`
+    is the matrix of `flow_between` divided by its row sums: the share of the
+    link measure sent out by a basin (row) that ends in another (column).
+    Shares above ARROW_SHARE are drawn as arrows, wider for a larger share.
+    """
     with F.report_style():
         fig, ax = plt.subplots(figsize=(4.1, 2.8))
         shown = np.where(labels_full >= 0, np.minimum(labels_full, len(COLOURS) - 1), np.nan)
         F.report_map(ax, masks, shown, missing=F.NO_LINKS, cmap=ListedColormap(COLOURS), vmin=-0.5,
                      vmax=len(COLOURS) - 0.5)
         F.outline(ax, masks, shown, colour="white", width=1.2)
+        for a, b in zip(*np.nonzero(shares > ARROW_SHARE)):
+            if a != b:
+                start, end = np.array(centres[a + 1]), np.array(centres[b + 1])
+                ax.annotate("", end, xytext=start, zorder=3,
+                            arrowprops={"arrowstyle": "simple,tail_width=0.35,head_width=1,head_length=0.9",
+                                        "mutation_scale": 60 * shares[a, b], "fc": "white", "ec": F.INK, "lw": 0.5,
+                                        "shrinkA": 11, "shrinkB": 11})
+                ax.text(*(start + 0.45 * (end - start)), f"{100 * shares[a, b]:.0f}%", ha="center", va="center",
+                        fontsize=7, zorder=4, bbox={"boxstyle": "round,pad=0.18", "fc": "white", "ec": F.INK, "lw": 0.4})
         for number, (x, y) in centres.items():
             ax.text(x, y, str(number), ha="center", va="center", fontsize=9, fontweight="bold",
                     bbox={"boxstyle": "circle,pad=0.3", "fc": "white", "ec": "none"}, zorder=4)
@@ -257,7 +274,8 @@ def main():
     # ---- figures ---------------------------------------------------------------------------------
     centres = {c + 1: (M.weighted_mean(lon[labels == c], area[labels == c]),
                        M.weighted_mean(lat[labels == c], area[labels == c])) for c in large}
-    draw_basins(masks, full["network, link measure q (reported)"], centres)
+    inside_share = np.where(np.isin(np.arange(n_comm), large), flow, 0) / flow.sum(1, keepdims=True)
+    draw_basins(masks, full["network, link measure q (reported)"], centres, inside_share)
 
     fig, axes = plt.subplots(2, 2, figsize=(14, 9.4))
     for ax, name in zip(axes.ravel(), ("strict network", "relative weights", f"resolution {RESOLUTIONS[0]:g}",

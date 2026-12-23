@@ -89,6 +89,7 @@ def draw_enso_maps(masks, lat, lon, panels):
             limit = float(np.nanquantile(np.abs(values), 0.98))
             mesh = F.report_map(ax, masks, values, title, missing=F.NO_LINKS, cmap=F.DIFFERENCE, vmin=-limit,
                                 vmax=limit)
+            F.parallel(ax)
             ax.scatter(lon[changed], lat[changed], s=1.2, c=F.INK, linewidths=0)
             F.colour_bar(fig, mesh, ax, "difference of the sum of q", extend="both", aspect=25)
         F.save_report_figure(fig, "15_enso_maps")

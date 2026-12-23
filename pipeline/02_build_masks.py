@@ -28,6 +28,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.colors import ListedColormap
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -36,6 +37,7 @@ from src.era5 import PROCESSED, RESULTS  # noqa: E402
 from src.masks import (CATEGORIES, INDIAN_SECTOR, ISOLATED, LAND, MARGINAL_SEA, MASK_FILE, NODE,  # noqa: E402
                        NODES_FILE, NON_PACIFIC, OPEN_PACIFIC, REGIONS, SEA_ICE, build_masks, node_table,
                        same_nodes)
+from src.sources import COASTS  # noqa: E402
 
 # One colour per class of the map: the nodes by region, then the masked cells.
 MAP_CLASSES = (
@@ -47,6 +49,9 @@ MAP_CLASSES = (
     ("isolated", F.YELLOW),
     ("land", F.LAND),
 )
+BUOY_FILES = ("03_buoy_stations.csv", "14b_south_buoys.csv")    # positions of the buoys, written by steps 03 and 14b
+COAST_LABELS = {"Hawaii (north shore)": ("Hawaii", 0, 7), "California": ("California", 15, 4),
+                "central Chile": ("central Chile", -15, 0), "eastern Australia": ("eastern\nAustralia", 14, 0)}
 
 
 def latitude_span(lats, hemisphere):
@@ -56,8 +61,20 @@ def latitude_span(lats, hemisphere):
     return f"between {lats.min():.0f} and {lats.max():.0f} {hemisphere}"
 
 
+def buoy_positions():
+    """Latitude and longitude (degrees east) of all buoys of the validation, from the committed tables of their steps."""
+    tables = [pd.read_csv(RESULTS / name) for name in BUOY_FILES if (RESULTS / name).exists()]
+    lat = [t.lat if "lat" in t else t.latitude for t in tables]
+    lon = [t.lon if "lon" in t else t.longitude for t in tables]
+    return np.concatenate([*lat, []]), np.concatenate([*lon, []]) % 360
+
+
 def draw_masks(masks):
-    """Map of the grid cells: nodes by region, and the cells that are not nodes by the reason."""
+    """
+    Map of the grid cells: nodes by region, and the cells that are not nodes by the reason.
+
+    The map also shows where the buoys and the four coasts of the source maps lie.
+    """
     category, region = masks.category.values, masks.region.values
     # one class per cell: nodes by region, then the masked categories
     cls = np.full(category.shape, 6, np.int8)
@@ -71,8 +88,19 @@ def draw_masks(masks):
         F.report_map(ax, masks)
         ax.pcolormesh(masks.longitude, masks.latitude, np.ma.masked_equal(cls, 6), cmap=ListedColormap(colours),
                       vmin=-0.5, vmax=len(colours) - 0.5, shading="nearest", zorder=1)
+        F.parallel(ax, color="white")
+        buoy_lat, buoy_lon = buoy_positions()
+        buoys = ax.scatter(buoy_lon, buoy_lat, s=9, color=F.YELLOW, edgecolors=F.INK, linewidths=0.4, zorder=4,
+                           label=f"buoy ({len(buoy_lat)})")
+        for name, lat, lon in COASTS:
+            text, right, up = COAST_LABELS[name]
+            F.mark_coast(ax, lon, lat, size=8)
+            ax.text(lon + right, lat + up, text, ha="center", va="center", fontsize=6.5, color="white", zorder=4,
+                    path_effects=F.halo(1.2, F.INK))
+        star = Line2D([], [], marker="*", color=F.STAR, markersize=7, markeredgecolor="white", markeredgewidth=0.5,
+                      linestyle="none", label="coast of the source maps")
         handles = [Patch(color=c, label=f"{name} ({int((cls == k).sum()):,})")
-                   for k, (name, c) in enumerate(MAP_CLASSES) if (cls == k).any()]
+                   for k, (name, c) in enumerate(MAP_CLASSES) if (cls == k).any()] + [buoys, star]
         ax.legend(handles=handles, loc="center left", bbox_to_anchor=(1.01, 0.5), handlelength=1, handleheight=1,
                   labelspacing=0.7)
         F.save_report_figure(fig, "02_masks")

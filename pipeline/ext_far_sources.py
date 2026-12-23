@@ -69,6 +69,8 @@ def draw_sources(masks, panels, file_name, window=None):
             for ax, values in zip(column, (by_height, by_period)):
                 mesh = F.report_map(ax, masks, values, f"{int(np.isfinite(values).sum())} sources", window=window,
                                     lon_step=60, cmap=F.TIME, vmin=0, vmax=COLOUR_DAYS)
+                F.parallel(ax)
+                F.distance_circle(ax, coast_lon, coast_lat, FAR_KM)
                 F.mark_coast(ax, coast_lon, coast_lat, size=8)
             column[0].set_title(f"{name}\n{column[0].get_title(loc='left')}")
             column[0].tick_params(labelbottom=False)

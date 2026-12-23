@@ -5,17 +5,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.path import Path
 
 from src import figures as F
-from src.maps import rounded_land
-from src.masks import LAND, NODE
 from src.sources import COASTS
 from tests.test_maps import small_masks
-
-
-def with_land(masks):
-    """The small grid with the category of its cells: the cell that is not a node is land."""
-    return masks.assign(category=masks.node.where(masks.node == 0, NODE).where(masks.node == 1, LAND))
 
 
 def test_degree_labels():
@@ -32,7 +26,7 @@ def test_report_map_shows_the_window_and_leaves_the_style_outside_alone():
     size = plt.rcParams["font.size"]
     with F.report_style():
         fig, ax = plt.subplots()
-        F.report_map(ax, with_land(small_masks()), [1.0, 2.0, float("nan"), 3.0, 4.0], "title", window=(100, 103, -1, 3))
+        F.report_map(ax, small_masks(), [1.0, 2.0, float("nan"), 3.0, 4.0], "title", window=(100, 103, -1, 3))
         fig.canvas.draw()
         assert ax.get_xlim() == (100, 103) and ax.get_title("left") == "title"
         plt.close(fig)
@@ -72,8 +66,23 @@ def test_outline_leaves_out_the_borders_to_cells_that_are_not_nodes():
     plt.close(fig)
 
 
-def test_the_rounded_land_covers_the_land_cells():
-    x, y, land = rounded_land(with_land(small_masks()))
-    inside = land[np.ix_((y > -1) & (y < 3), (x > 99) & (x < 105))] > 0.5     # the 2 x 3 cells, y runs south
-    assert inside.shape == (12, 18)
-    assert inside[7:, 13:].all() and not inside[:6].any() and not inside[:, :12].any()
+def on_land(lat, lon):
+    return any(Path(ring).contains_point((lon, lat)) for ring in F.land_outlines())
+
+
+def test_the_coastlines_lie_where_they_should():
+    for lat, lon in ((-25, 135), (36, 138), (40, 250), (19.6, 204.5), (-44, 170), (-40, 290)):
+        assert on_land(lat, lon)                    # Australia, Japan, North America, Hawaii, New Zealand, South America
+    for _, lat, lon in COASTS:
+        assert not on_land(lat, lon)
+    assert not on_land(0, 220)
+
+
+def test_a_distance_circle_keeps_the_limits_of_the_map():
+    fig, ax = plt.subplots()
+    ax.set_xlim(150, 250)
+    ax.set_ylim(0, 60)
+    F.distance_circle(ax, 202, 22, 4000, 180)
+    assert ax.get_xlim() == (150, 250) and ax.get_ylim() == (0, 60)
+    assert ax.texts[0].get_text() == "4,000 km" and abs(ax.texts[0].get_position()[1] - (22 - 35.97)) < 0.01
+    plt.close(fig)

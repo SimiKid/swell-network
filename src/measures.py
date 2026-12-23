@@ -221,6 +221,24 @@ def weighted_mean(values, weights):
     return float((v[ok] * w[ok]).sum() / w[ok].sum()) if ok.any() else np.nan
 
 
+def mean_direction(bearing, weights, groups, n_groups):
+    """
+    Mean direction per group of edges, as an arrow with a part to the east and a part to the north.
+
+    Directions cannot be averaged as numbers, because 350 and 10 degrees lie
+    close together. Each edge is therefore an arrow of length 1, and the
+    arrows of a group are averaged with their weights. The mean arrow has the
+    length 1 when all edges of the group point the same way and a length near
+    0 when they point everywhere. A group without edges gets NaN.
+    """
+    b, w = np.radians(np.asarray(bearing, float)), np.asarray(weights, float)
+    total = np.bincount(groups, weights=w, minlength=n_groups)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        east = np.bincount(groups, weights=w * np.sin(b), minlength=n_groups) / total
+        north = np.bincount(groups, weights=w * np.cos(b), minlength=n_groups) / total
+    return east, north
+
+
 def weighted_quantile(values, weights, share):
     """
     Quantile of the values with a weight per value, ignoring missing values.
