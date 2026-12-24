@@ -41,7 +41,7 @@ from src.sources import COASTS  # noqa: E402
 
 # One colour per class of the map: the nodes by region, then the masked cells.
 MAP_CLASSES = (
-    ("node, open Pacific", "#2a68a8"),
+    ("node, open Pacific", F.MAP_GROUPS[0]),
     ("node, marginal sea", F.MAP_GROUPS[2]),
     ("node, Indian Ocean sector", F.MAP_GROUPS[1]),
     ("sea ice", F.ICE),
@@ -85,7 +85,9 @@ def draw_masks(masks):
     colours = [c for _, c in MAP_CLASSES]
     with F.report_style():
         fig, ax = plt.subplots(figsize=(5.8, 2.8))
-        F.report_map(ax, masks, np.where(cls == 6, np.nan, cls), colours=colours, cells=True)
+        shown = np.where(cls == 6, np.nan, cls)
+        F.report_map(ax, masks, shown, colours=colours)
+        F.outline(ax, masks, shown)
         buoy_lat, buoy_lon = buoy_positions()
         buoys = ax.scatter(buoy_lon, buoy_lat, s=9, color=F.YELLOW, edgecolors=F.INK, linewidths=0.5, zorder=4,
                            label=f"buoy ({len(buoy_lat)})")

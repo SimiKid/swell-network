@@ -71,7 +71,7 @@ def grid_mesh(masks):
     return sea_mesh(len(lat), len(lon), float(lon[0]) - step / 2, float(lat[0]) + step / 2, step)
 
 
-def draw_sea(ax, masks, colours, height, scaled, by_cell=False):
+def draw_sea(ax, masks, colours, height, scaled):
     """
     Draw the cells of the grid as triangles.
 
@@ -79,8 +79,7 @@ def draw_sea(ax, masks, colours, height, scaled, by_cell=False):
     the height of every cell for the relief, for example the number of its
     colour step. The relief only makes the triangles brighter or darker.
     `scaled` is true for the cells whose colour is read on a scale. They get
-    less grain than the others. With `by_cell` both triangles of a cell get
-    the same grain, so that the cells can be told apart.
+    less grain than the others.
     """
     corners, triangles, grain = grid_mesh(masks)
     padded = np.pad(np.asarray(height, float), 1, mode="edge")
@@ -88,8 +87,6 @@ def draw_sea(ax, masks, colours, height, scaled, by_cell=False):
     surface = np.concatenate([corners, 1.2 * around[..., None]], axis=-1).reshape(-1, 3)[triangles]
     normal = np.cross(surface[:, 1] - surface[:, 0], surface[:, 2] - surface[:, 0])
     normal *= np.sign(normal[:, 2:]) / np.linalg.norm(normal, axis=1, keepdims=True)
-    if by_cell:
-        grain = np.repeat(grain[::2], 2)
     grain = grain * np.repeat(np.where(scaled, GRAIN, OPEN_GRAIN).ravel(), 2)
     light = np.clip(0.2 * (normal @ LIGHT - LIGHT[2]), -RELIEF, RELIEF)
     shaded = np.clip(np.repeat(np.reshape(colours, (-1, 3)), 2, axis=0) * (1 + light + grain)[:, None], 0, 1)

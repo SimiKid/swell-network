@@ -162,7 +162,7 @@ def even_steps(largest, n=7):
 
 
 def report_map(ax, masks, values=None, title="", window=None, missing=SEA, lon_step=40, lat_step=30, scale=None,
-               levels=None, extend="neither", colours=None, cells=False):
+               levels=None, extend="neither", colours=None):
     """
     Draw one value per node in the style of the report and return the colour scale for `colour_bar`.
 
@@ -176,9 +176,8 @@ def report_map(ax, masks, values=None, title="", window=None, missing=SEA, lon_s
     `window` = (west, east, south, north) shows a part of the ocean. `missing`
     is the colour of the nodes without a value: the colour of the sea for maps
     of sources, where most of the ocean is empty, or `NO_LINKS` for nodes
-    without links. `cells` draws the borders of the cells. Longitudes run in
-    degrees east, as in the text of the report. The equator is drawn when the
-    map shows both sides of it.
+    without links. Longitudes run in degrees east, as in the text of the
+    report. The equator is drawn when the map shows both sides of it.
     """
     grid = np.full(masks.node.shape, np.nan)
     if values is not None:
@@ -195,11 +194,7 @@ def report_map(ax, masks, values=None, title="", window=None, missing=SEA, lon_s
     palette = np.array([to_rgb(c) for c in ([SEA] if colours is None else colours)])
     background = np.where((masks.node.values == 1)[..., None], to_rgb(missing), to_rgb(NOT_NODES))
     filled = np.where(np.isfinite(grid)[..., None], palette[step], background)
-    lowpoly.draw_sea(ax, masks, filled, height, np.isfinite(grid) & (levels is not None), by_cell=cells)
-    if cells:
-        lines = lowpoly.cell_borders(masks, np.arange(grid.size).reshape(grid.shape))
-        ax.add_collection(LineCollection(lines, colors=lowpoly.SHADOW, linewidths=0.25, alpha=0.55, zorder=1.2),
-                          autolim=False)
+    lowpoly.draw_sea(ax, masks, filled, height, np.isfinite(grid) & (levels is not None))
 
     lon, lat = masks.longitude.values, masks.latitude.values
     west, east, south, north = window or (lon.min() - 1, lon.max() + 1, lat.min() - 1, lat.max() + 1)
@@ -219,8 +214,13 @@ def report_map(ax, masks, values=None, title="", window=None, missing=SEA, lon_s
 
 
 def outline(ax, masks, groups, colour=ICE, width=0.9):
-    """Draw a line along the borders between nodes of different groups. `groups` holds one number per node."""
-    lines = lowpoly.cell_borders(masks, node_grid(masks, np.asarray(groups, float)))
+    """
+    Draw a line along the borders between cells of different groups.
+
+    `groups` holds one number per node, or a grid of rows x columns with a number for any cell.
+    """
+    groups = np.asarray(groups, float)
+    lines = lowpoly.cell_borders(masks, groups if groups.ndim == 2 else node_grid(masks, groups))
     ax.add_collection(LineCollection(lines, colors=colour, linewidths=width, capstyle="round", zorder=1.5),
                       autolim=False)
 
