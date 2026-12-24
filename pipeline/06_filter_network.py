@@ -133,7 +133,7 @@ def draw_filter_steps(lag_days, dist, final, event_peak):
         bins = []
         for ax, mask, title in ((axes[0], np.ones(len(dist), bool), F.lettered("a", f"Significant links ({len(dist):,})")),
                                 (axes[1], final, F.lettered("b", f"Edges of the network ({int(final.sum()):,})"))):
-            bins.append(ax.hexbin(lag_days[mask], dist[mask], gridsize=(56, 40), bins="log", cmap=F.AMOUNT,
+            bins.append(ax.hexbin(lag_days[mask], dist[mask], gridsize=(56, 40), bins="log", cmap="viridis",
                                   mincnt=1, extent=(0, 14.5, 0, ymax), linewidths=0.1, zorder=1))
             for period, style in ((W.MIN_PERIOD_S, (0, (4, 3))), (event_peak, "-"), (W.MAX_PERIOD_S, (0, (4, 3)))):
                 v = W.group_speed_km_day(period)

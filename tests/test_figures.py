@@ -97,3 +97,14 @@ def test_the_key_of_a_map_explains_every_sign():
         assert [text.get_text() for text in fig.legends[0].get_texts()] == ["coast", "fails", "limit", "no links"]
         fig.canvas.draw()
         plt.close(fig)
+
+
+def test_a_colour_bar_works_with_steps_and_with_a_smooth_scale():
+    with F.report_style():
+        fig, ax = plt.subplots()
+        points = ax.scatter([0, 1], [0, 1], c=[0, 4000], cmap="viridis")
+        F.colour_bar(fig, points, ax, "distance (km)", format="{x:,.0f}")
+        steps = F.report_map(ax, small_masks(), np.array([0.5, 1.5, np.nan, 2.5, 3.5]), scale=F.AMOUNT, levels=(0, 1, 2, 3, 4))
+        assert F.colour_bar(fig, steps, ax, "q").get_ticks().tolist() == [0, 1, 2, 3, 4]
+        fig.canvas.draw()
+        plt.close(fig)

@@ -105,7 +105,7 @@ def draw_buoy_edges(edge_table):
         for sel, marker, label in ((strict, "o", "edge in the strict network"),
                                    (~strict, "X", "fails the period check")):
             points = ax.scatter(edge_table.edge_lag_h[sel] / days, edge_table.buoy_lag_h[sel] / days,
-                                c=edge_table.distance_km[sel], cmap=F.AMOUNT, vmin=0,
+                                c=edge_table.distance_km[sel], cmap="viridis", vmin=0,
                                 vmax=edge_table.distance_km.max(), marker=marker, s=34, edgecolors=F.INK,
                                 linewidths=0.4, label=label, zorder=3)
         ax.set_xlim(0, top)

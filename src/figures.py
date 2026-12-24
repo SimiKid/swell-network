@@ -304,9 +304,11 @@ def map_key(fig, *signs, ncol=None):
 
 
 def colour_bar(fig, mappable, ax, label, **kwargs):
-    """A slim colour bar with one number at every border between two colours."""
-    options = {"aspect": 28, "pad": 0.02, "ticks": mappable.norm.boundaries, "format": "{x:g}", **kwargs}
-    bar = fig.colorbar(mappable, ax=ax, label=label, spacing="uniform", **options)
+    """A slim colour bar. A scale with steps gets one number at every border between two colours."""
+    options = {"aspect": 30, "pad": 0.02}
+    if isinstance(mappable.norm, BoundaryNorm):
+        options.update(aspect=28, ticks=mappable.norm.boundaries, format="{x:g}", spacing="uniform")
+    bar = fig.colorbar(mappable, ax=ax, label=label, **{**options, **kwargs})
     bar.outline.set_visible(False)
     bar.ax.tick_params(length=0, which="both")
     return bar

@@ -59,15 +59,15 @@ SUMMER = (5, 6, 7, 8, 9)    # months of the southern winter, when the Southern O
 FAR_SOURCES_FILE = PROCESSED / "far_sources.csv"
 
 
-def draw_sources(masks, panels, file_name, window=None):
+def draw_sources(masks, panels, file_name):
     """Travel times of the sources of every target: by swell height above, by wave period below."""
     with F.report_style():
         fig, axes = plt.subplots(2, len(panels), figsize=(max(F.TEXT_WIDTH * len(panels) / 4, 2.4), 3.6),
                                  squeeze=False)
         for column, (name, by_height, by_period, coast_lon, coast_lat) in zip(axes.T, panels):
             for ax, values in zip(column, (by_height, by_period)):
-                mesh = F.report_map(ax, masks, values, f"{int(np.isfinite(values).sum())} sources", window=window,
-                                    lon_step=60, scale=F.TIME, levels=F.DAY_STEPS, extend="max")
+                mesh = F.report_map(ax, masks, values, f"{int(np.isfinite(values).sum())} sources", lon_step=60,
+                                    scale=F.TIME, levels=F.DAY_STEPS, extend="max")
                 F.distance_circle(ax, coast_lon, coast_lat, FAR_KM)
                 F.mark_coast(ax, coast_lon, coast_lat, size=4.5)
             column[0].set_title(f"{name}\n{column[0].get_title(loc='left')}")
@@ -292,8 +292,7 @@ def main():
         by_period[tested[kept[:, k]]] = lag[kept[:, k], k] / L.STEPS_PER_DAY
         panels.append((name, by_height, by_period, lon[target[k]], lat[target[k]]))
     # eastern Australia has few sources, and the report shows it in the table only
-    draw_sources(masks, [panel for panel in panels if panel[0] != "eastern Australia"], "ext_far_sources",
-                 window=(129, 291, -61, 61))
+    draw_sources(masks, [panel for panel in panels if panel[0] != "eastern Australia"], "ext_far_sources")
     draw_sources(masks, [panel for panel in panels if panel[0] == "eastern Australia"], "ext_far_sources_australia")
     print(f"Written: {FAR_SOURCES_FILE}, results/ext_far_sources.md, results/ext_far_sources.png")
 
