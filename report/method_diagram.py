@@ -82,7 +82,7 @@ def main():
                      lon_step=20, lat_step=20)
         ax.set_anchor("N")
         ax.annotate("", (lon[j], lat[j]), xytext=(lon[i], lat[i]),
-                    arrowprops={"arrowstyle": "-|>", "color": F.CREAM, "lw": 1.1, "shrinkA": 4, "shrinkB": 5})
+                    arrowprops={"arrowstyle": "-|>", "color": F.ICE, "lw": 1.1, "shrinkA": 4, "shrinkB": 5})
         ax.plot(lon[i], lat[i], "o", color=F.BLUE, ms=6.5, mec="white", mew=0.7, zorder=5)
         ax.plot(lon[j], lat[j], "o", color=F.TARGET, ms=6.5, mec="white", mew=0.7, zorder=5)
         F.name_place(ax, lon[i], lat[i] + 4.5, "source", fontsize=7)

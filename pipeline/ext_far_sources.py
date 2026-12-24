@@ -54,7 +54,6 @@ from src.masks import load_masks, node_table  # noqa: E402
 TARGETS = (("Hawaii, north side", 22.0, 202.0), ("Hawaii, south side", 18.0, 202.0),
            ("California", 36.0, 236.0), ("central Chile", -34.0, 286.0), ("eastern Australia", -34.0, 152.0))
 FAR_KM = 5000.0         # a source counts as far from this distance on
-DAY_STEPS = (0, 1, 2, 3, 4, 6, 8, 10)     # borders of the colours of the maps; 99% of the travel times lie below 10
 SUMMER = (5, 6, 7, 8, 9)    # months of the southern winter, when the Southern Ocean sends the most swell north
 
 FAR_SOURCES_FILE = PROCESSED / "far_sources.csv"
@@ -63,13 +62,12 @@ FAR_SOURCES_FILE = PROCESSED / "far_sources.csv"
 def draw_sources(masks, panels, file_name, window=None):
     """Travel times of the sources of every target: by swell height above, by wave period below."""
     with F.report_style():
-        fig, axes = plt.subplots(2, len(panels), figsize=(max(F.TEXT_WIDTH * len(panels) / 4, 2.4), 3.3),
+        fig, axes = plt.subplots(2, len(panels), figsize=(max(F.TEXT_WIDTH * len(panels) / 4, 2.4), 3.6),
                                  squeeze=False)
         for column, (name, by_height, by_period, coast_lon, coast_lat) in zip(axes.T, panels):
             for ax, values in zip(column, (by_height, by_period)):
                 mesh = F.report_map(ax, masks, values, f"{int(np.isfinite(values).sum())} sources", window=window,
-                                    lon_step=60, scale=F.TIME, levels=DAY_STEPS, extend="max")
-                F.parallel(ax)
+                                    lon_step=60, scale=F.TIME, levels=F.DAY_STEPS, extend="max")
                 F.distance_circle(ax, coast_lon, coast_lat, FAR_KM)
                 F.mark_coast(ax, coast_lon, coast_lat, size=4.5)
             column[0].set_title(f"{name}\n{column[0].get_title(loc='left')}")
@@ -79,6 +77,7 @@ def draw_sources(masks, panels, file_name, window=None):
         axes[0, 0].set_ylabel("by swell height")
         axes[1, 0].set_ylabel("by wave period")
         F.colour_bar(fig, mesh, axes, "travel time (days)", location="bottom", shrink=0.45)
+        F.map_key(fig, ("coast", "target"), ("dashed", f"{FAR_KM:,.0f} km from the target"))
         F.save_report_figure(fig, file_name)
 
 

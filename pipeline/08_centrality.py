@@ -29,7 +29,8 @@ Usage, from the repository root:
 Writes:
   results/08_centrality_summary.md    where the top nodes lie, the top nodes, agreement between the measures
   results/08_node_centrality.csv      one row per node with every measure in both networks
-  results/08_sources_sinks.png        maps of the sources and sinks by strength and by PageRank
+  results/08_sources_sinks.png        a sample of the edges, and maps of the sources and sinks by strength
+  results/08_pagerank.png             maps of the sources and sinks by PageRank
   results/08_betweenness.png          map of the betweenness
   results/08_relative_strength.png    maps of the strength with relative weights
 
@@ -53,12 +54,13 @@ from src.era5 import RESULTS  # noqa: E402
 from src.links import BAND_LIMIT_DEG, latitude_band  # noqa: E402
 from src.maps import draw_map, neighbour_mean, position  # noqa: E402
 from src.masks import INDIAN_SECTOR, MARGINAL_SEA, load_masks  # noqa: E402
-from src.network import bearing_deg, load_network  # noqa: E402
+from src.network import load_network  # noqa: E402
 
 TOP_SHARE = 0.05        # the summary describes the top 5% of the nodes of every measure
 TOP_LISTED = 5          # and lists this many single nodes
 WEST_EDGE_LON = 124.0   # nodes at or west of this longitude lie within three cells of the western box edge
-BOX_DEG = 15            # size of the boxes in which the map averages the directions of the edges
+N_SHOWN = 700           # edges drawn on the map, picked at random with the seed
+SEED = 7
 BAND_NAMES = (f"north of {BAND_LIMIT_DEG:g} N", f"{BAND_LIMIT_DEG:g} S to {BAND_LIMIT_DEG:g} N",
               f"south of {BAND_LIMIT_DEG:g} S")
 
@@ -108,40 +110,42 @@ def centralities(edges, nodes):
     return table
 
 
-def flow_by_box(edges, lat, lon, ends):
+def draw_sources_sinks(masks, table, edges, lat, lon):
     """
-    Mean direction in which the swell travels, per box of the map, weighted by q.
+    A random sample of the edges, next to the out-strength (sources) and the in-strength (sinks) of the nodes.
 
-    `ends` = "source" takes the edges that leave the nodes of a box and their
-    direction at the start. "target" takes the edges that arrive and their
-    direction at the end. Boxes with fewer than half of their nodes are left
-    out. Returns the centre of every box and the mean arrow.
+    The network has too many edges to draw them all. Every edge has the same
+    chance to be drawn, so the sample shows the directions of the whole
+    network.
     """
-    s, t = edges.source.to_numpy(), edges.target.to_numpy()
-    if ends == "source":
-        at, bearing = s, bearing_deg(lat[s], lon[s], lat[t], lon[t])
-    else:                                                       # away from the source, seen at the target
-        at, bearing = t, bearing_deg(lat[t], lon[t], lat[s], lon[s]) + 180
-    row, col = ((lat + 61) // BOX_DEG).astype(int), ((lon - 119) // BOX_DEG).astype(int)
-    box, n_boxes = row * 100 + col, 100 * (row.max() + 1)
-    east, north = M.mean_direction(bearing, edges.q.to_numpy(), box[at], n_boxes)
-    linked = np.bincount(box[np.unique(at)], minlength=n_boxes)
-    k = np.flatnonzero(linked >= (BOX_DEG / 2) ** 2 / 2)
-    return 119 + (k % 100 + 0.5) * BOX_DEG, -61 + (k // 100 + 0.5) * BOX_DEG, east[k], north[k]
-
-
-def draw_pairs(masks, table, name, panels, unit, arrows=(None, None)):
-    """Two maps side by side: a measure of the sources and the same measure of the sinks, with optional arrows."""
-    levels = F.even_steps(min(np.nanpercentile(table[column], 99) for column, _ in panels))     # one scale for both
+    shown = edges.iloc[np.random.default_rng(SEED).choice(len(edges), N_SHOWN, replace=False)]
+    columns = ("out_strength", "in_strength")
+    levels = F.even_steps(min(np.nanpercentile(table[c], 99) for c in columns))         # one scale for both
     with F.report_style():
-        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.15))
-        for ax, (column, title), flow in zip(axes, panels, arrows):
-            mesh = F.report_map(ax, masks, table[column], title, missing=F.NO_LINKS, scale=F.AMOUNT,
-                                levels=levels, extend="max")
-            if flow is not None:
-                F.flow_arrows(ax, *flow)
-            F.colour_bar(fig, mesh, ax, unit)
-        F.save_report_figure(fig, name)
+        fig, axes = plt.subplot_mosaic([["edges", columns[0]], ["edges", columns[1]]], width_ratios=(2.1, 1),
+                                       figsize=(F.TEXT_WIDTH, 2.95))
+        F.report_map(axes["edges"], masks, title=F.lettered("a", f"Edges, {N_SHOWN} of {len(edges):,}"))
+        F.edge_curves(axes["edges"], lat, lon, shown.source.to_numpy(), shown.target.to_numpy())
+        for column, title in zip(columns, (F.lettered("b", "Out-strength"), F.lettered("c", "In-strength"))):
+            scale = F.report_map(axes[column], masks, table[column], title, missing=F.NO_LINKS, lon_step=60,
+                                 scale=F.AMOUNT, levels=levels, extend="max")
+        axes[columns[0]].tick_params(labelbottom=False)
+        F.colour_bar(fig, scale, [axes[c] for c in columns], "sum of q")
+        F.map_key(fig, (F.FLOW, "towards the equator"), (F.AWAY, "away from it or along a latitude"),
+                  (F.NO_LINKS, "no links"))
+        F.save_report_figure(fig, "08_sources_sinks")
+
+
+def draw_pagerank(masks, table):
+    """PageRank on the reversed network (sources) and on the network (sinks)."""
+    with F.report_style():
+        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.3))
+        for ax, column, title in ((axes[0], "pagerank_source", F.lettered("a", "PageRank on the reversed network")),
+                                  (axes[1], "pagerank_sink", F.lettered("b", "PageRank"))):
+            scale = F.report_map(ax, masks, table[column], title, missing=F.NO_LINKS, scale=F.AMOUNT,
+                                 levels=(0, 1, 2, 3, 4, 6, 8, 10), extend="max")
+            F.colour_bar(fig, scale, ax, "multiple of the equal share")
+        F.save_report_figure(fig, "08_pagerank")
 
 
 def main():
@@ -300,12 +304,8 @@ def main():
     out.to_csv(RESULTS / "08_node_centrality.csv", index=False, float_format="%.6g")
 
     # ---- figure: sources and sinks ---------------------------------------------------------------
-    draw_pairs(masks, main_table, "08_sources_sinks", (("out_strength", F.lettered("a", "Out-strength")),
-                                                       ("in_strength", F.lettered("b", "In-strength"))), "sum of q",
-               [flow_by_box(edges, lat, lon, ends) for ends in ("source", "target")])
-    draw_pairs(masks, main_table, "08_pagerank", (("pagerank_source", F.lettered("a", "PageRank on the reversed network")),
-                                                  ("pagerank_sink", F.lettered("b", "PageRank"))),
-               "multiple of the equal share")
+    draw_sources_sinks(masks, main_table, edges, lat, lon)
+    draw_pagerank(masks, main_table)
 
     # ---- figure: betweenness ---------------------------------------------------------------------
     fig, axes = plt.subplots(1, 2, figsize=(14, 4.8))

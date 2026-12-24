@@ -48,7 +48,6 @@ from src.network import bearing_deg  # noqa: E402
 
 FAR_SOURCES_FILE = PROCESSED / "far_sources.csv"
 FIRST = PROJECT_YEARS[0]
-Q_STEPS = (0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.25, 0.3)     # borders of the colours of the maps
 MIN_ACROSS = 10                 # candidates across the equator that a target needs before their share is tested
 SHOWN = ("Hawaii, south side", "California")
 UNITS = {"events": "arrivals per year", "supply": "sum of q", "distance": "km", "bearing": "degrees",
@@ -77,16 +76,16 @@ def supply_across(matched, n_source, n_target, select_a, select_b, across):
 def draw_slices(masks, panels):
     """Maps of the link measure of the candidate sources in each half of the year, two per target."""
     with F.report_style():
-        fig, axes = plt.subplots(len(panels) // 2, 2, figsize=(5.2, 1.85 * (len(panels) // 2)), squeeze=False)
+        fig, axes = plt.subplots(len(panels) // 2, 2, figsize=(5.2, 1.85 * (len(panels) // 2) + 0.35), squeeze=False)
         for ax, (title, values, coast_lon, coast_lat) in zip(axes.ravel(), panels):
-            mesh = F.report_map(ax, masks, values, title, scale=F.AMOUNT, levels=Q_STEPS, extend="max")
-            F.parallel(ax)
+            mesh = F.report_map(ax, masks, values, title, scale=F.AMOUNT, levels=F.Q_STEPS, extend="max")
             F.mark_coast(ax, coast_lon, coast_lat)
         for ax in axes[:-1].ravel():
             ax.tick_params(labelbottom=False)
         for ax in axes[:, 1]:
             ax.tick_params(labelleft=False)
         F.colour_bar(fig, mesh, axes, "link measure q", pad=0.01)
+        F.map_key(fig, ("coast", "target"))
         F.save_report_figure(fig, "ext_far_slices")
 
 

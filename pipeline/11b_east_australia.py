@@ -115,7 +115,7 @@ def local_shares(masks, events, ids):
 def draw_region(masks, sources, from_sw, window, coast_lon, coast_lat):
     """Two maps of the region: the number of sources and the share of events with swell from the south-west."""
     with F.report_style():
-        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.3), sharey=True)
+        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.45), sharey=True)
         for ax, values, title, limits in ((axes[0], sources, F.lettered("a", "Sources per node"),
                                            {"levels": F.even_steps(np.nanmax(sources)), "extend": "max"}),
                                           (axes[1], from_sw, F.lettered("b", "Events with swell from the south-west (%)"),
@@ -124,10 +124,11 @@ def draw_region(masks, sources, from_sw, window, coast_lon, coast_lat):
                                 lat_step=10, scale=F.AMOUNT, **limits)
             F.colour_bar(fig, mesh, ax, "")
             for la, lons in OFFSHORE:
-                ax.plot([min(lons), max(lons)], [la, la], color=F.CREAM, lw=1.1, ls=(0, (4, 3)), zorder=3)
+                F.limit_line(ax, la, min(lons), max(lons))
             for x, y, text in ((144.8, -30, "Australia"), (177, -47.5, "New\nZealand")):
                 F.name_place(ax, x, y, text)
             F.mark_coast(ax, coast_lon, coast_lat)
+        F.map_key(fig, ("coast", "coast node"), ("dashed", "lines at 34°S and 40°S"), (F.NO_LINKS, "no links"))
         F.save_report_figure(fig, OUT)
 
 

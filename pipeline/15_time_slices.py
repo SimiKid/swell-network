@@ -85,13 +85,13 @@ def table_lines(rows, first, second):
 def draw_enso_maps(masks, lat, lon, panels):
     """Maps of the difference between El Niño and La Niña years, with dots at the nodes that changed."""
     with F.report_style():
-        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.15))
+        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.45))
         for ax, (title, values, changed) in zip(axes, panels):
             mesh = F.report_map(ax, masks, values, title, missing=F.NO_LINKS, scale=F.DIFFERENCE,
                                 levels=DIFFERENCE_STEPS, extend="both")
-            F.parallel(ax)
             F.mark_nodes(ax, lon[changed], lat[changed])
             F.colour_bar(fig, mesh, ax, "difference of the sum of q")
+        F.map_key(fig, ("dot", "p-value of 0.05 or less"), (F.NO_LINKS, "no links"))
         F.save_report_figure(fig, "15_enso_maps")
 
 

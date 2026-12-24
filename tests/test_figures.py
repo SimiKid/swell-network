@@ -69,3 +69,31 @@ def test_a_distance_circle_keeps_the_limits_of_the_map():
     assert ax.get_xlim() == (150, 250) and ax.get_ylim() == (0, 60)
     assert ax.texts[0].get_text() == "4,000 km" and abs(ax.texts[0].get_position()[1] - (22 - 35.97)) < 0.01
     plt.close(fig)
+
+
+def test_the_equator_is_drawn_only_when_both_sides_are_shown():
+    masks = small_masks()
+    for south, lines in ((-30, 1), (-1, 0)):
+        fig, ax = plt.subplots()
+        F.report_map(ax, masks, window=(100, 120, south, 30))
+        assert len(ax.lines) == lines
+        plt.close(fig)
+
+
+def test_edges_fade_in_towards_the_target_and_show_their_direction():
+    fig, ax = plt.subplots()
+    F.edge_curves(ax, np.array([40.0, 10.0]), np.array([180.0, 200.0]), np.array([0, 1]), np.array([1, 0]))
+    colours = ax.collections[0].get_colors().reshape(2, -1, 4)
+    assert (np.diff(colours[:, :, 3], axis=1) > 0).all() and np.allclose(colours[:, -1, 3], 1)
+    assert np.allclose(colours[0, 0, :3], matplotlib.colors.to_rgb(F.FLOW))
+    assert np.allclose(colours[1, 0, :3], matplotlib.colors.to_rgb(F.AWAY))
+    plt.close(fig)
+
+
+def test_the_key_of_a_map_explains_every_sign():
+    with F.report_style():
+        fig, _ = plt.subplots()
+        F.map_key(fig, ("coast", "coast"), ("dot", "fails"), ("dashed", "limit"), (F.NO_LINKS, "no links"))
+        assert [text.get_text() for text in fig.legends[0].get_texts()] == ["coast", "fails", "limit", "no links"]
+        fig.canvas.draw()
+        plt.close(fig)

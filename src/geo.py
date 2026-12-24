@@ -33,3 +33,23 @@ def destination(lat, lon, bearing, km):
     sin_lat = np.sin(p) * np.cos(d) + np.cos(p) * np.sin(d) * np.cos(b)
     dl = np.arctan2(np.sin(b) * np.sin(d) * np.cos(p), np.cos(d) - np.sin(p) * sin_lat)
     return np.degrees(np.arcsin(np.clip(sin_lat, -1, 1))), lon + np.degrees(dl)
+
+
+def great_circle(lat1, lon1, lat2, lon2, share):
+    """
+    Points on the great circles between pairs of points, the way that swell takes.
+
+    `share` holds the parts of the way, from 0 at the first point to 1 at the
+    second. Returns latitude and longitude (0 to 360 degrees east) as arrays
+    of pairs x shares.
+    """
+    def vector(lat, lon):
+        la, lo = np.radians(lat), np.radians(lon)
+        return np.stack([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)], axis=-1)
+
+    a, b = vector(np.atleast_1d(lat1), np.atleast_1d(lon1)), vector(np.atleast_1d(lat2), np.atleast_1d(lon2))
+    angle = np.arccos(np.clip((a * b).sum(-1), -1, 1))[:, None]
+    share = np.asarray(share, float)[None]
+    way = (np.sin((1 - share) * angle)[..., None] * a[:, None] + np.sin(share * angle)[..., None] * b[:, None])
+    return np.degrees(np.arctan2(way[..., 2], np.hypot(way[..., 0], way[..., 1]))), \
+        np.degrees(np.arctan2(way[..., 1], way[..., 0])) % 360

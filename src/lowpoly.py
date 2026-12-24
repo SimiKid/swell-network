@@ -29,12 +29,12 @@ COASTLINE = Path(__file__).resolve().parent / "coastline.json"
 SEED = 7
 JITTER = 0.5                # corners of the cells are moved by up to this many degrees
 GRAIN = 0.025               # random part of the brightness of a triangle that shows a value
-OPEN_GRAIN = 0.10           # the same for groups and for sea without a value, where no scale has to be read
+OPEN_GRAIN = 0.08           # the same for groups and for sea without a value, where no scale has to be read
 RELIEF = 0.035              # largest part of the brightness that comes from the light
 LIGHT = np.array([-0.55, 0.65, 1.1]) / np.linalg.norm([-0.55, 0.65, 1.1])    # direction to the light
 
-GREENS = ("#6e8f3b", "#7c9c42", "#89aa4a", "#5f7f35", "#97b354", "#738f3e")
-SAND, SHADOW = "#e3cf98", "#0b1c2e"
+GREENS = ("#4f7f52", "#5b8c5c", "#67986a", "#45734b", "#72a273", "#558658")
+SAND, SHADOW = "#dfe3cc", "#0a1a30"
 LAND_BOX = (104, 306, -66, 66)      # part of the coastline file that is filled with triangles
 LAND_SPACING = 1.7                  # distance between the corners of the land triangles in degrees
 
@@ -47,8 +47,8 @@ def sea_mesh(n_lat, n_lon, west, north, step):
     Corners on the edge of the grid stay on it. Every cell is cut along its
     shorter diagonal. Returns the corners as an array of rows x columns x
     (longitude, latitude), the corner numbers of every triangle and a random
-    number from -1 to 1 for the grain of every triangle. The triangles 2k and 2k + 1 belong to cell k, counted
-    row by row from the north-west.
+    number from -1 to 1 for the grain of every triangle. The triangles 2k and
+    2k + 1 belong to cell k, counted row by row from the north-west.
     """
     rng = np.random.default_rng(SEED)
     x, y = np.meshgrid(west + step * np.arange(n_lon + 1), north - step * np.arange(n_lat + 1))
@@ -71,7 +71,7 @@ def grid_mesh(masks):
     return sea_mesh(len(lat), len(lon), float(lon[0]) - step / 2, float(lat[0]) + step / 2, step)
 
 
-def draw_sea(ax, masks, colours, height, scaled):
+def draw_sea(ax, masks, colours, height, scaled, by_cell=False):
     """
     Draw the cells of the grid as triangles.
 
@@ -79,7 +79,8 @@ def draw_sea(ax, masks, colours, height, scaled):
     the height of every cell for the relief, for example the number of its
     colour step. The relief only makes the triangles brighter or darker.
     `scaled` is true for the cells whose colour is read on a scale. They get
-    less grain than the others.
+    less grain than the others. With `by_cell` both triangles of a cell get
+    the same grain, so that the cells can be told apart.
     """
     corners, triangles, grain = grid_mesh(masks)
     padded = np.pad(np.asarray(height, float), 1, mode="edge")
@@ -87,6 +88,8 @@ def draw_sea(ax, masks, colours, height, scaled):
     surface = np.concatenate([corners, 1.2 * around[..., None]], axis=-1).reshape(-1, 3)[triangles]
     normal = np.cross(surface[:, 1] - surface[:, 0], surface[:, 2] - surface[:, 0])
     normal *= np.sign(normal[:, 2:]) / np.linalg.norm(normal, axis=1, keepdims=True)
+    if by_cell:
+        grain = np.repeat(grain[::2], 2)
     grain = grain * np.repeat(np.where(scaled, GRAIN, OPEN_GRAIN).ravel(), 2)
     light = np.clip(0.2 * (normal @ LIGHT - LIGHT[2]), -RELIEF, RELIEF)
     shaded = np.clip(np.repeat(np.reshape(colours, (-1, 3)), 2, axis=0) * (1 + light + grain)[:, None], 0, 1)

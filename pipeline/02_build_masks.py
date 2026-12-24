@@ -32,6 +32,7 @@ from matplotlib.patches import Patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import figures as F  # noqa: E402
+from src import lowpoly  # noqa: E402
 from src.era5 import PROCESSED, RESULTS  # noqa: E402
 from src.masks import (CATEGORIES, INDIAN_SECTOR, ISOLATED, LAND, MARGINAL_SEA, MASK_FILE, NODE,  # noqa: E402
                        NODES_FILE, NON_PACIFIC, OPEN_PACIFIC, REGIONS, SEA_ICE, build_masks, node_table,
@@ -40,17 +41,17 @@ from src.sources import COASTS  # noqa: E402
 
 # One colour per class of the map: the nodes by region, then the masked cells.
 MAP_CLASSES = (
-    ("node, open Pacific", "#245f8a"),
-    ("node, marginal sea", "#4fb0b5"),
-    ("node, Indian Ocean sector", "#8a6bb8"),
-    ("sea ice", "#eaf4f7"),
+    ("node, open Pacific", "#2a68a8"),
+    ("node, marginal sea", F.MAP_GROUPS[2]),
+    ("node, Indian Ocean sector", F.MAP_GROUPS[1]),
+    ("sea ice", F.ICE),
     ("non-Pacific", F.NOT_NODES),
     ("isolated", F.VERMILION),
-    ("land", "#7a983f"),
+    ("land", lowpoly.GREENS[1]),
 )
 BUOY_FILES = ("03_buoy_stations.csv", "14b_south_buoys.csv")    # positions of the buoys, written by steps 03 and 14b
 COAST_LABELS = {"Hawaii (north shore)": ("Hawaii", 0, 7), "California": ("California", 15, 4),
-                "central Chile": ("central Chile", -15, 0), "eastern Australia": ("eastern\nAustralia", 14, 0)}
+                "central Chile": ("central Chile", -15, 0), "eastern Australia": ("eastern\nAustralia", 12.5, 4)}
 
 
 def latitude_span(lats, hemisphere):
@@ -84,8 +85,7 @@ def draw_masks(masks):
     colours = [c for _, c in MAP_CLASSES]
     with F.report_style():
         fig, ax = plt.subplots(figsize=(5.8, 2.8))
-        F.report_map(ax, masks, np.where(cls == 6, np.nan, cls), colours=colours)
-        F.parallel(ax)
+        F.report_map(ax, masks, np.where(cls == 6, np.nan, cls), colours=colours, cells=True)
         buoy_lat, buoy_lon = buoy_positions()
         buoys = ax.scatter(buoy_lon, buoy_lat, s=9, color=F.YELLOW, edgecolors=F.INK, linewidths=0.5, zorder=4,
                            label=f"buoy ({len(buoy_lat)})")
@@ -93,8 +93,7 @@ def draw_masks(masks):
             text, right, up = COAST_LABELS[name]
             F.mark_coast(ax, lon, lat)
             F.name_place(ax, lon + right, lat + up, text)
-        coast = Line2D([], [], marker="h", color=F.CREAM, markersize=5.5, markeredgecolor=F.MARKER_EDGE, markeredgewidth=0.9,
-                      linestyle="none", label="coast of the source maps")
+        coast = Line2D([], [], **F.COAST_MARK, label="coast of the source maps")
         handles = [Patch(color=c, label=f"{name} ({int((cls == k).sum()):,})")
                    for k, (name, c) in enumerate(MAP_CLASSES) if (cls == k).any()] + [buoys, coast]
         ax.legend(handles=handles, loc="center left", bbox_to_anchor=(1.01, 0.5), handlelength=1, handleheight=1,

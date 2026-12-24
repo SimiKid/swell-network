@@ -9,13 +9,14 @@ report. This module holds what they share, so that they read as one set:
   of the report), so a label of 8 points is 8 points on the page.
 - `report_map` draws one value per node in the style of the video: the sea and
   the land as small triangles (`src/lowpoly.py`), with a plain frame and degree
-  labels. `mark_coast` marks a coast in the same way everywhere, and
-  `distance_circle`, `parallel` and `flow_arrows` add distances, latitudes and
-  directions.
+  labels. What appears on several maps is drawn by one function, so that it
+  looks the same everywhere: `report_map` adds the equator, `mark_coast` the
+  coasts, `mark_nodes` the dots, `distance_circle` distances and `edge_curves`
+  edges. `map_key` explains these signs in a line below the maps.
 - Colours follow the kind of the value, and the maps use a few steps with a
-  number at each border, so that a value can be read. An amount runs from dark
-  blue to pale green and a travel time from purple to yellow: a brighter cell
-  always means more. A difference is dark where nothing changes, blue below
+  number at each border, so that a value can be read. The maps are cold: an amount runs
+  from dark blue to ice and the groups are blue, aqua and violet. A travel time runs from blue-violet to yellow, so that the two kinds of value cannot be
+  mixed up. A brighter cell always means more. A difference is dark where nothing changes, blue below
   zero and orange above. The colours for groups can be told apart with the
   common colour vision deficiencies.
 
@@ -26,12 +27,15 @@ import numpy as np
 from matplotlib.cm import ScalarMappable
 from matplotlib.collections import LineCollection
 from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap, ListedColormap, to_rgb
+from matplotlib.legend_handler import HandlerTuple
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 from matplotlib.patheffects import withStroke
 from matplotlib.ticker import FuncFormatter, MultipleLocator
 
 from src import lowpoly
 from src.era5 import RESULTS
-from src.geo import destination
+from src.geo import destination, great_circle
 from src.maps import node_grid
 
 TEXT_WIDTH = 6.8            # inches, the text width of the report
@@ -44,19 +48,19 @@ GRID = "#e4e9ed"            # grid lines
 TARGET = "#d7301f"          # the target cell in the diagram of the method
 
 # Maps
-SEA = "#15324f"             # sea without a value
-NOT_NODES = "#3a4d60"       # cells that are not nodes: ice, the Atlantic side and the edge of the land
-NO_LINKS = "#727f8c"        # nodes that a measure does not cover
-CREAM = "#fff3d6"           # names, lines and markers on the maps
-MARKER_EDGE = "#8a2c16"
-FLOW = "#ff9f4a"            # arrows of the flow
+SEA = "#16304f"             # sea without a value
+NOT_NODES = "#3d4f66"       # cells that are not nodes: ice, the Atlantic side and the edge of the land
+NO_LINKS = "#75839a"        # nodes that a measure does not cover
+ICE = "#f1f8fd"             # names, lines and markers on the maps
+FLOW = "#ffa552"            # edges towards the equator, and what stands out against the blue
+AWAY = "#8cc8f5"            # edges away from the equator or along a latitude
 
 # Lines and points: Okabe and Ito (2008), Color Universal Design
 BLUE, ORANGE, GREEN, VERMILION = "#0072b2", "#e69f00", "#009e73", "#d55e00"
 PINK, SKY, YELLOW = "#cc79a7", "#56b4e9", "#f0e442"
 PALE_BLUE = "#a9d6f2"       # a light partner of the blue
 # Groups on the maps, next to the green of the land
-MAP_GROUPS = ("#2a6fa8", "#e5a93c", "#2a9d8c", "#d0653f", "#b08ad6")
+MAP_GROUPS = ("#2f7cc4", "#a58be0", "#4cc3c7", "#24406f", "#cfe4f6")
 
 
 def ramp(name, *colours):
@@ -64,10 +68,14 @@ def ramp(name, *colours):
     return LinearSegmentedColormap.from_list(name, colours)
 
 
-AMOUNT = ramp("amount", "#22567d", "#2a6891", "#317b9e", "#4495aa", "#60afb4", "#87c8bf", "#b3dfcf", "#e2f5e4")
-TIME = ramp("time", "#5d4a9a", "#85509d", "#ad5894", "#d06582", "#ec7a68", "#f99a55", "#fdbf62", "#fee58f")
-DIFFERENCE = ramp("difference", "#9be3f7", "#5bbce6", "#3a8fc4", "#28618f", "#1c3a56", "#7a4a35", "#b8653a", "#ea8b43",
+AMOUNT = ramp("amount", "#1d4a7e", "#235f99", "#2c78b1", "#3f92c4", "#62aed2", "#8ec9df", "#bde1eb", "#edf9fa")
+TIME = ramp("time", "#4a4a9c", "#74509f", "#a05796", "#c86486", "#e77a6b", "#f79a57", "#fdbf62", "#fee58f")
+DIFFERENCE = ramp("difference", "#a6e1f8", "#5fb6ea", "#3a8aca", "#285d97", "#1b365a", "#7a4a35", "#b8653a", "#ea8b43",
                   "#ffc277")
+
+# Borders of the colours on every map of the link measure q and of travel times in days
+Q_STEPS = (0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4)
+DAY_STEPS = (0, 0.5, 1, 2, 3, 5, 7, 10)
 
 # Part of the ocean around the sources of each coast of `src.sources.COASTS`: west, east, south, north.
 # All have the same shape, and the one of eastern Australia shows half the distance.
@@ -119,6 +127,12 @@ STYLE = {
 }
 
 
+# Signs that appear on several maps
+COAST_MARK = {"marker": "h", "color": ICE, "markersize": 5.5, "markeredgecolor": TARGET, "markeredgewidth": 1.0,
+              "linestyle": "none"}
+DASHED = {"color": ICE, "lw": 0.7, "ls": (0, (4, 2.5))}
+
+
 def report_style():
     """The style of the report figures, for use as `with report_style():` around the drawing code."""
     return plt.rc_context(STYLE)
@@ -148,7 +162,7 @@ def even_steps(largest, n=7):
 
 
 def report_map(ax, masks, values=None, title="", window=None, missing=SEA, lon_step=40, lat_step=30, scale=None,
-               levels=None, extend="neither", colours=None):
+               levels=None, extend="neither", colours=None, cells=False):
     """
     Draw one value per node in the style of the report and return the colour scale for `colour_bar`.
 
@@ -162,8 +176,9 @@ def report_map(ax, masks, values=None, title="", window=None, missing=SEA, lon_s
     `window` = (west, east, south, north) shows a part of the ocean. `missing`
     is the colour of the nodes without a value: the colour of the sea for maps
     of sources, where most of the ocean is empty, or `NO_LINKS` for nodes
-    without links. Longitudes run in degrees east, as in the text of the
-    report.
+    without links. `cells` draws the borders of the cells. Longitudes run in
+    degrees east, as in the text of the report. The equator is drawn when the
+    map shows both sides of it.
     """
     grid = np.full(masks.node.shape, np.nan)
     if values is not None:
@@ -179,8 +194,12 @@ def report_map(ax, masks, values=None, title="", window=None, missing=SEA, lon_s
         height = np.where(np.isfinite(grid), height, 0)
     palette = np.array([to_rgb(c) for c in ([SEA] if colours is None else colours)])
     background = np.where((masks.node.values == 1)[..., None], to_rgb(missing), to_rgb(NOT_NODES))
-    cells = np.where(np.isfinite(grid)[..., None], palette[step], background)
-    lowpoly.draw_sea(ax, masks, cells, height, np.isfinite(grid) & (levels is not None))
+    filled = np.where(np.isfinite(grid)[..., None], palette[step], background)
+    lowpoly.draw_sea(ax, masks, filled, height, np.isfinite(grid) & (levels is not None), by_cell=cells)
+    if cells:
+        lines = lowpoly.cell_borders(masks, np.arange(grid.size).reshape(grid.shape))
+        ax.add_collection(LineCollection(lines, colors=lowpoly.SHADOW, linewidths=0.25, alpha=0.55, zorder=1.2),
+                          autolim=False)
 
     lon, lat = masks.longitude.values, masks.latitude.values
     west, east, south, north = window or (lon.min() - 1, lon.max() + 1, lat.min() - 1, lat.max() + 1)
@@ -194,30 +213,31 @@ def report_map(ax, masks, values=None, title="", window=None, missing=SEA, lon_s
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: degree_label(v, "N", "S")))
     ax.spines[:].set_visible(True)
     ax.set_title(title)
+    if south < -5 and north > 5:
+        ax.axhline(0, color=ICE, lw=0.5, alpha=0.8, zorder=1.8)
     return ScalarMappable(norm, ListedColormap(palette)) if norm is not None else None
 
 
-def outline(ax, masks, groups, colour=CREAM, width=1.1):
+def outline(ax, masks, groups, colour=ICE, width=0.9):
     """Draw a line along the borders between nodes of different groups. `groups` holds one number per node."""
     lines = lowpoly.cell_borders(masks, node_grid(masks, np.asarray(groups, float)))
     ax.add_collection(LineCollection(lines, colors=colour, linewidths=width, capstyle="round", zorder=1.5),
                       autolim=False)
 
 
-def mark_nodes(ax, lon, lat, size=1.1):
+def mark_nodes(ax, lon, lat, size=1.3):
     """A small dot on nodes that need a remark, such as those that fail a check."""
-    ax.scatter(lon, lat, s=size, color="white", linewidths=0, zorder=1.7)
+    ax.scatter(lon, lat, s=size, color="white", edgecolors=lowpoly.SHADOW, linewidths=0.15, zorder=1.7)
 
 
-def mark_coast(ax, lon, lat, size=5.5, colour=CREAM):
+def mark_coast(ax, lon, lat, size=5.5):
     """Mark the node of a coast with a hexagon."""
-    ax.plot(lon, lat, marker="h", color=colour, markersize=size, markeredgecolor=MARKER_EDGE, markeredgewidth=0.9,
-            linestyle="none", zorder=5, clip_on=False)
+    ax.plot(lon, lat, **{**COAST_MARK, "markersize": size}, zorder=5, clip_on=False)
 
 
 def name_place(ax, lon, lat, text, **kwargs):
     """A name on the map, readable on every colour."""
-    ax.text(lon, lat, text, **{"ha": "center", "va": "center", "fontsize": 6.5, "color": CREAM, "zorder": 4,
+    ax.text(lon, lat, text, **{"ha": "center", "va": "center", "fontsize": 6.5, "color": ICE, "zorder": 4,
                                "path_effects": halo(1.5), **kwargs})
 
 
@@ -226,9 +246,10 @@ def halo(width=1.4, colour=lowpoly.SHADOW):
     return [withStroke(linewidth=width, foreground=colour)]
 
 
-def parallel(ax, latitude=0, **kwargs):
-    """A thin line along a latitude, by default the equator."""
-    ax.axhline(latitude, **{"color": CREAM, "lw": 0.5, "alpha": 0.75, "zorder": 1.8, **kwargs})
+def limit_line(ax, latitude, west=None, east=None):
+    """A dashed line along a latitude, from edge to edge or between two longitudes."""
+    west, east = west or ax.get_xlim()[0], east or ax.get_xlim()[1]
+    ax.plot([west, east], [latitude, latitude], **DASHED, zorder=1.8, scalex=False, scaley=False)
 
 
 def distance_circle(ax, lon, lat, km, label_bearing=None):
@@ -240,22 +261,45 @@ def distance_circle(ax, lon, lat, km, label_bearing=None):
     direction `label_bearing` (degrees clockwise from north).
     """
     y, x = destination(lat, lon, np.linspace(0, 360, 361), km)
-    ax.plot(x, y, color=CREAM, lw=0.6, ls=(0, (5, 3)), zorder=1.8, scalex=False, scaley=False)
+    ax.plot(x, y, **DASHED, zorder=1.8, scalex=False, scaley=False)
     if label_bearing is not None:
         y, x = destination(lat, lon, label_bearing, km)
         name_place(ax, x, y, f"{km:,.0f} km", fontsize=6, clip_on=True)
 
 
-def flow_arrows(ax, lon, lat, east, north):
+def edge_curves(ax, lat, lon, sources, targets, width=0.45):
     """
-    Draw arrows of a flow at the given positions, for example from `src.measures.mean_direction`.
+    Draw edges as great circles that fade in from the source to the target.
 
-    The arrows show directions as on a compass, with north at the top. An
-    arrow of length 1 is as long as 13 degrees of the map.
+    The bright end is the target. Edges whose target lies nearer to the
+    equator than their source are orange, all others blue.
     """
-    ax.quiver(lon, lat, east, north, angles="uv", pivot="mid", scale_units="x", scale=1 / 13, units="width",
-              width=0.0085, headwidth=3.4, headlength=3.8, headaxislength=3.3, color=FLOW, edgecolor=lowpoly.SHADOW,
-              linewidth=0.35, zorder=3)
+    share = np.linspace(0, 1, 25)
+    y, x = great_circle(lat[sources], lon[sources], lat[targets], lon[targets], share)
+    pieces = np.stack([np.stack([x[:, :-1], y[:, :-1]], -1), np.stack([x[:, 1:], y[:, 1:]], -1)], axis=2)
+    colours = np.zeros((*pieces.shape[:2], 4))
+    towards = np.abs(lat[targets]) < np.abs(lat[sources])
+    colours[..., :3] = np.where(towards[:, None, None], to_rgb(FLOW), to_rgb(AWAY))
+    colours[..., 3] = share[1:] ** 1.5
+    ax.add_collection(LineCollection(pieces.reshape(-1, 2, 2), colors=colours.reshape(-1, 4), linewidths=width,
+                                     capstyle="butt", zorder=1.9), autolim=False)
+
+
+def map_key(fig, *signs, ncol=None):
+    """
+    A line below the maps that explains their signs.
+
+    Every sign is a pair of its kind and its text. The kinds are "coast",
+    "dot" and "dashed", each drawn on a piece of sea as on the map, or a
+    colour for a filled box.
+    """
+    marks = {"coast": COAST_MARK, "dashed": DASHED,
+             "dot": {"marker": "o", "color": "white", "markersize": 2, "linestyle": "none"}}
+    handles = [(Patch(color=SEA), Line2D([], [], **marks[kind])) if kind in marks else (Patch(color=kind),)
+               for kind, _ in signs]
+    fig.legend(handles, [text for _, text in signs], loc="outside lower center", ncol=ncol or len(signs),
+               handler_map={tuple: HandlerTuple(ndivide=1, pad=0)}, handlelength=1.9, handleheight=1.1,
+               columnspacing=1.6)
 
 
 def colour_bar(fig, mappable, ax, label, **kwargs):

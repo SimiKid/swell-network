@@ -43,7 +43,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.colors import BoundaryNorm, ListedColormap
+from matplotlib.colors import BoundaryNorm, ListedColormap, to_rgb
+from scipy.ndimage import minimum_filter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import communities as K  # noqa: E402
@@ -52,13 +53,14 @@ from src import measures as M  # noqa: E402
 from src import nullmodels as N  # noqa: E402
 from src.era5 import RESULTS  # noqa: E402
 from src.geo import gc_km  # noqa: E402
-from src.maps import draw_map, position  # noqa: E402
+from src.maps import draw_map, node_grid, position  # noqa: E402
 from src.masks import load_masks  # noqa: E402
 from src.network import load_network  # noqa: E402
 
 RESOLUTIONS = (0.5, 2.0)        # other resolutions than src.communities.RESOLUTION
 N_NULL = 5                      # random networks per null model
 MIN_NODES = 20                  # communities below this size are listed together as small
+LABEL_ALONG, LABEL_BESIDE = 13, 4       # place of a share: degrees from the start of its arrow and beside it
 ARROW_SHARE = 0.10              # the map shows the flows from basin to basin above this share
 COLOURS = (*F.MAP_GROUPS, F.SKY, F.YELLOW, "#8c564b", "#5b4b9a", "#7f7f7f")
 
@@ -82,32 +84,63 @@ def community_map(ax, masks, labels_full, title):
                     norm=BoundaryNorm(np.arange(len(COLOURS) + 1) - 0.5, len(COLOURS)))
 
 
+def label_places(masks, labels_full, centres):
+    """
+    A place for the number of every basin: the cell nearest to its centre with only cells of the basin around it.
+
+    The centre itself can lie on land or at a border, for example for the
+    basin around Australia.
+    """
+    grid = node_grid(masks, labels_full.astype(float))
+    lon, lat = np.meshgrid(masks.longitude.values, masks.latitude.values)
+    places = {}
+    for number, (x, y) in centres.items():
+        inside = minimum_filter(grid == number - 1, size=5, mode="constant")
+        distance = np.where(inside, np.hypot(lon - x, lat - y), np.inf)
+        k = int(np.argmin(distance))
+        places[number] = np.array([lon.flat[k], lat.flat[k]] if np.isfinite(distance.flat[k]) else [x, y])
+    return places
+
+
+def text_colour(background):
+    """White on a dark colour and dark on a light one, by the brightness of the colour."""
+    return F.INK if np.dot(to_rgb(background), (0.299, 0.587, 0.114)) > 0.5 else "white"
+
+
 def draw_basins(masks, labels_full, centres, shares):
     """
     Map of the reported division.
 
-    `centres` holds the position of the number of each large basin. `shares`
-    is the matrix of `flow_between` divided by its row sums: the share of the
-    link measure sent out by a basin (row) that ends in another (column).
-    Shares above ARROW_SHARE are drawn as arrows, wider for a larger share.
+    `centres` holds the centre of each large basin. `shares` is the matrix of
+    `flow_between` divided by its row sums: the share of the link measure sent
+    out by a basin (row) that ends in another (column). Shares above
+    ARROW_SHARE are drawn as arrows, wider for a larger share, with the number
+    beside the arrow in the basin that sends.
     """
     with F.report_style():
-        fig, ax = plt.subplots(figsize=(4.1, 2.8))
+        fig, ax = plt.subplots(figsize=(4.1, 2.95))
         shown = np.where(labels_full >= 0, np.minimum(labels_full, len(COLOURS) - 1), np.nan)
         F.report_map(ax, masks, shown, missing=F.NO_LINKS, colours=COLOURS)
         F.outline(ax, masks, shown)
+        places = label_places(masks, labels_full, centres)
         for a, b in zip(*np.nonzero(shares > ARROW_SHARE)):
             if a != b:
-                start, end = np.array(centres[a + 1]), np.array(centres[b + 1])
+                start, end = places[a + 1], places[b + 1]
+                width = 4 * shares[a, b]
                 ax.annotate("", end, xytext=start, zorder=3,
-                            arrowprops={"arrowstyle": "simple,tail_width=0.35,head_width=1,head_length=0.9",
-                                        "mutation_scale": 60 * shares[a, b], "fc": F.CREAM, "ec": F.INK, "lw": 0.5,
-                                        "shrinkA": 11, "shrinkB": 11})
-                ax.text(*(start + 0.45 * (end - start)), f"{100 * shares[a, b]:.0f}%", ha="center", va="center",
-                        fontsize=7, zorder=4, bbox={"boxstyle": "round,pad=0.18", "fc": F.CREAM, "ec": F.INK, "lw": 0.4})
-        for number, (x, y) in centres.items():
-            ax.text(x, y, str(number), ha="center", va="center", fontsize=9, fontweight="bold",
-                    bbox={"boxstyle": "circle,pad=0.3", "fc": F.CREAM, "ec": F.INK, "lw": 0.5}, zorder=4)
+                            arrowprops={"arrowstyle": "-|>,head_length=0.4,head_width=0.16",
+                                        "mutation_scale": 8 + 3 * width, "color": "white", "lw": width,
+                                        "shrinkA": 7, "shrinkB": 7, "joinstyle": "miter",
+                                        "path_effects": F.halo(width + 0.6)})
+                along = (end - start) / np.hypot(*(end - start))
+                beside = LABEL_BESIDE * (1 + 0.6 * abs(along[1])) * np.array([-along[1], along[0]])     # text is wide
+                x, y = start + LABEL_ALONG * along + beside
+                ax.text(x, y, f"{100 * shares[a, b]:.0f}%", ha="center", va="center", fontsize=6.5, zorder=4,
+                        color=text_colour(COLOURS[a]))
+        for number, (x, y) in places.items():
+            ax.text(x, y, str(number), ha="center", va="center", fontsize=9, fontweight="bold", zorder=4,
+                    color=text_colour(COLOURS[number - 1]))
+        F.map_key(fig, (F.NO_LINKS, "no links"))
         F.save_report_figure(fig, "10_communities")
 
 

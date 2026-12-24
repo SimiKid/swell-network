@@ -41,7 +41,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.patches import Patch
 from scipy.stats import spearmanr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -55,7 +54,7 @@ from src.network import load_network  # noqa: E402
 
 OTHER_KM = (3000.0, 4000.0, 6000.0, 7000.0)     # other longest distances
 OTHER_BELTS = (20.0, 25.0, 35.0, 40.0)          # other edges of the storm belt
-CLASSES = (("real, found by the rules", "#58c3c8"), ("real, missed", "#f79a4b"), ("named, but not real", "#3f74a6"))
+CLASSES = (("real, found by the rules", F.MAP_GROUPS[2]), ("real, missed", F.FLOW), ("named, but not real", F.MAP_GROUPS[0]))
 # As in the source maps of step 11, but with the cells far to the west that the rules name for eastern Australia.
 WINDOWS = {**F.COAST_WINDOWS, "eastern Australia": (119, 219, -61, 1)}
 
@@ -73,10 +72,10 @@ def draw_coasts(masks, panels):
             F.report_map(ax, masks, values, f"{name}: {score}", window=WINDOWS[name], lon_step=20, lat_step=20,
                          colours=[colour for _, colour in CLASSES])
             F.distance_circle(ax, coast_lon, coast_lat, G.MAX_KM)
-            F.parallel(ax, G.BELT_DEG * np.sign(coast_lat), lw=0.6, alpha=1, ls=(0, (5, 3)))
+            F.limit_line(ax, G.BELT_DEG * np.sign(coast_lat))
             F.mark_coast(ax, coast_lon, coast_lat)
-        fig.legend(handles=[Patch(color=colour, label=label) for label, colour in CLASSES],
-                   loc="outside lower center", ncol=3)
+        F.map_key(fig, *((colour, label) for label, colour in CLASSES), ("coast", "coast"),
+                  ("dashed", "limits of the rules"), ncol=3)
         F.save_report_figure(fig, "17_geography_coasts")
 
 
