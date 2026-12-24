@@ -34,6 +34,7 @@ RELIEF = 0.035              # largest part of the brightness that comes from the
 LIGHT = np.array([-0.55, 0.65, 1.1]) / np.linalg.norm([-0.55, 0.65, 1.1])    # direction to the light
 
 GREENS = ("#4f7f52", "#5b8c5c", "#67986a", "#45734b", "#72a273", "#558658")
+DEEP_GREENS = ("#3a6b35", "#44773c", "#4f8344", "#325f2f", "#5a8d4b", "#3f7139")     # for the map of the nodes
 SAND, SHADOW = "#dfe3cc", "#0a1a30"
 LAND_BOX = (104, 306, -66, 66)      # part of the coastline file that is filled with triangles
 LAND_SPACING = 1.7                  # distance between the corners of the land triangles in degrees
@@ -117,7 +118,7 @@ def land_outlines():
 
 
 @lru_cache
-def land_mesh():
+def land_mesh(greens=GREENS):
     """The triangles that cover the land and their colours. They reach over the coast and are cut there."""
     rng = np.random.default_rng(SEED)
     west, east, south, north = LAND_BOX
@@ -128,18 +129,18 @@ def land_mesh():
     for ring in land_outlines():
         on_land |= Outline(ring).contains_points(points)
     corners = corners[on_land[corners].any(axis=1)]
-    greens = np.array([to_rgb(c) for c in GREENS])
+    greens = np.array([to_rgb(c) for c in greens])
     greens = (greens.mean(axis=0) + 0.6 * (greens - greens.mean(axis=0)))[rng.integers(0, len(greens), len(corners))]
     return points[corners], np.clip(greens * rng.uniform(0.94, 1.06, (len(corners), 1)), 0, 1)
 
 
-def draw_land(ax, scale=1.0):
+def draw_land(ax, scale=1.0, greens=GREENS):
     """Draw the land: a shadow on the sea, green triangles and a rim of sand. `scale` < 1 is for enlarged maps."""
     outlines = land_outlines()
     ax.add_collection(PolyCollection([ring + scale * np.array([0.5, -0.6]) for ring in outlines], facecolors=SHADOW,
                                      linewidths=0, alpha=0.5, zorder=2), autolim=False)
-    ax.add_collection(PolyCollection(outlines, facecolors=GREENS[0], linewidths=0, zorder=2.1), autolim=False)
-    triangles, colours = land_mesh()
+    ax.add_collection(PolyCollection(outlines, facecolors=greens[0], linewidths=0, zorder=2.1), autolim=False)
+    triangles, colours = land_mesh(greens)
     land = PolyCollection(triangles, facecolors=colours, edgecolors=colours, linewidths=0.25, zorder=2.2)
     ax.add_collection(land, autolim=False)
     closed = [Outline(np.vstack([ring, ring[:1]]), closed=True) for ring in outlines]

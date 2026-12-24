@@ -162,7 +162,7 @@ def even_steps(largest, n=7):
 
 
 def report_map(ax, masks, values=None, title="", window=None, missing=SEA, lon_step=40, lat_step=30, scale=None,
-               levels=None, extend="neither", colours=None):
+               levels=None, extend="neither", colours=None, greens=lowpoly.GREENS):
     """
     Draw one value per node in the style of the report and return the colour scale for `colour_bar`.
 
@@ -176,8 +176,9 @@ def report_map(ax, masks, values=None, title="", window=None, missing=SEA, lon_s
     `window` = (west, east, south, north) shows a part of the ocean. `missing`
     is the colour of the nodes without a value: the colour of the sea for maps
     of sources, where most of the ocean is empty, or `NO_LINKS` for nodes
-    without links. Longitudes run in degrees east, as in the text of the
-    report. The equator is drawn when the map shows both sides of it.
+    without links. `greens` are the colours of the land. Longitudes run in
+    degrees east, as in the text of the report. The equator is drawn when the
+    map shows both sides of it.
     """
     grid = np.full(masks.node.shape, np.nan)
     if values is not None:
@@ -198,7 +199,7 @@ def report_map(ax, masks, values=None, title="", window=None, missing=SEA, lon_s
 
     lon, lat = masks.longitude.values, masks.latitude.values
     west, east, south, north = window or (lon.min() - 1, lon.max() + 1, lat.min() - 1, lat.max() + 1)
-    lowpoly.draw_land(ax, scale=min(1.0, (east - west) / 120))
+    lowpoly.draw_land(ax, scale=min(1.0, (east - west) / 120), greens=greens)
     ax.set_xlim(west, east)
     ax.set_ylim(south, north)
     ax.set_aspect("equal")

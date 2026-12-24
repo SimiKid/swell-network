@@ -39,15 +39,16 @@ from src.masks import (CATEGORIES, INDIAN_SECTOR, ISOLATED, LAND, MARGINAL_SEA, 
                        same_nodes)
 from src.sources import COASTS  # noqa: E402
 
-# One colour per class of the map: the nodes by region, then the masked cells.
+# One colour per class of the map: the nodes by region, then the masked cells. The colours are deeper than
+# on the other maps, because this map shows no values.
 MAP_CLASSES = (
-    ("node, open Pacific", F.MAP_GROUPS[0]),
-    ("node, marginal sea", F.MAP_GROUPS[2]),
-    ("node, Indian Ocean sector", F.MAP_GROUPS[1]),
+    ("node, open Pacific", "#1b4a88"),
+    ("node, marginal sea", "#37a3b4"),
+    ("node, Indian Ocean sector", "#8a70d6"),
     ("sea ice", F.ICE),
     ("non-Pacific", F.NOT_NODES),
     ("isolated", F.VERMILION),
-    ("land", lowpoly.GREENS[1]),
+    ("land", lowpoly.DEEP_GREENS[1]),
 )
 BUOY_FILES = ("03_buoy_stations.csv", "14b_south_buoys.csv")    # positions of the buoys, written by steps 03 and 14b
 COAST_LABELS = {"Hawaii (north shore)": ("Hawaii", 0, 7), "California": ("California", 15, 4),
@@ -86,7 +87,7 @@ def draw_masks(masks):
     with F.report_style():
         fig, ax = plt.subplots(figsize=(5.8, 2.8))
         shown = np.where(cls == 6, np.nan, cls)
-        F.report_map(ax, masks, shown, colours=colours)
+        F.report_map(ax, masks, shown, colours=colours, greens=lowpoly.DEEP_GREENS)
         F.outline(ax, masks, shown)
         buoy_lat, buoy_lon = buoy_positions()
         buoys = ax.scatter(buoy_lon, buoy_lat, s=9, color=F.YELLOW, edgecolors=F.INK, linewidths=0.5, zorder=4,
