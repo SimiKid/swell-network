@@ -90,6 +90,24 @@ def test_records_go_to_the_nearest_full_hour(tmp_path, monkeypatch):
     assert len(hourly) == len(B.hourly_index())
 
 
+def test_the_direction_is_read_on_request_and_averaged_as_an_arrow(tmp_path, monkeypatch):
+    rows = NEW_FORMAT.splitlines()
+    rows[2] = rows[2].replace(" 999 1019.5", " 350 1019.5")        # 00:50 and 01:10 share the hour 01:00
+    rows[3] = rows[3].replace(" 999 1019.7", "  10 1019.7")
+    path = write_gz(tmp_path / "46001h2010.txt.gz", "\n".join(rows) + "\n")
+    assert list(B.read_buoy_file(path)[0].columns) == ["WVHT", "DPD"]
+    records, _ = B.read_buoy_file(path, direction=True)
+    assert records.MWD.iloc[:2].tolist() == [350.0, 10.0] and np.isnan(records.MWD.iloc[2])     # 999 is no direction
+    monkeypatch.setattr(B, "BUOY_DIR", tmp_path)
+    hourly, _, _ = B.clean_station("46001", direction=True)
+    at = hourly.loc["2010-01-01 01:00"]
+    assert min(at.MWD, 360 - at.MWD) < 1e-6 and at.WVHT == pytest.approx(1.0)
+    assert np.isnan(hourly.loc["2010-01-01 03:00"].MWD)
+    no_column = write_gz(tmp_path / "46001h2005.txt.gz", OLD_FORMAT.replace(" MWD ", " XXX "))
+    old, _ = B.read_buoy_file(no_column, direction=True)
+    assert old.MWD.isna().all()                                    # a file without the column
+
+
 def test_six_hourly_bins_take_three_hours_before_to_two_after():
     hours = pd.date_range("2010-01-01 00:00", "2010-01-01 23:00", freq="h")
     hourly = pd.DataFrame({"WVHT": np.arange(24.0)}, index=hours)
