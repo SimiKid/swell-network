@@ -6,7 +6,7 @@
 
 PYTHON ?= .venv/bin/python
 
-.PHONY: help venv lock hooks test lint check masks buoys events links network null-check pipeline \
+.PHONY: help venv lock hooks test lint check masks buoys events links network null-check sensitivity travel-times pipeline \
 	derived-check far-sources wind-sea statistics centrality null-models communities source-maps robustness spreading validation time-slices el-nino far-slices analysis
 
 help:  ## list the targets
@@ -91,6 +91,12 @@ analysis:  ## the analysis steps from 07 on, in order; they need the network of 
 
 null-check:  ## step 05b, optional: the chance model with shifts inside the year
 	$(PYTHON) pipeline/05b_check_null.py
+
+sensitivity:  ## step 06b, optional: the answers with other constants, takes about an hour
+	$(PYTHON) pipeline/06b_sensitivity.py
+
+travel-times:  ## step 11c, optional: why the travel times are short; needs wind-sea
+	$(PYTHON) pipeline/11c_travel_times.py
 
 far-sources:  ## extension, optional and not agreed: far sources of five coasts from the wave period
 	$(PYTHON) pipeline/ext_far_sources.py
