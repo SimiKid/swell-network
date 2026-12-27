@@ -352,8 +352,8 @@ def main():
         f"({len(regions[1]):,} nodes, far east). For every node and time step the energy (height squared, m^2) of "
         f"the single swells with a mean period of at least {MIN_PERIOD:g} s is summed for the swells from the "
         "northern half of the compass (270 over 0 to 90 degrees) and from the southern half. Each number is the "
-        f"mean over the nodes of the target and the {int(year_steps.min()):,} to {int(year_steps.max()):,} time steps of a "
-        "year from July to June. The four series are correlated with the RONI of November to January. Methods: "
+        f"mean over the nodes of the target and the {int(year_steps.min()):,} to {int(year_steps.max()):,} time steps "
+        "of a year from July to June. The four series are correlated with the RONI of November to January. Methods: "
         "`src/partitions.py` and `src/elnino.py`.",
         "",
         "## What is different from step 18",
