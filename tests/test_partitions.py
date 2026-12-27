@@ -1,0 +1,80 @@
+"""
+Tests for the direction filter of the far-source candidates in `src/partitions.py`.
+
+Small artificial swells whose answer is known. No downloaded data is needed.
+"""
+import numpy as np
+import pandas as pd
+import xarray as xr
+
+from src import partitions as P
+
+NAN = np.nan
+
+
+def test_the_swell_of_the_arrival_is_the_one_closest_to_the_peak_period():
+    period = np.array([[9.0, 16.0, 12.0], [9.0, 16.0, 12.0], [NAN, NAN, NAN], [9.0, 16.0, 12.0], [NAN, 8.0, NAN]])
+    peak = np.array([17.5, 9.4, 15.0, NAN, 18.0])
+    assert P.swell_of_arrival(period, peak).tolist() == [1, 0, -1, -1, 1]
+
+
+def test_a_low_swell_never_counts():
+    height = np.array([[1.5, 0.05, 0.0]])
+    _, period, direction = P.drop_low(height, np.array([[10.0, 17.0, 0.0]]), np.array([[300.0, 180.0, 0.0]]))
+    assert np.isfinite(period).tolist() == [[True, False, False]]
+    assert P.any_swell_from(direction, [180.0, 300.0, 0.0]).tolist() == [[False, True, False]]
+
+
+def test_any_swell_is_enough_for_the_first_rule_but_not_for_the_filter():
+    # a high swell from the north-west carries the arrival, and a low one from the south is there as well
+    direction = np.array([[310.0, 185.0, NAN]])
+    carrier = P.swell_of_arrival(np.array([[17.0, 13.0, NAN]]), np.array([18.0]))
+    bearings = [180.0, 315.0]
+    assert P.any_swell_from(direction, bearings).tolist() == [[True, True]]
+    assert P.one_swell_from(direction, carrier, bearings).tolist() == [[False, True]]
+
+
+def test_the_tolerance_holds_across_north():
+    direction = np.array([[350.0, NAN, NAN]])
+    assert P.any_swell_from(direction, [30.0, 34.9, 35.1, 305.0, 304.9]).tolist() == [[True, True, False, True, False]]
+
+
+def test_no_swell_and_no_carrier_come_from_nowhere():
+    direction = np.array([[180.0, NAN, NAN], [NAN, NAN, NAN]])
+    assert P.one_swell_from(direction, np.array([-1, 0]), [180.0]).tolist() == [[False], [False]]
+
+
+def test_the_share_counts_only_the_arrivals_of_the_source():
+    holds = np.array([[1, 0], [0, 0], [1, 1], [0, 1]], bool)        # time x sources
+    steps = np.array([0, 2, 3])
+    hit = np.array([[1, 0], [1, 1], [0, 0]], bool)                  # arrivals x sources
+    assert P.share_at(holds, steps, hit).tolist() == [1.0, 1.0]
+    assert P.share_at(holds, steps, np.ones((3, 2), bool)).tolist() == [2 / 3, 2 / 3]
+    assert P.share_at(holds, steps, np.zeros((3, 2), bool)).tolist() == [0.0, 0.0]
+
+
+def test_the_usual_share_is_that_of_the_months_of_the_arrivals():
+    months = np.array([1, 1, 1, 1, 7, 7, 7, 7])
+    holds = np.array([1, 0, 0, 0, 1, 1, 1, 0], bool)[:, None]       # 25% in January, 75% in July
+    valid = np.ones(8, bool)
+    steps = np.array([0, 4, 5])
+    assert P.usual_share(holds, months, valid, steps, np.array([[1], [0], [0]], bool)).tolist() == [0.25]
+    assert np.isclose(P.usual_share(holds, months, valid, steps, np.ones((3, 1), bool))[0], (0.25 + 0.75 + 0.75) / 3)
+    valid[4:6] = False                                              # steps that cannot hold an arrival are left out
+    assert P.usual_share(holds, months, valid, steps, np.array([[0], [1], [0]], bool)).tolist() == [0.5]
+
+
+def test_the_half_years_are_read_in_order_at_the_right_cells(tmp_path):
+    lat, lon = [20.0, 18.0], [200.0, 202.0]
+    for n, (half, start) in enumerate((("H1", "2010-01-01"), ("H2", "2010-07-01"))):
+        time = pd.date_range(start, periods=2, freq="6h")
+        base = np.array([[[1, 2], [3, 4]], [[5, 6], [7, 8]]], np.float32) + 10 * n
+        data = {f"{name}{k}": (("valid_time", "latitude", "longitude"), base + 100 * k)
+                for name in ("swh", "mwp", "mwd") for k in (1, 2, 3)}
+        xr.Dataset(data, {"valid_time": time, "latitude": lat, "longitude": lon}).to_netcdf(
+            tmp_path / f"era5_partitions_2010_{half}.nc")
+    times, height, _, direction = P.load_swells([18.0, 20.0], [200.0, 202.0], years=(2010,), folder=tmp_path)
+    assert len(times) == 4 and pd.DatetimeIndex(times).is_monotonic_increasing
+    assert height.shape == (4, 2, 3)
+    assert height[0].tolist() == [[103, 203, 303], [102, 202, 302]]
+    assert direction[2, 0].tolist() == [113, 213, 313]

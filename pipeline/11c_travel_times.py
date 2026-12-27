@@ -220,7 +220,7 @@ def main():
     axes[0].set_ylabel("speed of the edge / speed of its swell")
     axes[0].set_title("a) the edges are too fast, near ones most", loc="left", fontsize=10)
     axes[0].legend(fontsize=8)
-    for (name, profile), colour in zip(profiles.items(), ("#0072b2", "#d55e00", "#009e73")):
+    for (name, profile), colour in zip(profiles.items(), ("#0072b2", "#cc79a7", "#e6ab02")):
         axes[1].plot((BINS[:-1] + BINS[1:]) / 2, 100 * profile, marker="o", ms=4, color=colour,
                      label=SHORT.get(name, name))
     axes[1].axvline(1, color="grey", lw=0.8, ls="--")

@@ -13,8 +13,9 @@ waves of a far storm arrive first, as a jump of the peak wave period. It
 defines arrival events on the peak period at five coastal nodes, and tests
 every node as a source of these arrivals with the link measure, the
 whole-year shifts and the 99.9th percentile of step 5. The speed and land
-filters of step 6 are applied; the direction filter cannot be. The method is
-explained in `src/arrivals.py`.
+filters of step 6 are applied. The direction is checked afterwards, by
+`pipeline/ext_far_direction.py`, because it needs the swell partitions. The
+method is explained in `src/arrivals.py`.
 
 Usage, from the repository root, after steps 2 and 4:
   python pipeline/ext_far_sources.py
@@ -42,7 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import arrivals as A  # noqa: E402
 from src import links as L  # noqa: E402
 from src import network as W  # noqa: E402
-from src.era5 import PEAK_PERIOD_VAR, PROCESSED, PROJECT_YEARS, RESULTS, SWELL_VARS, open_year  # noqa: E402
+from src.era5 import PEAK_PERIOD_VAR, PROCESSED, RESULTS  # noqa: E402
 from src.events import MAX_GAP_STEPS, STEP_HOURS, event_matrix, load_events, node_columns  # noqa: E402
 from src.geo import gc_km  # noqa: E402
 from src.masks import load_masks, node_table  # noqa: E402
@@ -55,19 +56,6 @@ FAR_KM = 5000.0         # a source counts as far from this distance on
 SUMMER = (5, 6, 7, 8, 9)    # months of the southern winter, when the Southern Ocean sends the most swell north
 
 FAR_SOURCES_FILE = PROCESSED / "far_sources.csv"
-
-
-def period_at(masks, node_ids):
-    """Peak wave period at the given nodes for all years: the time stamps and a time x node table (NaN where missing)."""
-    rows, cols = node_columns(masks)
-    rows, cols = rows[node_ids], cols[node_ids]
-    times, parts = [], []
-    for year in PROJECT_YEARS:
-        ds = open_year(year, SWELL_VARS[:1], optional=(PEAK_PERIOD_VAR,))
-        times.append(ds.valid_time.values)
-        parts.append(ds[PEAK_PERIOD_VAR].values[:, rows, cols].astype(np.float32))
-        ds.close()
-    return np.concatenate(times), np.concatenate(parts)
 
 
 def main():
@@ -84,7 +72,7 @@ def main():
     n_targets = len(TARGETS)
 
     # ---- arrival events at the targets ----------------------------------------------------------
-    period_times, period = period_at(masks, target)
+    period_times, period = A.period_at(masks, target)
     if not np.array_equal(period_times, times):
         sys.exit("The ERA5 files and events.nc have different time axes. Run pipeline/04_build_events.py again.")
     arrivals, arrival_thr = A.arrival_events(period, months)
@@ -165,7 +153,8 @@ def main():
         f"{L.SIG_PCT:g}th percentile, per target in {per_target} groups of sources (3 latitude bands x "
         f"{A.SOURCE_GROUPS} groups by event number).",
         "- Filters of step 6: speed and land. No direction filter: the mean swell direction of ERA5 mixes all swell "
-        "at a node, and a far swell of low height does not turn it.",
+        "at a node, and a far swell of low height does not turn it. The direction is checked with the single swells of "
+        "ERA5 in `ext_far_direction.md`.",
         f"- Years with a peak period: {years_with_period.min()} to {years_with_period.max()}. A year without it has "
         "no arrivals.",
         "",

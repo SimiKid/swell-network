@@ -44,12 +44,20 @@ The script fetches the buoys first. It then sends one ERA5 request per year. Cop
 
 ### Swell partitions (optional)
 
-`pipeline/01b_download_partitions.py` fetches the height, mean period and mean direction of the first, second and third swell partition of ERA5, 2005 to 2025, for the direction check of the far-source candidates (see the extension below). No pipeline step needs them. By default it takes the whole Pacific box, with all five targets of the extension, about 3 GB. `--area=coasts` takes only a small box around the Hawaii and California targets; it saves disk space but not queue time, because the area does not change the cost of a request. A year of the nine variables exceeds the cost limit of Copernicus, so the script sends one request per half year, 42 in all, one after another. It starts with a one-month probe and checks it before the large requests. The files go to `data/era5_partitions/<area>/`.
+`pipeline/01b_download_partitions.py` fetches the height, mean period and mean direction of the first, second and third swell partition of ERA5, 2005 to 2025, for the direction check of the far-source candidates (see the extension below). No pipeline step needs them, only the extension `ext_far_direction.py`. By default it takes the whole Pacific box, with all five targets of the extension, about 3 GB. `--area=coasts` takes only a small box around the Hawaii and California targets; it saves disk space but not queue time, because the area does not change the cost of a request. A year of the nine variables exceeds the cost limit of Copernicus, so the script sends one request per half year, 42 in all, one after another. It starts with a one-month probe and checks it before the large requests. The files go to `data/era5_partitions/<area>/`.
 
 ```bash
 .venv/bin/python pipeline/01b_download_partitions.py --dry-run
 .venv/bin/python pipeline/01b_download_partitions.py --probe-only
 .venv/bin/python pipeline/01b_download_partitions.py
+```
+
+### Buoys of the southern hemisphere (optional)
+
+`pipeline/01c_download_south_buoys.py` fetches six Waverider buoys off New South Wales from the Australian Ocean Data Network and NOAA buoy 51209 off American Samoa into `data/buoys_south/`, about 30 MB. Only step 14b needs them. The New South Wales data is licensed under CC BY 4.0 and has to be credited, as in the data section of the report. Its files also ask not to pass the data on to third parties, so every group member runs the script instead of copying the folder.
+
+```bash
+.venv/bin/python pipeline/01c_download_south_buoys.py
 ```
 
 ## Pipeline
@@ -120,15 +128,26 @@ The pipeline steps and the milestones of `docs/PLAN.md` are numbered differently
 
 ## Extension: far sources (proposal)
 
-`pipeline/ext_far_sources.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and no other step reads its output. The group and the teaching assistants have to agree before the report uses it.
+`pipeline/ext_far_sources.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and only the two extensions below read its output. The group and the teaching assistants have to agree before the report uses it.
 
-The network has no Southern Ocean sources for Hawaii and California, because swell from a far storm is too low at the coast to give an event there. The extension looks for the same swell by its period: the longest waves of a far storm arrive first, as a jump of the peak wave period. It defines arrival events on the peak period at five coastal nodes and tests every node as a source of these arrivals, with the link measure, the whole-year shifts and the 99.9th percentile of step 5, and with the speed and land filters of step 6. The direction filter cannot be applied, so the sources are candidates and not edges of the network. `results/ext_far_sources.md` holds the result and its limits, and `src/arrivals.py` explains the method.
+The network has no Southern Ocean sources for Hawaii and California, because swell from a far storm is too low at the coast to give an event there. The extension looks for the same swell by its period: the longest waves of a far storm arrive first, as a jump of the peak wave period. It defines arrival events on the peak period at five coastal nodes and tests every node as a source of these arrivals, with the link measure, the whole-year shifts and the 99.9th percentile of step 5, and with the speed and land filters of step 6. The direction is checked by the next extension. The sources are candidates and not edges of the network. `results/ext_far_sources.md` holds the result and its limits, and `src/arrivals.py` explains the method.
 
 ```bash
 .venv/bin/python pipeline/ext_far_sources.py
 ```
 
 Needs steps 2 and 4, and step 6 for the comparison with the network. Takes about 1 minute and 2 GB of memory. Writes `data/processed/far_sources.csv`, `results/ext_far_sources.md` and `results/ext_far_sources.png`.
+
+## Extension: direction filter for the far sources (proposal)
+
+`pipeline/ext_far_direction.py` checks whether the swell of the arrivals comes from the side of the candidate source, within 45 degrees as in the network. It uses the three single swells per cell of ERA5, and of these the one that carries the arrival: the swell whose mean period is closest to the peak wave period. It compares the result with ordinary times of the same months, repeats it with other constants, and checks the seasonal shares with the candidates that remain. The method is explained in `src/partitions.py`. Result and limits: `results/ext_far_direction.md`.
+
+```bash
+.venv/bin/python pipeline/ext_far_sources.py
+.venv/bin/python pipeline/ext_far_direction.py
+```
+
+Needs the swell partitions (`pipeline/01b_download_partitions.py`, see above). Takes about 30 seconds and 2 GB of memory. Writes `data/processed/far_direction.csv`, `results/ext_far_direction.md` and `results/ext_far_direction.png`.
 
 ## Extension: far sources in time slices (proposal)
 
@@ -143,7 +162,7 @@ Takes about 1 minute and 1.5 GB of memory after the far-source extension. Writes
 
 ## Extension: wind-sea check (proposal)
 
-`pipeline/ext_wind_sea.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and no other step reads its output. The group and the teaching assistants have to agree before the report uses it.
+`pipeline/ext_wind_sea.py` is not part of the pipeline. It changes nothing in the events, the links or the network, and only the optional step 11c reads its output, for the wind-sea curves of its figure and table. The group and the teaching assistants have to agree before the report uses it.
 
 A storm that moves from one node to the next gives an edge although no swell travelled between the two. The extension looks for these edges with the wind sea, the part of the sea that the local wind is raising: the square root of `swh`^2 - `shts`^2. A storm was at a node when its wind sea was above the 95th percentile of the calendar month. An event is local when a storm was at its node in the 48 hours before its peak. An edge fails the wind-sea check when more than half of the target events that it counted are local. The result is a flag per edge, like the period check of step 6, and a map of the share of local events per node. `results/ext_wind_sea.md` holds the result and its limits, and `src/windsea.py` explains the method.
 
@@ -196,8 +215,8 @@ GitHub runs the linter and the tests for every pull request and every push to `m
 | Path | Content |
 |---|---|
 | `data/` | Downloaded data, ignored by Git. The pipeline writes derived data to `data/processed/` |
-| `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `events.py` swell events, `links.py` link scan and significance, `network.py` filters and network, `measures.py` statistical properties of the network, `centrality.py` PageRank and betweenness, `nullmodels.py` random networks for comparison, `communities.py` swell basins, `sources.py` source maps of a coast, `maps.py` maps of node values for the figures, `geo.py` distances, `derived.py` fingerprints of the derived files, `arrivals.py` arrival events of the far-source extension, `windsea.py` local events and the wind-sea check of the second extension, `slices.py` link measure per time slice and the shuffle tests, `enso.py` El Niño and La Niña years and the index per year, `elnino.py` in-strength per year against the strength of El Niño |
-| `pipeline/` | Numbered steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/`. The other steps are listed under Pipeline. `check_derived.py`, `ext_far_sources.py`, `ext_far_slices.py` and `ext_wind_sea.py` are not steps: see Sharing the derived files and the Extension sections |
+| `src/` | Shared code: `era5.py` file access, `masks.py` cell categories, `buoys.py` buoy cleaning, `events.py` swell events, `links.py` link scan and significance, `network.py` filters and network, `measures.py` statistical properties of the network, `centrality.py` PageRank and betweenness, `nullmodels.py` random networks for comparison, `communities.py` swell basins, `sources.py` source maps of a coast, `maps.py` maps of node values for the figures, `geo.py` distances, `derived.py` fingerprints of the derived files, `arrivals.py` arrival events of the far-source extension, `partitions.py` direction filter of the far-source extension, `windsea.py` local events and the wind-sea check of the second extension, `slices.py` link measure per time slice and the shuffle tests, `enso.py` El Niño and La Niña years and the index per year, `elnino.py` in-strength per year against the strength of El Niño |
+| `pipeline/` | Numbered steps. `01_download_data.py` downloads the buoy files and the ERA5 swell fields into `data/`. The other steps are listed under Pipeline. `check_derived.py`, `ext_far_sources.py`, `ext_far_direction.py`, `ext_far_slices.py` and `ext_wind_sea.py` are not steps: see Sharing the derived files and the Extension sections |
 | `tests/` | Tests of the shared code, run with pytest (no downloaded data needed) |
 | `Makefile`, `pyproject.toml`, `.pre-commit-config.yaml`, `.github/` | Shortcuts for the commands of this page (`make help`), the settings of the linter and of pytest, optional checks before a commit, and the checks that GitHub runs on pull requests. See `CONTRIBUTING.md` |
 | `results/` | Figures and tables for the report, and the node list `02_nodes.csv` |

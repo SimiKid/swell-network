@@ -179,6 +179,7 @@ def main():
     sydney = coast_node(lat, lon, tested, *[c for c in COASTS if c[0] == "eastern Australia"][0][1:])
     syd = table.set_index("node").loc[sydney]
     off = table[(table.latitude == -34) & (table.longitude >= 160) & (table.longitude <= 172)]
+    kept = off.sources / off.significant                # share of the significant links that pass the filters
 
     # ---- summary ---------------------------------------------------------------------------------
     def row(r):
@@ -218,8 +219,10 @@ def main():
         f"of 40 S) at the coast node against {off.open_ocean.min()} to {off.open_ocean.max()} "
         f"({off.open_belt.min()} to {off.open_belt.max()}) offshore. Paths to the coast are open, but the swell "
         "on them seldom gives events at the coast.",
-        f"- The links are lost at the significance test, not at the filters: {syd.significant} significant links "
-        f"at the coast node, against {off.significant.min()} to {off.significant.max()} offshore.",
+        f"- The links are lost mostly at the significance test: {syd.significant} significant links at the coast node, "
+        f"against {off.significant.min()} to {off.significant.max()} offshore. The filters take a larger part as well: "
+        f"{100 * syd.sources / syd.significant:.0f}% of the significant links pass them at the coast node, against "
+        f"{100 * kept.min():.0f}% to {100 * kept.max():.0f}% offshore.",
         "",
         "## The nodes of the lines",
         "",
@@ -257,7 +260,7 @@ def main():
         for la, lons in OFFSHORE:
             ax.plot([min(lons), max(lons)], [la, la], color="white", lw=0.8, ls="--")
     axes[0].set_ylabel("latitude (degrees north)")
-    fig.suptitle("Eastern Australia: the sources follow the exposure to swell from the south-west "
+    fig.suptitle("Eastern Australia: sources and exposure to swell from the south-west "
                  "(red circle: coast node of step 11)", fontsize=10)
     fig.savefig(RESULTS / f"{OUT}.png", dpi=150)
     print(f"Wrote results/{OUT}.md, .csv and .png")
