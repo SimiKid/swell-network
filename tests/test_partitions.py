@@ -5,6 +5,7 @@ Small artificial swells whose answer is known. No downloaded data is needed.
 """
 import numpy as np
 import pandas as pd
+import pytest
 import xarray as xr
 
 from src import partitions as P
@@ -96,21 +97,58 @@ def test_a_year_runs_from_july_to_june():
     assert P.july_year(times).tolist() == [2009, 2010, 2010, 2010, 2010]
 
 
+def write_half(folder, year, half, start, height, direction, periods=2):
+    """A half-year file with one swell of the given height and direction at every cell, and two empty swells."""
+    time = pd.date_range(start, periods=periods, freq="6h")
+    dims, shape = ("valid_time", "latitude", "longitude"), (periods, 2, 2)
+    data = {}
+    for k in (1, 2, 3):
+        data[f"swh{k}"] = (dims, np.full(shape, height if k == 1 else 0.0, np.float32))
+        data[f"mwp{k}"] = (dims, np.full(shape, 12.0, np.float32))
+        data[f"mwd{k}"] = (dims, np.full(shape, direction, np.float32))
+    xr.Dataset(data, {"valid_time": time, "latitude": [20.0, 18.0], "longitude": [200.0, 202.0]}).to_netcdf(
+        folder / f"era5_partitions_{year}_{half}.nc")
+
+
 def test_the_energy_per_year_is_the_mean_over_its_two_half_years(tmp_path):
+    for year, half, start, height, direction in (
+            (2010, "H1", "2010-01-01", 7.0, 90.0), (2010, "H2", "2010-07-01", 1.0, 0.0),
+            (2011, "H1", "2011-01-01", 3.0, 0.0), (2011, "H2", "2011-07-01", 2.0, 180.0),
+            (2012, "H1", "2012-01-01", 2.0, 180.0), (2012, "H2", "2012-07-01", 9.0, 0.0)):
+        write_half(tmp_path, year, half, start, height, direction)
+    months, steps, energy = P.month_energy([20.0, 18.0], [200.0, 202.0], [np.array([0, 1])], (2010, 2011, 2012),
+                                           min_periods=(10.0, 13.0), folder=tmp_path)
+    assert len(months) == 36 and steps.sum() == 12 and energy.shape == (36, 1, 2, P.N_SECTORS)
+    years = P.year_means(P.north_south(energy), steps, months, [2010, 2011])
+    assert years[:, 0, 0].tolist() == [[5.0, 0.0], [0.0, 4.0]]      # (1 + 1 + 9 + 9) / 4 from the north, then the south
+    assert not years[:, 0, 1].any()                                 # no swell reaches a period of 13 s
+    winter = P.year_means(P.north_south(energy), steps, months, [2010, 2011], calendar_months=(1, 2, 3))
+    assert winter[:, 0, 0].tolist() == [[9.0, 0.0], [0.0, 4.0]]     # only January of the second calendar year
+
+
+def test_the_sectors_add_up_to_the_two_halves(tmp_path):
+    rng = np.random.default_rng(5)
+    time = pd.date_range("2010-01-01", periods=40, freq="6h")
+    dims, shape = ("valid_time", "latitude", "longitude"), (40, 2, 2)
+    data = {}
+    for k in (1, 2, 3):
+        data[f"swh{k}"] = (dims, rng.uniform(0, 3, shape).astype(np.float32))
+        data[f"mwp{k}"] = (dims, rng.uniform(6, 16, shape).astype(np.float32))
+        data[f"mwd{k}"] = (dims, rng.choice([0.0, 22.5, 89.0, 90.0, 180.0, 269.9, 270.0, 359.9, 360.0], shape)
+                           .astype(np.float32))
+    coords = {"valid_time": time, "latitude": [20.0, 18.0], "longitude": [200.0, 202.0]}
+    xr.Dataset(data, coords).to_netcdf(tmp_path / "era5_partitions_2010_H1.nc")
+    write_half(tmp_path, 2010, "H2", "2010-07-01", 0.0, 0.0)
     lat, lon = [20.0, 18.0], [200.0, 202.0]
-    for year, half, start, height in ((2010, "H2", "2010-07-01", 1.0), (2011, "H1", "2011-01-01", 3.0),
-                                      (2011, "H2", "2011-07-01", 2.0), (2012, "H1", "2012-01-01", 2.0)):
-        time = pd.date_range(start, periods=2, freq="6h")
-        dims, shape = ("valid_time", "latitude", "longitude"), (2, 2, 2)
-        north = (year, half) in ((2010, "H2"), (2011, "H1"))
-        data = {}
-        for k in (1, 2, 3):
-            data[f"swh{k}"] = (dims, np.full(shape, height if k == 1 else 0.0, np.float32))
-            data[f"mwp{k}"] = (dims, np.full(shape, 12.0, np.float32))
-            data[f"mwd{k}"] = (dims, np.full(shape, 0.0 if north else 180.0, np.float32))
-        xr.Dataset(data, {"valid_time": time, "latitude": lat, "longitude": lon}).to_netcdf(
-            tmp_path / f"era5_partitions_{year}_{half}.nc")
-    energy, steps = P.year_energy([20.0, 18.0], [200.0, 202.0], [2010, 2011], min_period=10.0, folder=tmp_path)
-    assert steps.tolist() == [4, 4]
-    assert energy[0].tolist() == [[5.0, 0.0], [5.0, 0.0]]      # (1 + 1 + 9 + 9) / 4 from the north
-    assert energy[1].tolist() == [[0.0, 4.0], [0.0, 4.0]]      # the next year comes from the south
+    _, steps, energy = P.month_energy(lat, lon, [np.array([0]), np.array([0, 1])], (2010,), (0.0, 10.0), tmp_path)
+    _, height, period, direction = P.load_swells(lat, lon, (2010,), tmp_path, halves=("H1",))
+    for k, limit in enumerate((0.0, 10.0)):
+        direct = P.energy_by_half(height, period, direction, limit)            # time x places x 2
+        assert np.allclose(P.north_south(energy)[:, 0, k].sum(0), direct[:, 0].sum(0))
+        assert np.allclose(P.north_south(energy)[:, 1, k].sum(0), direct.mean(1).sum(0))
+    assert steps.sum() == 42
+
+
+def test_a_gap_in_the_years_is_refused(tmp_path):
+    with pytest.raises(ValueError):
+        P.month_energy([20.0], [200.0], [np.array([0])], (2010, 2012), folder=tmp_path)
