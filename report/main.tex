@@ -240,9 +240,9 @@ Our validation has four parts: we run the code on simulated swell with a known s
 \begin{equation} \label{eq:slice}
 q_{ij}(S) = \frac{M_{ij}(S)}{\sqrt{n_i(S)\, n_j(S)}},
 \end{equation}
-where $M_{ij}(S)$ is the number of events at $j$ in slice $S$ following an event at $i$ within the edge's window, and $n_i(S)$ is the number of events at node $i$ in that slice. A network per slice would mostly reflect noise, because the significance test needs many events per pair. We compare October to March with April to September, and El Ni\~no with La Ni\~na years. Each year runs from July to June because El Ni\~no peaks around the turn of the year, giving 20 such years. To avoid circularity, each year's state comes from NOAA's Relative Oceanic Ni\~no Index \citep{RONI}, not our events: six El Ni\~no, eleven La Ni\~na and three neutral years.
+where $M_{ij}(S)$ is the number of events at $j$ in slice $S$ following an event at $i$ within the edge's window, and $n_i(S)$ is the number of events at node $i$ in that slice. A network per slice would mostly reflect noise. We compare October to March with April to September, and El Ni\~no with La Ni\~na years. A year runs from July to June, because El Ni\~no peaks around the turn of the year. The state of each of the 20 years comes from NOAA's Relative Oceanic Ni\~no Index \citep{RONI}, not from our events: six El Ni\~no, eleven La Ni\~na and three neutral years.
 
-For each coast we compare the number of events, the supply (sum of $q$ over its sources), and the $q$-weighted mean source distance and bearing. Because any two groups of years differ somewhat, we shuffle the year labels 9,999 times, and for the season we swap the two halves of random years. The p-value is the share of shuffles with a difference at least as large. We adjust each table's p-values for the number of tests \citep{Benjamini1995}, with 0.05 as the limit. We compare the extension's candidate sources in the same way over the 19 years that have a peak period.
+For each coast we compare the number of events, the supply (sum of $q$ over its sources), and the $q$-weighted mean source distance and bearing. Any two groups of years differ somewhat, so we shuffle the year labels 9,999 times (for the season, the two halves of random years). The p-value is the share of shuffles with a difference at least as large, adjusted per table for the number of tests \citep{Benjamini1995}, with 0.05 as the limit. The extension's candidate sources are compared in the same way over the 19 years with a peak period.
 
 \subsection{Methods from outside the course}
 
@@ -544,7 +544,7 @@ Chance does not explain the candidates. Before the filters, held-out year shifts
 
 \subsection{Answer 4. The far supply follows the season} \label{sec:res-time}
 
-\paragraph{Season.} Northern hemisphere coasts have most of their events in winter: Hawaii has 16.6 events per year at the October to March rate and 6.4 for April to September, while California has 19.9 and 10.9 (adjusted p of 0.003 and 0.005). Network sources hardly move, with no change in supply, distance or bearing passing the test at any of the four coasts. The winter peak depends on the 10 s period limit (Section~\ref{sec:res-sensitivity}), so it describes long swell, not all swell.
+\paragraph{Season.} Northern hemisphere coasts have most of their events in winter: Hawaii has 16.6 events per year at the October to March rate and 6.4 for April to September, while California has 19.9 and 10.9 (adjusted p of 0.003 and 0.005). Network sources hardly move: no change in supply, distance or bearing passes the test at any of the four coasts. The winter peak depends on the 10 s period limit (Section~\ref{sec:res-sensitivity}), so it describes long swell, not all swell.
 
 The candidate sources of Section~\ref{sec:res-period} do move (Fig.~\ref{fig:far-slices}, Table~\ref{tab:far-slices}). From April to September, 70\% of the supply by period at the south side of Hawaii comes from across the equator, against 29\% from October to March. At California it is 56\% against 28\%. Both sides change, not just the own hemisphere: cross-equator supply (the sum of $q$ over candidates on the other side) rises from 34.7 to 94.3 at the south side of Hawaii and from 37.6 to 70.9 at California, while own-hemisphere supply falls from 85.9 to 41.4 and from 96.4 to 54.8. April to September is winter in the Southern Ocean, when its storms are expected to send the most swell north.
 
@@ -573,13 +573,13 @@ California & Share from across the equator & 28\% & 56\% & 0.001 \\
     \label{fig:far-slices}
 \end{figure}
 
-\paragraph{El Ni\~no.} At individual coasts, no difference between El Ni\~no and La Ni\~na years passes the test, neither in the network nor among the candidates. The largest is at Hawaii, with 15.3 events per year in El Ni\~no years and 9.4 in La Ni\~na years (p of 0.007 before adjustment, 0.054 after, just above the limit).
+\paragraph{El Ni\~no.} At single coasts, no difference between El Ni\~no and La Ni\~na years passes the test, in the network or among the candidates. The largest is at Hawaii, with 15.3 events per year against 9.4 (adjusted p of 0.054).
 
-Across the whole Pacific, the sinks do change (Fig.~\ref{fig:enso-maps}). In-strength differs (p of 0.05 or less) at 12.2\% of nodes, against a mean of 5.0\% in shuffled maps, and only 0.7\% of shuffled maps reach that share. In El Ni\~no years, in-strength is lower in the far east of the tropical Pacific and higher in its centre. For out-strength, 10.1\% of nodes differ, and 6.2\% of shuffled maps reach it, so a change in the sources is not established.
+Across the whole Pacific, the sinks do change (Fig.~\ref{fig:enso-maps}). In-strength differs (p of 0.05 or less) at 12.2\% of nodes, against 5.0\% in shuffled maps, and only 0.7\% of these reach that share. In El Ni\~no years it is lower in the far east of the tropical Pacific and higher in its centre. For out-strength, 6.2\% of shuffled maps reach the real share of 10.1\%, so a change in the sources is not established.
 
-We repeated the test with the El Ni\~no index as a number (\texttt{pipeline/16\_el\_nino.py}), comparing each node's in-strength over 20 years with the November to January Relative Oceanic Ni\~no Index. One test asks whether more nodes follow the index than with shuffled years, and the second predicts each year's index from its map using the pattern of the other 19 years. Both pass in the network (p of 0.0065 and 0.0063) and strict network (p of 0.0274 and 0.0360), with correlations of 0.58 and 0.44 between predicted and real index. This links the map of the sinks to El Ni\~no. However, the result needs the strong years: it holds without 2015/16 and for 172 of the 190 pairs of years that can be left out, but not without all three years with an index of 1.4 or more (2009/10, 2015/16 and 2023/24). Splitting this in-strength by the latitude band in which its edges start (\texttt{pipeline/18\_el\_nino\_sources.py}) points to northern sources for the rise in the centre (62\% of the change against 36\% of the usual in-strength, r of 0.45) and to southern sources for the fall in the far east (110\% against 64\%, r of $-0.52$). Neither passes after adjustment over the six series (p of 0.084 for both), so the direction is seen but not established.
+With the El Ni\~no index as a number (\texttt{pipeline/16\_el\_nino.py}), we compare each node's in-strength with the November to January Relative Oceanic Ni\~no Index. One test asks whether more nodes follow the index than with shuffled years, and a second predicts each year's index from its map with the pattern of the other 19 years. Both pass in the network (p of 0.0065 and 0.0063) and the strict network (p of 0.0274 and 0.0360). This links the map of the sinks to El Ni\~no, but the result needs the strong years: it holds for 172 of the 190 pairs of years that can be left out, and not without the three years with an index of 1.4 or more. Split by the latitude band in which the edges start (\texttt{pipeline/18\_el\_nino\_sources.py}), this in-strength points to northern sources for the rise in the centre (62\% of the change against 36\% of the usual in-strength, r of 0.45) and to southern sources for the fall in the far east (110\% against 64\%, r of $-0.52$), but neither passes after adjustment over six series (p of 0.084 for both).
 
-A second measure without the network supports the first part (\texttt{pipeline/19\_el\_nino\_swell.py}). At the nodes of the centre, the energy of the single swells of ERA5 with periods of at least 10 s that arrive from the north rises with the index (r of 0.84, adjusted p of 0.0002, and r of 0.61 without the three strong years), and buoy 51004 inside the centre agrees (r of 0.80 over 17 years). All swell there rises, most of it from the north-west and north in northern winter. The fall from the south in the far east does not show in the energy (r of $-0.19$).
+The single swells of ERA5 support the first part without the network (\texttt{pipeline/19\_el\_nino\_swell.py}). In the centre, the energy of the swells of at least 10 s from the north rises with the index (r of 0.84, adjusted p of 0.0002; 0.61 without the three strong years), and buoy 51004 there agrees (r of 0.80 over 17 years). All swell there rises, mostly from the north-west and north in northern winter. In the far east, the energy from the south shows no clear fall (r of $-0.19$).
 
 \begin{figure}[!ht]
     \centering
@@ -605,14 +605,14 @@ For one million years ago, the rules would draw nearly the same network. Plates 
 
 \subsection{Other methods of the course} \label{sec:res-other}
 
-We also applied five other methods from the course. They describe the network structure and add little to the four answers.
+Five other methods from the course describe the network structure and add little to the four answers.
 
 \begin{itemize}
 \item Betweenness \citep{Brandes2001} jumps from cell to cell (rank correlation 0.31 with neighbouring cells, against 1.00 for out-strength), so it marks no corridors.
-\item PageRank \citep{Brin1998} on the reversed network collects at nodes with no incoming edges, off Japan and at the western edge of the data box, so it does not rank the sources.
-\item Robustness to node removal has no physical counterpart in an ocean. The full network holds together until 95\% of its nodes are removed.
-\item Spreading along chains of edges is not swell travel. A chain is faster than the direct edge for 85\% of the edges, which no real swell path allows.
-\item The k-shell \citep{Kitsak2010} ignores edge direction and is the worst predictor of the spreading ability of a node in all four cases tested.
+\item PageRank \citep{Brin1998} on the reversed network collects at nodes without incoming edges at the western edge of the data box, so it does not rank the sources.
+\item Node removal has no physical counterpart in an ocean, and the full network holds together until 95\% of its nodes are removed.
+\item Spreading along chains of edges is not swell travel: a chain is faster than the direct edge for 85\% of the edges.
+\item The k-shell \citep{Kitsak2010} ignores edge direction and predicts the spreading ability of a node worst in all four cases.
 \end{itemize}
 
 \section{Discussion \& Conclusion}
@@ -629,7 +629,7 @@ How we define an event also decides which sources appear. A height threshold sel
 
 We should therefore read travel times as ranges. For a source 3,000 km from Hawaii, California or Chile, the most common delay is 2.3 days and the swell time 2.8 days. About half that gap comes from using the most common rather than the mean delay. The regions do not depend on the constants we chose, whereas the number of sources and the winter peak of the northern coasts do.
 
-\paragraph{Does the supply change?} The season decides where the far swell of Hawaii and California comes from. The climate state does not show at single coasts, though the map of the sinks changes overall. With six El Ni\~no and eleven La Ni\~na years, we can only detect large differences, so this does not rule out a coastal effect. Wave-climate studies find that El Ni\~no changes wave direction most in the tropics and subtropics \citep{Oderiz2020}. That direction change would move the sources of a coast, so those latitudes are where we would expect our network to show it.
+\paragraph{Does the supply change?} The season decides where the far swell of Hawaii and California comes from. The climate state does not show at single coasts, though the map of the sinks changes overall. With six El Ni\~no and eleven La Ni\~na years only large differences can be detected, so a coastal effect is not ruled out. El Ni\~no changes wave direction most in the tropics and subtropics \citep{Oderiz2020}, which would move the sources of a coast, so that is where we would expect our network to show it.
 
 Using El Ni\~no strength as a number links the map of the sinks to the index in both the network and the strict network. This link rests on a few strong years and reflects how reliably swell arrives at a place, not how much or how high.
 
@@ -653,7 +653,7 @@ Several other methods assume that something passes from node to node, whereas sw
 \item Drawn networks. The richer random networks take averages from the real network, and the rules without wave data were written with it in mind. This favours both.
 \item The data box. Nodes near 60 S and 120 E lose outside sources. Cells shrink towards the poles, so node counts are not area counts.
 \item Weak nodes. The 168 nodes with fewer than two events per year are not tested, so an empty row does not prove no swell arrives.
-\item El Ni\~no. Twenty years hold only a few strong events, and without the three strongest the link to the map of the sinks does not pass the tests. The tests followed an exploratory analysis of the same 20 years, from which the edges also come.
+\item El Ni\~no. Twenty years hold only a few strong events, and without the three strongest the link to the map of the sinks does not pass the tests. The tests followed an exploratory analysis of the same years, which also gave the edges.
 \item Validation in the south. The southern buoys lie off one coast and one island. The NSW buoys stand close to the shore, so their agreement with ERA5 mixes the model error with the effect of the shelf, and their edges are too short for a strict test of the travel times. For eastern Australia, we read shelter from the swell direction at the node on a 2 degree grid, which resolves Tasmania and Bass Strait only roughly.
 \end{itemize}
 
