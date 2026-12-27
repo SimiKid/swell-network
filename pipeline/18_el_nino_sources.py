@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Step 17: El Niño in depth, second half.
+Step 18: El Niño in depth, second half.
 
 Step 16 found that the in-strength in the tropics changes with the El Niño
 index, with opposite signs in the centre (180 to 240 E) and in the far east
@@ -34,12 +34,12 @@ same sign in the strict network. The p-values of the strict network and the
 runs without 2015/16 and 2023/24 are reported and do not decide.
 
 Usage, from the repository root:
-  python pipeline/17_el_nino_sources.py
+  python pipeline/18_el_nino_sources.py
 
 Writes:
-  results/17_el_nino_sources_summary.md    the rule, the verdict per target, the tables, the checks and the limits
-  results/17_el_nino_sources.csv           the six series per year, for the network and the strict network
-  results/17_el_nino_sources.png           every series against the index
+  results/18_el_nino_sources_summary.md    the rule, the verdict per target, the tables, the checks and the limits
+  results/18_el_nino_sources.csv           the six series per year, for the network and the strict network
+  results/18_el_nino_sources.png           every series against the index
 
 Needs steps 4 and 6. Runs for about 15 seconds and needs about 1.5 GB of memory.
 """
@@ -304,13 +304,13 @@ def main():
         "- 20 years are few. The runs without 2015/16 and 2023/24 show how much the result rests on them.",
     ]
     text = "\n".join(lines) + "\n"
-    (RESULTS / "17_el_nino_sources_summary.md").write_text(text)
+    (RESULTS / "18_el_nino_sources_summary.md").write_text(text)
     print(text)
 
     rows = [{"year": label(y), "roni_ndj": index[t], "network": name, "target": SHORT[k // N_BANDS],
              "sources": E.SOURCE_BANDS[k % N_BANDS], "in_strength": values[t, k]}
             for name, values in series.items() for k in range(len(names)) for t, y in enumerate(YEARS)]
-    pd.DataFrame(rows).to_csv(RESULTS / "17_el_nino_sources.csv", index=False, float_format="%.5g",
+    pd.DataFrame(rows).to_csv(RESULTS / "18_el_nino_sources.csv", index=False, float_format="%.5g",
                               lineterminator="\n")
 
     # ---- figure ------------------------------------------------------------------------------------
@@ -337,9 +337,9 @@ def main():
     for ax in axes[-1]:
         ax.set_xlabel("RONI, November to January")
     fig.tight_layout()
-    fig.savefig(RESULTS / "17_el_nino_sources.png", dpi=110)
+    fig.savefig(RESULTS / "18_el_nino_sources.png", dpi=110)
     plt.close(fig)
-    print("Written: results/17_el_nino_sources_summary.md, 17_el_nino_sources.csv and 17_el_nino_sources.png")
+    print("Written: results/18_el_nino_sources_summary.md, 18_el_nino_sources.csv and 18_el_nino_sources.png")
 
 
 if __name__ == "__main__":

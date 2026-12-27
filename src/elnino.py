@@ -318,7 +318,7 @@ def is_finding(main, strict, limit=LIMIT):
     return all(result[key] <= limit for result in (main, strict) for key in ("p_map", "p_prediction"))
 
 
-# ---- step 17: through which source bands the change comes -----------------------------------------------------------
+# ---- step 18: through which source bands the change comes -----------------------------------------------------------
 #
 # Step 16 shows where the in-strength changes with the index. The in-strength of a node is a sum over its edges, so
 # it can be split by where the edges start: north of 20 N, in the tropics, or south of 20 S. Each part is a series
@@ -327,7 +327,7 @@ def is_finding(main, strict, limit=LIMIT):
 # the swell was made, and the split does not show what causes the change.
 
 SOURCE_BANDS = ("north of 20 N", "tropics", "south of 20 S")
-SERIES_SHUFFLES = 9999      # shuffles of the years for the six series of step 17
+SERIES_SHUFFLES = 9999      # shuffles of the years for the six series of step 18
 
 
 def band_series(matched, year_events, source, target, source_band, target_nodes, n_nodes, keep=None):
@@ -396,7 +396,7 @@ def shares(values):
 
 def is_reproduced(main, strict, expected, limit=LIMIT):
     """
-    The rule of step 17, fixed before the run.
+    The rule of step 18, fixed before the run.
 
     `expected` lists the series that the exploratory check pointed to, as
     pairs of the position of the series and its expected sign. The result

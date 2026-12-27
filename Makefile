@@ -77,8 +77,8 @@ time-slices:  ## step 15: the network by season and by El Niño state
 el-nino:  ## step 16: the in-strength per year against the strength of El Niño
 	$(PYTHON) pipeline/16_el_nino.py
 
-el-nino-sources:  ## step 17: the in-strength of the tropics by the band of its sources against El Niño
-	$(PYTHON) pipeline/17_el_nino_sources.py
+el-nino-sources:  ## step 18: the in-strength of the tropics by the band of its sources against El Niño
+	$(PYTHON) pipeline/18_el_nino_sources.py
 
 analysis:  ## the analysis steps from 07 on, in order; they need the network of step 06
 	$(PYTHON) pipeline/07_network_statistics.py
@@ -91,7 +91,7 @@ analysis:  ## the analysis steps from 07 on, in order; they need the network of 
 	$(PYTHON) pipeline/14_validation.py
 	$(PYTHON) pipeline/15_time_slices.py
 	$(PYTHON) pipeline/16_el_nino.py
-	$(PYTHON) pipeline/17_el_nino_sources.py
+	$(PYTHON) pipeline/18_el_nino_sources.py
 
 null-check:  ## step 05b, optional: the chance model with shifts inside the year
 	$(PYTHON) pipeline/05b_check_null.py
