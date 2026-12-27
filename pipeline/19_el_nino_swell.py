@@ -36,6 +36,28 @@ less after adjustment over these two series (Benjamini and Hochberg). The
 other two series, the runs without single years and the runs with other
 period limits are reported and do not decide.
 
+Checks, added after the first run. They do not change the rule or the
+verdict, and their p-values are not adjusted.
+- Is the direction read the right way? The energy per calendar month must
+  show the northern winter in the swell from the north and the southern
+  winter in the swell from the south.
+- Does a trend over the years make the correlation? The straight line over
+  the years is removed from both series, and the changes from year to year
+  are correlated.
+- Are the years lined up with the index? The correlation must be largest
+  with the index of the same year and small with the year before and after.
+- Does it rest on single years or on the scale? Ranks in place of values,
+  every year left out in turn, the strongest years left out, the older ONI.
+- When in the year does it happen? October to March and April to September.
+- Does one side rise, or all swell? The whole energy of a target and the
+  share of the expected half in it, and the energy per compass sector.
+- Does a measurement agree? A buoy inside a target measures the waves
+  itself. Its record has gaps, so the value of a year is the mean of the
+  differences to the usual value of each calendar month
+  (`elnino.year_anomaly`). A buoy gives the height and the period of all
+  waves and the direction of the dominant ones, so this split is coarser
+  than that of ERA5.
+
 Usage, from the repository root:
   python pipeline/19_el_nino_swell.py
 
@@ -44,9 +66,10 @@ Writes:
   results/19_el_nino_swell.csv           the four series per year
   results/19_el_nino_swell.png           every series against the index
 
-Needs steps 4 to 6 for the node set and the swell partitions of step 1b.
-Runs for a few minutes and needs about 2 GB of memory.
+Needs steps 4 to 6 for the node set, the swell partitions of step 1b and the
+buoy files of step 1. Runs for about 1 minute and needs about 2 GB of memory.
 """
+import itertools
 import sys
 from pathlib import Path
 
@@ -57,11 +80,12 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src import buoys as B  # noqa: E402
 from src import elnino as E  # noqa: E402
 from src import enso  # noqa: E402
 from src import partitions as P  # noqa: E402
 from src import slices as T  # noqa: E402
-from src.era5 import RESULTS  # noqa: E402
+from src.era5 import PROJECT_YEARS, RESULTS  # noqa: E402
 from src.events import MIN_PERIOD  # noqa: E402
 from src.network import load_network  # noqa: E402
 
@@ -74,7 +98,13 @@ EXPECTED = ((0 * N_HALVES + 0, 1),      # into the centre from the north: rises 
             (1 * N_HALVES + 1, -1))     # into the far east from the south: falls with the index
 ONI_PAIR = (2015, 2023)                 # left out in the checks, as in steps 16 and 18
 OTHER_PERIODS = (0.0, 8.0, 12.0)        # s, period limits of the checks: all swell, shorter and longer swell
+LIMITS = (MIN_PERIOD, *OTHER_PERIODS)
 STREAM = {"main": 3000, "no_first": 3001, "no_second": 3002, "no_both": 3003, 0.0: 3010, 8.0: 3011, 12.0: 3012}
+CHECK_STREAM = 3100                     # the checks draw their shuffles from the streams that follow this one
+STRONG_FROM = 1.4                       # RONI of NDJ from which a year counts as strong, as in step 16
+WINTER, SUMMER = (10, 11, 12, 1, 2, 3), (4, 5, 6, 7, 8, 9)      # calendar months of the two seasons
+WIDE = 2                                # sectors of `partitions` that make one sector of the table (45 degrees)
+MONTH_NAMES = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 COLOURS = ("#1f77b4", "#d62728")
 
 
@@ -98,6 +128,31 @@ def test(series, index, stream):
     return result
 
 
+def one(values, index, stream):
+    """
+    Correlation of one series with the index, for the checks.
+
+    Years without a value in either of the two are left out. Returns the
+    correlation, its p-value from shuffling the years (`elnino.series_tests`,
+    not adjusted), the number of years and the number of shuffles.
+    """
+    values, index = np.asarray(values, float), np.asarray(index, float)
+    use = np.isfinite(values) & np.isfinite(index)
+    result = E.series_tests(values[use, None], index[use], rng=np.random.default_rng([E.SEED, stream]))
+    return float(result["r"][0]), float(result["p"][0]), int(use.sum()), result["n_shuffles"]
+
+
+def cell(found):
+    """A result of `one` as text: the correlation and, in brackets, the p-value."""
+    r, p, _, n_shuffles = found
+    return f"{r:+.2f} ({T.p_text(p, n_shuffles, digits=4)})"
+
+
+def ranks(values):
+    """The rank of every value, 1 for the smallest. Equal values share the mean of their ranks."""
+    return pd.Series(values).rank().to_numpy()
+
+
 def is_confirmed(result, limit=E.LIMIT):
     """The rule: both expected series have the expected sign and an adjusted p-value at or below the limit."""
     return all(np.sign(result["r"][k]) == sign and result["decided"][n] <= limit
@@ -106,9 +161,7 @@ def is_confirmed(result, limit=E.LIMIT):
 
 def main():
     RESULTS.mkdir(parents=True, exist_ok=True)
-    missing = [path.name for path in P.partition_files(range(int(YEARS[0]), int(YEARS[-1]) + 2)) if not path.exists()]
-    missing = [name for name in missing if name not in (f"era5_partitions_{YEARS[0]}_H1.nc",
-                                                        f"era5_partitions_{YEARS[-1] + 1}_H2.nc")]
+    missing = [path.name for path in P.partition_files(PROJECT_YEARS) if not path.exists()]
     if missing:
         sys.exit(f"Swell partitions are missing ({len(missing)} files, first {missing[0]}). Run step 1b first.")
     _, nodes = load_network()
@@ -122,13 +175,18 @@ def main():
     places = np.concatenate(regions)
     where = [np.arange(len(regions[0])), len(regions[0]) + np.arange(len(regions[1]))]
 
-    def four(min_period):
-        """Years x 4: the centre from the north and from the south, then the far east."""
-        energy, steps = P.year_energy(lat[places], lon[places], YEARS, min_period)
-        return np.concatenate([energy[:, rows].mean(1) for rows in where], axis=1), steps
+    # one pass over the files: months x targets x period limits x compass sectors
+    months, steps, energy = P.month_energy(lat[places], lon[places], where, PROJECT_YEARS, LIMITS)
+    halves = P.north_south(energy)
+    year_steps = np.array([steps[P.july_year(months) == year].sum() for year in YEARS])
+    print(f"Read the swell partitions: {len(places):,} nodes, {int(year_steps.sum()):,} time steps.", flush=True)
 
-    series, steps = four(MIN_PERIOD)
-    print(f"Read the swell partitions: {len(places):,} nodes, {int(steps.sum()):,} time steps.", flush=True)
+    def four(limit, calendar_months=None):
+        """Years x 4: the centre from the north and from the south, then the far east."""
+        chosen = halves[:, :, LIMITS.index(limit)]
+        return P.year_means(chosen, steps, months, YEARS, calendar_months).reshape(len(YEARS), -1)
+
+    series = four(MIN_PERIOD)
 
     # ---- the runs ----------------------------------------------------------------------------------
     first, second = ONI_PAIR
@@ -143,9 +201,88 @@ def main():
     confirmed = is_confirmed(main_run)
     other = {}
     for limit in OTHER_PERIODS:
-        values, _ = four(limit)
+        values = four(limit)
         other[limit] = (values, test(values, index, STREAM[limit]))
-        print(f"Read the swell partitions again with a period limit of {limit:g} s.", flush=True)
+
+    # ---- checks, added after the first run ---------------------------------------------------------
+    stream = itertools.count(CHECK_STREAM)
+    before, after = enso.year_index(YEARS - 1), enso.year_index(YEARS + 1)
+    oni = enso.year_index(YEARS, enso.ONI)
+    calm = index < STRONG_FROM
+    winter, summer = four(MIN_PERIOD, WINTER), four(MIN_PERIOD, SUMMER)
+
+    def straight(values):
+        """What is left of a series after the straight line over the years is removed."""
+        return E.remainder(np.asarray(values, float)[:, None], YEARS, detrend=True)[:, 0]
+
+    checks = [      # name, and the two series to correlate for the expected series k
+        ("Straight line over the years removed from both", lambda k: (straight(series[:, k]), straight(index))),
+        ("Changes from one year to the next", lambda k: (np.diff(series[:, k]), np.diff(index))),
+        ("Ranks in place of values", lambda k: (ranks(series[:, k]), ranks(index))),
+        (f"Without the {int((~calm).sum())} years with a RONI of {STRONG_FROM:g} or more",
+         lambda k: (series[calm, k], index[calm])),
+        ("With the ONI in place of the RONI", lambda k: (series[:, k], oni)),
+        ("With the index of the year before", lambda k: (series[:, k], before)),
+        ("With the index of the year after", lambda k: (series[:, k], after)),
+        ("October to March only", lambda k: (winter[:, k], index)),
+        ("April to September only", lambda k: (summer[:, k], index)),
+    ]
+    extra_rows = [f"| {name} | " + " | ".join(cell(one(*pair(k), next(stream))) for k, _ in EXPECTED) + " |"
+                  for name, pair in checks]
+    left_out = [E.leave_one_out(series[:, k], index) for k, _ in EXPECTED]
+    extra_rows.append("| Every year left out in turn, smallest to largest | "
+                      + " | ".join(f"{values.min():+.2f} to {values.max():+.2f}" for values in left_out) + " |")
+    with_year = [np.corrcoef(values, YEARS)[0, 1] for values in (index, *(series[:, k] for k, _ in EXPECTED))]
+
+    side_rows = []      # the whole energy of a target, and the share of the expected half in it
+    for k, _ in EXPECTED:
+        target, half = divmod(k, N_HALVES)
+        both = series[:, target * N_HALVES:(target + 1) * N_HALVES]
+        whole, share = both.sum(1), both[:, half] / both.sum(1)
+        side_rows.append(f"| {SHORT[target]} | {cell(one(whole, index, next(stream)))} | {P.HALF_NAMES[half]} | "
+                         f"{100 * share.mean():.0f}% | {cell(one(share, index, next(stream)))} |")
+
+    number = np.asarray(months, "datetime64[M]").astype(int) % 12 + 1
+    usual_month = np.array([halves[number == m][:, :, 0].sum(0) / steps[number == m].sum() for m in range(1, 13)])
+    month_rows = [f"| {SHORT[t]} | {P.HALF_NAMES[h]} | " + " | ".join(f"{usual_month[m, t, h]:.2f}" for m in range(12))
+                  + " |" for t in range(len(TARGETS)) for h in range(N_HALVES)]
+
+    n_wide = P.N_SECTORS // WIDE
+    width = 360 // n_wide
+    wide = energy[:, :, 0].reshape(len(months), len(TARGETS), n_wide, WIDE).sum(-1)
+    by_sector = P.year_means(wide, steps, months, YEARS)        # years x targets x sectors of 45 degrees
+    sector_rows = []
+    for sector in range(n_wide):
+        cells = []
+        for t in range(len(TARGETS)):
+            values = by_sector[:, t, sector]
+            cells += [f"{values.mean():.3f}", f"{100 * values.mean() / by_sector[:, t].sum(1).mean():.0f}%",
+                      f"{np.corrcoef(values, index)[0, 1]:+.2f}", f"{E.slopes(values[:, None], index)[0]:+.4f}"]
+        sector_rows.append(f"| {sector * width} to {(sector + 1) * width} | " + " | ".join(cells) + " |")
+
+    buoy_rows = []      # buoys of the project inside a target: a measurement that does not depend on ERA5
+    positions = B.station_positions()
+    for station in B.STATIONS:
+        b_lat, b_lon = positions[station][0], positions[station][1] % 360
+        inside = [bool(region[0]) for region in E.tropical_sectors(np.array([b_lat]), np.array([b_lon]))[1:]]
+        hourly = B.clean_station(station, direction=True)[0] if any(inside) else None
+        if hourly is None:
+            continue
+        valid = hourly.WVHT.notna() & hourly.DPD.notna()
+        long_energy = (hourly.WVHT ** 2).where(hourly.DPD >= MIN_PERIOD, 0.0)
+        with_direction = valid & hourly.MWD.notna()
+        north = np.cos(np.deg2rad(hourly.MWD)) > 0
+        for name, values in (("all directions", long_energy.where(valid)),
+                             (P.HALF_NAMES[0], long_energy.where(north, 0.0).where(with_direction)),
+                             (P.HALF_NAMES[1], long_energy.where(~north, 0.0).where(with_direction))):
+            per_year = E.year_anomaly(values, YEARS)
+            if np.isfinite(per_year).sum() < 10:
+                continue
+            found = one(per_year, index, next(stream))
+            buoy_rows.append(f"| {station} | {abs(b_lat):.1f} {'N' if b_lat >= 0 else 'S'}, {b_lon:.1f} E | "
+                             f"{SHORT[inside.index(True)]} | {name} | {found[2]} | {cell(found)} |")
+    if not buoy_rows:
+        buoy_rows = ["| none | | | | | |"]
 
     def p_text(result, value):
         return T.p_text(value, result["n_shuffles"], digits=4)
@@ -215,8 +352,8 @@ def main():
         f"({len(regions[1]):,} nodes, far east). For every node and time step the energy (height squared, m^2) of "
         f"the single swells with a mean period of at least {MIN_PERIOD:g} s is summed for the swells from the "
         "northern half of the compass (270 over 0 to 90 degrees) and from the southern half. Each number is the "
-        f"mean over the nodes of the target and the {int(steps[0]):,} to {int(steps.max()):,} time steps of a year "
-        "from July to June. The four series are correlated with the RONI of November to January. Methods: "
+        f"mean over the nodes of the target and the {int(year_steps.min()):,} to {int(year_steps.max()):,} time steps of a "
+        "year from July to June. The four series are correlated with the RONI of November to January. Methods: "
         "`src/partitions.py` and `src/elnino.py`.",
         "",
         "## What is different from step 18",
@@ -273,8 +410,66 @@ def main():
         "|---|---|" + "---|" * len(OTHER_PERIODS),
         *period_rows,
         "",
+        "## Checks, added after the first run",
+        "",
+        "The checks do not change the rule or the verdict. A cell holds the correlation and, in brackets, its "
+        "p-value from shuffling the years. These p-values are not adjusted.",
+        "",
+        "### Is the direction read the right way?",
+        "",
+        f"Mean energy per calendar month in m^2, swells with a mean period of at least {MIN_PERIOD:g} s, "
+        f"{PROJECT_YEARS[0]} to {PROJECT_YEARS[-1]}. Storms are strongest in the winter of their hemisphere. Swell "
+        "from the north must therefore peak around December to February, and swell from the south around June to "
+        "August.",
+        "",
+        "| Target | Swell | " + " | ".join(MONTH_NAMES) + " |",
+        "|---|---|" + "---|" * 12,
+        *month_rows,
+        "",
+        "### Trend, alignment, single years and season",
+        "",
+        f"The correlation with the calendar year is {with_year[0]:+.2f} for the index, {with_year[1]:+.2f} for the "
+        f"{names[EXPECTED[0][0]]} and {with_year[2]:+.2f} for the {names[EXPECTED[1][0]]}. If the years were not "
+        "lined up with the index, the correlation with the index of the year before or after would be the larger "
+        "one.",
+        "",
+        "| Check | " + " | ".join(names[k] for k, _ in EXPECTED) + " |",
+        "|---|" + "---|" * len(EXPECTED),
+        *extra_rows,
+        "",
+        "### One side, or all swell?",
+        "",
+        "An expectation names one half of the compass. This table shows whether the whole swell energy of the "
+        "target changes with the index, and whether the share of the expected half in it changes.",
+        "",
+        "| Target | Whole energy against the index | Expected half | Its usual share | Its share against the index |",
+        "|---|---|---|---|---|",
+        *side_rows,
+        "",
+        f"Energy per compass sector of {width} degrees, by the direction that the swell comes from: the mean in "
+        "m^2, the share of the target, the correlation with the RONI and the change per unit of RONI. No test.",
+        "",
+        "| Sector (degrees) | Centre: mean | Share | r | Change | Far east: mean | Share | r | Change |",
+        "|---|---|---|---|---|---|---|---|---|",
+        *sector_rows,
+        "",
+        "### A buoy inside a target",
+        "",
+        "The NDBC buoys of the project that lie inside a target. A buoy measures the waves itself, so it does not "
+        f"depend on ERA5. The energy is the wave height squared in the hours with a dominant period of at least "
+        f"{MIN_PERIOD:g} s, and 0 in the other hours. The height includes the wind sea, and the direction is that of "
+        "the dominant waves, so the split by direction is coarser than that of ERA5. A buoy has gaps: the value of a "
+        "year is the mean of the differences to the usual value of each calendar month, and a year needs "
+        f"{E.MIN_YEAR_MONTHS} months with at least {E.MIN_MONTH_HOURS} valid hours.",
+        "",
+        "| Station | Position | Target | Waves | Years | r with the RONI |",
+        "|---|---|---|---|---|---|",
+        *buoy_rows,
+        "",
         "## Limits",
         "",
+        "- The checks were added after the first run. They describe the result and are no further tests of the "
+        "rule.",
         "- The two targets and the two expectations come from steps 16 and 18, which used the same 20 years. This "
         "step is a second measure on the same years, not new years.",
         "- The direction at the target says from which side the swell arrives. It does not say where the swell "
