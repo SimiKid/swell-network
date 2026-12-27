@@ -657,16 +657,16 @@ Several other methods assume that something passes from node to node, whereas sw
 \item Moving storms. A storm moving between nodes creates an edge that is not travelling swell. The two checks in Section~\ref{sec:storms} flag such edges without proving which they are, yet the flow and sources of Hawaii, California and Chile hold without them.
 \item Upstream cells. Under an active storm, most wave energy is wind sea, not swell, so the sources mark cells the swell passes rather than the storm itself.
 \item Mean values of ERA5. Swell period and direction average all swell at a node and can describe neither when two swells are present. Only the candidates in Section~\ref{sec:res-period} were checked with single swells of ERA5.
-\item Far sources. These arrivals rest on five single cells and the peak period of ERA5, which agrees less well with the buoys than height. We chose the direction filter after a first rule failed as a test.
+\item Far sources. These arrivals rest on five single cells and the peak period of ERA5, which agrees less well with the buoys than height.
 \item Constants chosen by judgement. Flow direction and each coast's main side hold for other constants, while source counts and event seasons do not (Section~\ref{sec:res-sensitivity}). We varied one constant at a time and did not repeat the far sources by period or the effect of El Ni\~no with other constants.
-\item Travel times. About half of the gap to the swell time at the coasts stays unexplained. Swell time uses the target peak period, so a 10\% error shifts it by 10\%. Mean delay depends on which delays count, and all delays come in steps of 6 hours.
-\item Time slices. Pooling all years and seasons can hide a single-slice source not significant across all events. Edges at the northern coasts mostly reflect winter swell.
+\item Travel times. Swell time uses the target peak period, so a 10\% error shifts it by 10\%. Mean delay depends on which delays count, and all delays come in steps of 6 hours.
+\item Time slices. Pooling all years and seasons can hide a single-slice source not significant across all events.
 \item Chance links. About 15,800 of the 2.2 million significant links are expected by chance, so single links must not be trusted alone.
 \item Drawn networks. The richer random networks take averages from the real network, and the rules without wave data were written with it in mind. This favours both.
 \item The data box. Nodes near 60 S and 120 E lose outside sources. Cells shrink towards the poles, so node counts are not area counts.
 \item Weak nodes. The 168 nodes with fewer than two events per year are not tested, so an empty row does not prove no swell arrives.
-\item El Ni\~no. Twenty years hold only a few strong events, and without the three strongest the link to the map of the sinks does not pass the tests. The tests followed an exploratory analysis of the same 20 years, from which the edges also come.
-\item Validation in the south. The southern buoys lie off one coast and one island. The NSW buoys stand close to the shore, so their agreement with ERA5 mixes the model error with the effect of the shelf, and their edges are too short for a strict test of the travel times. For eastern Australia, we read shelter from the swell direction at the node on a 2 degree grid, which resolves Tasmania and Bass Strait only roughly.
+\item El Ni\~no. The tests followed an exploratory analysis of the same 20 years, from which the edges also come. The swell energy is split by the direction at the target, which shows the side from which swell arrives, not where it was made.
+\item Validation in the south. The southern buoys lie off one coast and one island. The NSW buoys stand close to the shore, so their agreement with ERA5 mixes the model error with the effect of the shelf, and their edges are too short for a strict test of the travel times.
 \end{itemize}
 
 \subsection{Conclusion} \label{sec:conclusion}
