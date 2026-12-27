@@ -78,3 +78,39 @@ def test_the_half_years_are_read_in_order_at_the_right_cells(tmp_path):
     assert height.shape == (4, 2, 3)
     assert height[0].tolist() == [[103, 203, 303], [102, 202, 302]]
     assert direction[2, 0].tolist() == [113, 213, 313]
+
+
+def test_the_energy_is_split_by_the_half_of_the_compass_and_the_period():
+    height = np.array([[[2.0, 1.0, np.nan]], [[1.0, 3.0, 2.0]]])        # time x places x 3
+    period = np.array([[[12.0, 8.0, np.nan]], [[14.0, 11.0, 9.0]]])
+    direction = np.array([[[350.0, 180.0, np.nan]], [[45.0, 200.0, 91.0]]])
+    everything = P.energy_by_half(height, period, direction)
+    assert everything[:, 0].tolist() == [[4.0, 1.0], [1.0, 13.0]]         # north, south; a missing swell adds nothing
+    long_only = P.energy_by_half(height, period, direction, min_period=10.0)
+    assert long_only[:, 0].tolist() == [[4.0, 0.0], [1.0, 9.0]]
+
+
+def test_a_year_runs_from_july_to_june():
+    times = np.array(["2010-06-30T18", "2010-07-01T00", "2010-12-31T18", "2011-01-01T00", "2011-06-30T18"],
+                     "datetime64[ns]")
+    assert P.july_year(times).tolist() == [2009, 2010, 2010, 2010, 2010]
+
+
+def test_the_energy_per_year_is_the_mean_over_its_two_half_years(tmp_path):
+    lat, lon = [20.0, 18.0], [200.0, 202.0]
+    for year, half, start, height in ((2010, "H2", "2010-07-01", 1.0), (2011, "H1", "2011-01-01", 3.0),
+                                      (2011, "H2", "2011-07-01", 2.0), (2012, "H1", "2012-01-01", 2.0)):
+        time = pd.date_range(start, periods=2, freq="6h")
+        dims, shape = ("valid_time", "latitude", "longitude"), (2, 2, 2)
+        north = (year, half) in ((2010, "H2"), (2011, "H1"))
+        data = {}
+        for k in (1, 2, 3):
+            data[f"swh{k}"] = (dims, np.full(shape, height if k == 1 else 0.0, np.float32))
+            data[f"mwp{k}"] = (dims, np.full(shape, 12.0, np.float32))
+            data[f"mwd{k}"] = (dims, np.full(shape, 0.0 if north else 180.0, np.float32))
+        xr.Dataset(data, {"valid_time": time, "latitude": lat, "longitude": lon}).to_netcdf(
+            tmp_path / f"era5_partitions_{year}_{half}.nc")
+    energy, steps = P.year_energy([20.0, 18.0], [200.0, 202.0], [2010, 2011], min_period=10.0, folder=tmp_path)
+    assert steps.tolist() == [4, 4]
+    assert energy[0].tolist() == [[5.0, 0.0], [5.0, 0.0]]      # (1 + 1 + 9 + 9) / 4 from the north
+    assert energy[1].tolist() == [[0.0, 4.0], [0.0, 4.0]]      # the next year comes from the south
