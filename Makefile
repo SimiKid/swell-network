@@ -7,7 +7,7 @@
 PYTHON ?= .venv/bin/python
 
 .PHONY: help venv lock hooks test lint check masks buoys events links network null-check sensitivity travel-times pipeline \
-	derived-check far-sources far-direction wind-sea statistics centrality null-models communities source-maps robustness spreading validation time-slices el-nino far-slices analysis \
+	derived-check far-sources far-direction wind-sea statistics centrality null-models richer-null-models communities source-maps robustness spreading validation time-slices el-nino geography far-slices analysis \
 	east-australia validation-south extras
 
 help:  ## list the targets
@@ -57,6 +57,9 @@ centrality:  ## step 08: sources, sinks and corridors
 null-models:  ## step 09: the network against three null models
 	$(PYTHON) pipeline/09_null_models.py
 
+richer-null-models:  ## step 09b: random networks that keep one more property at a time
+	$(PYTHON) pipeline/09b_richer_null_models.py
+
 communities:  ## step 10: swell basins
 	$(PYTHON) pipeline/10_communities.py
 
@@ -78,10 +81,14 @@ time-slices:  ## step 15: the network by season and by El Niño state
 el-nino:  ## step 16: the in-strength per year against the strength of El Niño
 	$(PYTHON) pipeline/16_el_nino.py
 
+geography:  ## step 17: a network drawn from the map alone, against the real one
+	$(PYTHON) pipeline/17_geography_network.py
+
 analysis:  ## all steps from 07 on that need no further download, in order; they need the network of step 06
 	$(PYTHON) pipeline/07_network_statistics.py
 	$(PYTHON) pipeline/08_centrality.py
 	$(PYTHON) pipeline/09_null_models.py
+	$(PYTHON) pipeline/09b_richer_null_models.py
 	$(PYTHON) pipeline/10_communities.py
 	$(PYTHON) pipeline/11_source_maps.py
 	$(PYTHON) pipeline/11b_east_australia.py
@@ -92,6 +99,7 @@ analysis:  ## all steps from 07 on that need no further download, in order; they
 	$(PYTHON) pipeline/14_validation.py
 	$(PYTHON) pipeline/15_time_slices.py
 	$(PYTHON) pipeline/16_el_nino.py
+	$(PYTHON) pipeline/17_geography_network.py
 	$(PYTHON) pipeline/ext_far_sources.py
 	$(PYTHON) pipeline/ext_far_slices.py
 
@@ -115,16 +123,16 @@ validation-south:  ## step 14b, optional: ERA5, events and edges against souther
 travel-times:  ## step 11c, optional: why the travel times are short; needs wind-sea
 	$(PYTHON) pipeline/11c_travel_times.py
 
-far-sources:  ## extension, optional and not agreed: far sources of five coasts from the wave period
+far-sources:  ## extension: far sources of five coasts from the wave period
 	$(PYTHON) pipeline/ext_far_sources.py
 
-far-direction:  ## extension, optional and not agreed: direction filter of the far sources; needs 01b and far-sources
+far-direction:  ## extension: direction filter of the far sources; needs 01b and far-sources
 	$(PYTHON) pipeline/ext_far_direction.py
 
-far-slices:  ## extension, optional and not agreed: the far sources by season and by El Niño state
+far-slices:  ## extension: the far sources by season and by El Niño state
 	$(PYTHON) pipeline/ext_far_slices.py
 
-wind-sea:  ## extension, optional and not agreed: local events and the wind-sea check of the edges
+wind-sea:  ## extension: local events and the wind-sea check of the edges
 	$(PYTHON) pipeline/ext_wind_sea.py
 
 derived-check:  ## compare events.nc, links.nc and network.nc with results/derived_files.csv

@@ -6,6 +6,7 @@ import pytest
 
 from src import measures as M
 from src import nullmodels as N
+from src.sources import SECTORS
 
 
 def random_edges(n, p, seed):
@@ -158,3 +159,76 @@ def test_distance_network_reproduces_the_share_of_a_network():
 def test_z_score_counts_standard_deviations():
     assert N.z_score(5.0, [1.0, 2.0, 3.0]) == pytest.approx(3.0)
     assert np.isnan(N.z_score(5.0, [2.0, 2.0, 2.0]))
+
+
+# ---- richer models: distance, direction and latitude band --------------------------------------
+
+def test_direction_labels_name_the_sector_of_the_target():
+    # node 0 at the equator, node 1 due north, node 2 due east, node 3 due south
+    lat, lon = np.array([0.0, 10.0, 0.0, -10.0]), np.array([200.0, 200.0, 210.0, 200.0])
+    labels = N.direction_labels(lat, lon)
+    assert [SECTORS[k] for k in labels[0, 1:]] == ["N", "E", "S"]
+    assert SECTORS[labels[1, 0]] == "S"                 # seen from the other end the direction turns round
+
+
+def test_split_classes_keeps_apart_what_differs_in_either_property():
+    classes = np.array([[-1, 0, 1], [0, -1, 1], [1, 1, -1]])
+    labels = np.array([[0, 1, 1], [0, 0, 1], [0, 1, 0]])
+    split = N.split_classes(classes, labels, 2)
+    assert (np.diag(split) == -1).all()
+    assert split[0, 1] != split[1, 0]                   # same distance, another direction
+    assert split[0, 1] != split[0, 2]                   # same direction, another distance
+    assert split[0, 2] == split[1, 2] == split[2, 1]
+
+
+def test_split_classes_takes_a_label_per_source():
+    split = N.split_classes(np.array([[-1, 0], [0, -1]]), np.array([[0], [1]]), 2)
+    assert split.tolist() == [[-1, 0], [1, -1]]
+
+
+def test_class_network_keeps_the_out_degree_and_the_direction():
+    # a line of nodes on the equator whose edges all run east
+    n = 60
+    lat, lon = np.zeros(n), 150.0 + np.arange(n) * 2.0
+    a = np.arange(n)
+    distance = np.abs(lon[:, None] - lon[None, :]) * 111.0
+    s, t = np.nonzero((a[None, :] > a[:, None]) & (a[None, :] <= a[:, None] + 5))
+    by_distance = N.distance_classes(distance)
+    by_direction = N.split_classes(by_distance, N.direction_labels(lat, lon), len(SECTORS))
+    out_degree = np.bincount(s, minlength=n)
+    results = {}
+    for name, classes in (("distance", by_distance), ("direction", by_direction)):
+        share = N.edge_share_by_class(s, t, classes)
+        s2, t2 = N.class_network(out_degree, classes, share, np.random.default_rng(21))
+        assert np.array_equal(np.bincount(s2, minlength=n), out_degree)
+        assert no_double_edges(s2, t2, n) and (s2 != t2).all()
+        results[name] = (t2 > s2).mean()
+    assert results["direction"] == 1.0                  # every edge still runs east
+    assert results["distance"] < 0.8                    # without the direction about half of them do
+
+
+def test_distance_network_is_the_class_network_of_the_distance_classes():
+    n = 50
+    distance = line_distance(n)
+    share = np.linspace(0.5, 0.1, int(distance.max() // 250) + 1)
+    one = N.distance_network(np.full(n, 5), distance, share, np.random.default_rng(22))
+    two = N.class_network(np.full(n, 5), N.distance_classes(distance), share, np.random.default_rng(22))
+    assert np.array_equal(one[0], two[0]) and np.array_equal(one[1], two[1])
+
+
+def test_edges_found_counts_the_real_edges_in_the_same_direction():
+    real = np.array([0, 1, 2, 3]), np.array([1, 2, 3, 0])
+    other = np.array([0, 2, 3, 0]), np.array([1, 1, 0, 2])      # 0 -> 1 and 3 -> 0 are real, 2 -> 1 is turned round
+    assert N.edges_found(*other, *real, 4) == 0.5
+    assert N.edges_found(*real, *real, 4) == 1.0
+
+
+def test_network_numbers_on_a_hand_made_network():
+    # two edges from 40 N to the equator, one of them to the east, and one edge along the equator to the west
+    lat, lon = np.array([40.0, 0.0, 0.0]), np.array([200.0, 210.0, 190.0])
+    distance = np.array([[0.0, 1.0, 2.0], [1.0, 0.0, 3.0], [2.0, 3.0, 0.0]])
+    got = N.network_numbers(np.array([0, 0, 1]), np.array([1, 2, 2]), 3, lat, lon, distance)
+    assert got["equatorward"] == 1.0                    # the edge along the equator points neither way
+    assert got["eastward"] == pytest.approx(1 / 3)
+    assert got["median_km"] == 2.0
+    assert got["reciprocity"] == 0.0

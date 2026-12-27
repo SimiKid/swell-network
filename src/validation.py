@@ -32,7 +32,9 @@ three steps of a validation, and a verification of the code comes first.
 import numpy as np
 import pandas as pd
 
-from src.events import STEP_HOURS
+from src.buoys import load_buoys, to_six_hourly
+from src.events import STEP_HOURS, load_events
+from src.links import max_lag_steps
 
 
 def agreement(model, measured):
@@ -119,6 +121,65 @@ def best_lag(lags, correlation):
         return np.nan, np.nan
     k = int(np.nanargmax(correlation))
     return float(lags[k]), float(correlation[k])
+
+
+def pair_delays(series, max_lag):
+    """
+    Delay between every two series of a table, from the series alone.
+
+    `series` maps a name to a series, for example a buoy to its wave height
+    without the season (`remove_season`). For every pair the delay with the
+    largest correlation is found (`best_lag`). Returns a DataFrame with one
+    row per pair: `first`, `second`, `lag` in time steps, positive when the
+    second series follows the first, and the correlation `r` at that delay.
+    """
+    names = list(series)
+    rows = []
+    for i, first in enumerate(names):
+        for second in names[i + 1:]:
+            lag, r = best_lag(*lagged_correlation(series[first], series[second], max_lag))
+            rows.append({"first": first, "second": second, "lag": lag, "r": r})
+    return pd.DataFrame(rows, columns=["first", "second", "lag", "r"])
+
+
+def buoy_pairs():
+    """
+    Delay between every two buoys of the validation, from their own records, with their nodes.
+
+    The wave height of each buoy without its monthly mean is compared with
+    that of every other buoy at every delay up to 14 days, as in step 14.
+    No ERA5 data enter. Returns the table of `pair_delays` with the network
+    nodes of the two buoys in `node_first` and `node_second`.
+    """
+    buoys = load_buoys(validation_only=True)
+    stations = [str(s) for s in buoys.station.values]
+    node_of = dict(zip(stations, buoys.node_id.values.astype(int)))
+    _, _, step_time = load_events()
+    hourly = pd.DataFrame(buoys.wvht.values.T, index=pd.DatetimeIndex(buoys.time.values), columns=stations)
+    height = to_six_hourly(hourly, step_time)
+    months = pd.DatetimeIndex(step_time).month.values
+    pairs = pair_delays({s: remove_season(height[s].to_numpy(), months) for s in stations}, max_lag_steps())
+    return pairs.assign(node_first=pairs["first"].map(node_of), node_second=pairs["second"].map(node_of))
+
+
+def edges_with_the_buoys(sources, targets, pairs, n_nodes):
+    """
+    How many edges join the nodes of two buoys, and how many of them point the way the buoys show.
+
+    `pairs` holds one row per pair of buoys with the node of the first and of
+    the second buoy (`node_first`, `node_second`) and the delay `lag` between
+    them. An edge from the first to the second node is right when the second
+    buoy follows the first (`lag` above 0), and the other way round. Pairs
+    whose delay is 0 show no direction and are left out. The buoys took no
+    part in building any network, so this is a test from outside. Returns the
+    number of edges and the number of right ones.
+    """
+    known = pairs[pairs.lag != 0]
+    first, second = known.node_first.to_numpy(np.int64), known.node_second.to_numpy(np.int64)
+    forward = known.lag.to_numpy() > 0
+    edges = np.asarray(sources, np.int64) * n_nodes + np.asarray(targets, np.int64)
+    there, back = np.isin(first * n_nodes + second, edges), np.isin(second * n_nodes + first, edges)
+    return int(there.sum() + back.sum()), int((there & forward).sum() + (back & ~forward).sum())
 
 
 def simulate_swell(distances_km, speed_km_day, rng, n_years=4, n_storms=80, period_s=14.0):

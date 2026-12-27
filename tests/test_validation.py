@@ -6,6 +6,7 @@ simulated swell field with a known speed and check that the travel times
 come out.
 """
 import numpy as np
+import pandas as pd
 import pytest
 
 from src import validation as V
@@ -124,3 +125,19 @@ def test_travel_times_of_simulated_swell_are_recovered(speed):
 def test_simulated_swell_gives_no_link_against_its_direction():
     _, q, _ = scan_simulation(1100.0)
     assert q[np.tril_indices(5, -1)].max() < 0.3
+
+
+def test_pair_delays_finds_a_planted_delay_and_its_sign():
+    base = np.random.default_rng(2).normal(size=400)
+    series = {"a": base, "b": np.roll(base, 3)}         # b repeats a three steps later
+    row = V.pair_delays(series, 10).iloc[0]
+    assert (row["first"], row["second"], row["lag"]) == ("a", "b", 3.0)
+    assert row["r"] > 0.99
+    assert V.pair_delays({"b": series["b"], "a": series["a"]}, 10).lag[0] == -3.0
+
+
+def test_edges_with_the_buoys_counts_the_edges_in_the_shown_direction():
+    pairs = pd.DataFrame({"node_first": [0, 1, 2], "node_second": [1, 2, 3], "lag": [2.0, -1.0, 0.0]})
+    # right: 0 -> 1 and 2 -> 1; wrong: 1 -> 0; not counted: 2 -> 3 (no delay) and 0 -> 4 (no buoy)
+    s, t = np.array([0, 2, 1, 2, 0]), np.array([1, 1, 0, 3, 4])
+    assert V.edges_with_the_buoys(s, t, pairs, 5) == (3, 2)

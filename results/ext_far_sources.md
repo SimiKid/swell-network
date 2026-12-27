@@ -1,6 +1,6 @@
 # Extension: far sources from arrival events on the wave period
 
-Status: a proposal, not part of the swell network. It changes nothing in the events, links or network of steps 4 to 6. The group and the teaching assistants have to agree before the report uses it.
+Status: an extension, not part of the swell network. It changes nothing in the events, links or network of steps 4 to 6. The group agreed on 23 December 2026 to keep it in the report.
 
 ## Rule
 

@@ -2,9 +2,8 @@
 """
 Extension (optional, not a milestone): the far sources of five coasts in time slices.
 
-Status: a proposal, like `pipeline/ext_far_sources.py`, whose sources it
-reads. The group and the teaching assistants have to agree before the report
-uses it.
+Status: an extension that the report uses, like `pipeline/ext_far_sources.py`,
+whose sources it reads. Agreed by the group on 23 December 2026.
 
 Step 15 cannot show whether swell from the Southern Ocean reaches Hawaii and
 California mostly in the northern summer, because the network has no source
@@ -161,9 +160,9 @@ def main():
     lines = [
         "# Extension: the far sources in time slices",
         "",
-        "Status: a proposal. It uses all candidate sources of `ext_far_sources.py`, before the direction filter. "
-        "`ext_far_direction.md` repeats the shares with the candidates that pass the filter. The group and the "
-        "teaching assistants have to agree before the report uses it.",
+        "Status: an extension. It uses all candidate sources of `ext_far_sources.py`, before the direction filter. "
+        "`ext_far_direction.md` repeats the shares with the candidates that pass the filter. The group agreed "
+        "on 23 December 2026 to keep it in the report.",
         "",
         "The candidates stay fixed and their link measure is counted again per slice, with the method and the shuffle "
         f"test of step 15 (`src/slices.py`, {T.N_SHUFFLES:,} shuffles). The windows give back the link measure of the "

@@ -1,6 +1,6 @@
 # Extension: the direction filter for the far-source candidates
 
-Status: a proposal. It uses the candidates of `ext_far_sources.md` and the three single swells per cell of ERA5. The method is explained in `src/partitions.py`.
+Status: an extension. It uses the candidates of `ext_far_sources.md` and the three single swells per cell of ERA5. The method is explained in `src/partitions.py`.
 
 ## Rule
 
@@ -95,4 +95,4 @@ Share of the supply from across the equator, as in `ext_far_slices.md`.
 - The filter gives the side from which the swell came and not the distance. All nodes on one side of a coast pass or fail together, so it does not tell a source from its neighbours or from a nearer node on the same path.
 - The three swells of ERA5 come from a model that splits the wave spectrum. The split can cut one swell into two or join two into one.
 - The mean period of a swell is shorter than its peak period. The swell of the arrival is the closest one, not an exact match.
-- The candidates stay a proposal beside the network. The event rule of the network is not changed.
+- The candidates stay beside the network and are not edges. The event rule of the network is not changed.

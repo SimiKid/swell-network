@@ -1,7 +1,7 @@
 """
 Extension: swell that arrived against swell that a storm left behind, from the wind sea.
 
-Status: a proposal, used by `pipeline/ext_wind_sea.py`. It changes nothing in
+Status: an extension, used by `pipeline/ext_wind_sea.py`. It changes nothing in
 the events, the links or the network of steps 4 to 6.
 
 The problem. A storm that moves from node i to node j gives an edge i -> j,
