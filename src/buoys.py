@@ -99,7 +99,7 @@ def station_positions():
     return pos
 
 
-def read_buoy_file(path):
+def read_buoy_file(path, direction=False):
     """
     Read one station year and return the cleaned records and the counts.
 
@@ -128,6 +128,12 @@ def read_buoy_file(path):
 
     Returns a table with the columns `WVHT` and `DPD`, indexed by the time
     stamp of the record, and a dict with the number of rows per rule.
+
+    With `direction` the table also has the column `MWD`, the direction that
+    the waves of the dominant period come from, in degrees clockwise from
+    north. NDBC writes 999 for a missing direction, and not every buoy
+    measures it: a value outside 0 to 360 and a file without the column give
+    NaN. The step on the swell energy and El Niño uses it.
     """
     with gzip.open(path, "rt", errors="replace") as fh:
         lines = fh.read().splitlines()
@@ -159,6 +165,11 @@ def read_buoy_file(path):
     }
     dpd[no_period] = np.nan
     out = pd.DataFrame({"WVHT": wvht, "DPD": dpd}, index=pd.DatetimeIndex(time, name="time"))
+    if direction:
+        mwd = (pd.to_numeric(df["MWD"], errors="coerce").to_numpy(float, copy=True) if "MWD" in df
+               else np.full(len(df), np.nan))
+        mwd[~((mwd >= 0) & (mwd <= 360))] = np.nan
+        out["MWD"] = mwd
     return out[keep], counts
 
 
@@ -167,7 +178,7 @@ def hourly_index():
     return pd.date_range(f"{FIRST_YEAR}-01-01 00:00", f"{LAST_YEAR}-12-31 23:00", freq="h", name="time")
 
 
-def clean_station(station):
+def clean_station(station, direction=False):
     """
     Clean all files of one station and put them on a regular hourly grid.
 
@@ -181,6 +192,10 @@ def clean_station(station):
     Records inside the `DROPPED_PERIODS` of the station are dropped first.
     Hours without a valid record stay NaN, so gaps remain visible.
 
+    With `direction` the hourly table also has the column `MWD` (see
+    `read_buoy_file`). Directions that share an hour are averaged as
+    arrows, so that 350 and 10 degrees give 0 and not 180.
+
     Returns the hourly table, a table of counts per file and the list of
     years without a file.
     """
@@ -190,7 +205,7 @@ def clean_station(station):
         if not path.exists():
             missing_years.append(year)
             continue
-        records, counts = read_buoy_file(path)
+        records, counts = read_buoy_file(path, direction=direction)
         counts["dropped_period"] = 0
         for name, first, last in DROPPED_PERIODS:
             if name == station:
@@ -204,7 +219,12 @@ def clean_station(station):
         return None, pd.DataFrame(log), missing_years
     raw = pd.concat(parts)
     raw.index = (raw.index + pd.Timedelta(minutes=30)).floor("h")
+    if direction:
+        angle = np.deg2rad(raw.pop("MWD"))
+        raw["north"], raw["east"] = np.cos(angle), np.sin(angle)
     hourly = raw.groupby(level=0).mean().reindex(hourly_index())
+    if direction:
+        hourly["MWD"] = np.rad2deg(np.arctan2(hourly.pop("east"), hourly.pop("north"))) % 360
     return hourly, pd.DataFrame(log), missing_years
 
 
