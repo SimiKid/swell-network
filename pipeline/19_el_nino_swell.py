@@ -169,8 +169,18 @@ def main():
             f"(expected sign: {'yes' if np.sign(main_run['r'][k]) == sign else 'no'}), p "
             f"{p_text(main_run, main_run['p'][k])}, adjusted p {p_text(main_run, main_run['decided'][n])}. It gives "
             f"{100 * change[half]:.0f}% of the change against {100 * usual[half]:.0f}% of the usual energy.")
+    met = [bool(np.sign(main_run["r"][k]) == sign and main_run["decided"][n] <= E.LIMIT)
+           for n, (k, sign) in enumerate(EXPECTED)]
+    short = [SHORT[k // N_HALVES] for k, _ in EXPECTED]
+    if all(met):
+        closing = "Both expectations are met."
+    elif any(met):
+        closing = (f"The rule asks for both. On its own the expectation for the {short[met.index(True)]} is met, "
+                   f"and the one for the {short[met.index(False)]} is not.")
+    else:
+        closing = "Neither expectation is met on its own."
     rows = []
-    for k, name in enumerate(names):
+    for k in range(len(names)):
         target, half = divmod(k, N_HALVES)
         _, usual, change = parts(main_run, series, target)
         tested_here = k in expected
@@ -232,6 +242,8 @@ def main():
          else "**By the rule the two expectations are not confirmed.**"),
         "",
         *verdict,
+        "",
+        closing,
         "",
         "The share of the change is the slope of the half divided by the sum of the two slopes of the target. The "
         "usual share is the mean energy of the half divided by that of the target. A share above 100% or below 0% "
