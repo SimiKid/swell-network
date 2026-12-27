@@ -407,3 +407,49 @@ def is_reproduced(main, strict, expected, limit=LIMIT):
     """
     return all(np.sign(main["r"][k]) == sign and main["adjusted"][k] <= limit and np.sign(strict["r"][k]) == sign
                for k, sign in expected)
+
+
+# ---- step 19: a second measure, and a buoy with gaps ----------------------------------------------------------------
+
+MIN_MONTH_HOURS = 240       # valid hours that a calendar month of a buoy needs to count, about a third of the month
+MIN_YEAR_MONTHS = 9         # such months that a year from July to June needs to count
+
+
+def year_anomaly(values, years, min_hours=MIN_MONTH_HOURS, min_months=MIN_YEAR_MONTHS):
+    """
+    A quantity per year from July to June, from an hourly record with gaps.
+
+    A buoy has gaps, and the waves have a strong season. A plain mean over
+    the hours of a year would therefore depend on which months are missing.
+    Instead every calendar month with at least `min_hours` valid hours gets
+    its mean, the mean of the same calendar month over all years is taken
+    off, and the value of a year is the mean of these monthly differences.
+    A year with fewer than `min_months` such months gets NaN.
+
+    `values` is a pandas Series with an hourly time index and NaN in the
+    gaps. `years` are the first calendar years of the years from July to
+    June. Returns one value per year.
+    """
+    valid = values.dropna()
+    month = valid.index.year * 12 + valid.index.month - 1
+    grouped = valid.groupby(month)
+    monthly = grouped.mean()[grouped.count() >= min_hours]
+    usual = monthly.groupby(monthly.index % 12).mean()
+    difference = monthly - usual.reindex(monthly.index % 12).to_numpy()
+    out = []
+    for year in years:
+        own = difference.reindex([int(year) * 12 + 6 + k for k in range(12)]).dropna()
+        out.append(own.mean() if len(own) >= min_months else np.nan)
+    return np.array(out, float)
+
+
+def leave_one_out(series, index):
+    """
+    The correlation of a series with the index when each year is left out in turn.
+
+    Shows whether one year carries the correlation. Returns one value per
+    year that is left out.
+    """
+    series, index = np.asarray(series, float), np.asarray(index, float)
+    keep = ~np.eye(len(series), dtype=bool)
+    return np.array([np.corrcoef(series[k], index[k])[0, 1] for k in keep])
