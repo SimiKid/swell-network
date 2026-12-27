@@ -1,0 +1,123 @@
+"""
+Extension, not part of the swell network: the direction of the far-source candidates, from single swells.
+
+The far-source extension (`src/arrivals.py`) finds nodes whose swell events
+are followed by long-period arrivals at a coast. It could not check whether
+the swell of these arrivals comes from the direction of the source, because
+the mean swell direction of ERA5 mixes all swell at a cell. ERA5 also splits
+the swell into up to three single swells, each with its own height, mean
+period and mean direction (`pipeline/01b_download_partitions.py`). The first
+is the highest and the third the lowest.
+
+The filter asks for every candidate how often the swell came from its side,
+within 45 degrees of the bearing to the source as in the network, over the
+arrivals that the candidate counted. A candidate passes when this holds for
+more than half of them. Two rules say which swell has to come from there:
+
+1. Any swell. One of the three swells is enough. This is the rule that was
+   agreed on before the data was read. It turned out to be no test: at
+   Hawaii and California some swell comes from the south almost all the time,
+   so the rule keeps a source whether the arrival belongs to it or not.
+2. The swell of the arrival. An arrival is a jump of the peak wave period, so
+   it belongs to one of the three swells: the one whose mean period is
+   closest to the peak period. Only this swell counts. This is the filter.
+
+`usual_share` gives the comparison that shows the difference: how often the
+rule holds at any time step of the same calendar months. A rule that holds as
+often without an arrival says nothing about the arrival.
+"""
+import numpy as np
+import xarray as xr
+
+from src.era5 import DATA, PROJECT_YEARS
+from src.network import DIRECTION_TOL_DEG, angle_diff_deg
+
+PARTITION_DIR = DATA / "era5_partitions" / "full"
+HALVES = ("H1", "H2")       # January to June, July to December
+MIN_SWELL_M = 0.1           # lower swells do not count: ERA5 stores a missing one as 0 and many tiny ones
+MIN_SHARE = 0.5             # a candidate passes when more than this share of its arrivals comes from its side
+
+
+def partition_files(years=PROJECT_YEARS, folder=PARTITION_DIR):
+    """Paths of the half-year files in the order of time."""
+    return [folder / f"era5_partitions_{year}_{half}.nc" for year in years for half in HALVES]
+
+
+def load_swells(latitude, longitude, years=PROJECT_YEARS, folder=PARTITION_DIR):
+    """
+    Height, mean period and direction of the three swells at a few positions.
+
+    `latitude` and `longitude` are cell centres of the grid. Returns the time
+    stamps and three arrays of time x positions x 3. A swell below
+    `MIN_SWELL_M` is set to NaN in all three, so it never counts.
+    """
+    at = {"latitude": xr.DataArray(np.asarray(latitude), dims="place"),
+          "longitude": xr.DataArray(np.asarray(longitude), dims="place")}
+    times, parts = [], {"swh": [], "mwp": [], "mwd": []}
+    for path in partition_files(years, folder):
+        with xr.open_dataset(path) as ds:
+            times.append(ds.valid_time.values)
+            for name, values in parts.items():
+                values.append(np.stack([ds[f"{name}{k}"].sel(at).values for k in (1, 2, 3)], axis=-1))
+    height, period, direction = (np.concatenate(v).astype(np.float32) for v in parts.values())
+    return np.concatenate(times), *drop_low(height, period, direction)
+
+
+def drop_low(height, period, direction, min_height=MIN_SWELL_M):
+    """Set the swells below `min_height` to NaN in all three arrays."""
+    low = ~(height >= min_height)
+    return tuple(np.where(low, np.nan, a) for a in (height, period, direction))
+
+
+def swell_of_arrival(period, peak_period):
+    """
+    Which of the three swells the peak wave period belongs to.
+
+    `period` is time x 3, `peak_period` one value per time step. Returns the
+    column of the swell whose mean period is closest to the peak period, and
+    -1 where there is no swell or no peak period.
+    """
+    gap = np.abs(period - np.asarray(peak_period)[:, None])
+    known = np.isfinite(gap).any(1)
+    return np.where(known, np.where(np.isfinite(gap), gap, np.inf).argmin(1), -1)
+
+
+def any_swell_from(direction, bearings, tol_deg=DIRECTION_TOL_DEG):
+    """
+    True where one of the three swells comes from within `tol_deg` of a bearing.
+
+    `direction` is time x 3, `bearings` one value per source. Returns an
+    array of time x sources. A missing swell never counts.
+    """
+    with np.errstate(invalid="ignore"):
+        return (angle_diff_deg(direction[:, :, None], np.asarray(bearings)[None, None, :]) <= tol_deg).any(1)
+
+
+def one_swell_from(direction, which, bearings, tol_deg=DIRECTION_TOL_DEG):
+    """The same for one swell per time step, given by its column `which` (-1 for none)."""
+    chosen = np.where(which >= 0, direction[np.arange(len(which)), which], np.nan)
+    return any_swell_from(chosen[:, None], bearings, tol_deg)
+
+
+def share_at(holds, steps, hit):
+    """
+    Share of the arrivals of each source at which a rule holds.
+
+    `holds` is time x sources, `steps` the time steps of the arrivals and
+    `hit` arrivals x sources, True for the arrivals that a source counted
+    (`src.slices.matches`).
+    """
+    return (holds[steps] & hit).sum(0) / np.maximum(hit.sum(0), 1)
+
+
+def usual_share(holds, months, valid, steps, hit):
+    """
+    Share of all time steps at which a rule holds, in the calendar months of the arrivals of each source.
+
+    The mean over the arrivals of a source of how often the rule holds in
+    their calendar month, whether something arrives or not. `valid` marks the
+    time steps that can hold an arrival.
+    """
+    by_month = np.stack([holds[valid & (months == m)].mean(0) if (valid & (months == m)).any()
+                         else np.zeros(holds.shape[1]) for m in range(1, 13)])
+    return (by_month[months[steps] - 1] * hit).sum(0) / np.maximum(hit.sum(0), 1)

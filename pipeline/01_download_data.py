@@ -25,6 +25,7 @@ after another. The script stops when a request is rejected. It skips files that
 exist, so it can be stopped and restarted.
 """
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -36,6 +37,7 @@ DATA = HERE.parent / "data"
 BUOY_DIR = DATA / "buoys"
 ERA5_DIR = DATA / "era5"
 REPORT = DATA / "download_report.json"
+REPO_CDSAPIRC = HERE.parent / ".cdsapirc"
 
 YEARS = [2016, 2017, 2018, 2019]
 
@@ -163,11 +165,16 @@ def download_era5(force=False, monthly=False, full=False):
         save_report()
         return
     era5_dir.mkdir(parents=True, exist_ok=True)
+    # a .cdsapirc in the repository root is used if present (it is git-ignored);
+    # otherwise cdsapi falls back to ~/.cdsapirc. An existing CDSAPI_RC variable wins.
+    if REPO_CDSAPIRC.exists() and "CDSAPI_RC" not in os.environ:
+        os.environ["CDSAPI_RC"] = str(REPO_CDSAPIRC)
+        print(f"Using CDS credentials from {REPO_CDSAPIRC}")
     try:
         client = cdsapi.Client()
     except Exception as exc:
         print(f"Could not start the CDS client: {exc}")
-        print("Check the file .cdsapirc in your home folder (see README.md).")
+        print("Check the file .cdsapirc in the repository root or in your home folder (see README.md).")
         log["error"] = f"client: {exc}"
         save_report()
         return

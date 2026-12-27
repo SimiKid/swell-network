@@ -42,18 +42,76 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src import figures as F  # noqa: E402
 from src import measures as M  # noqa: E402
 from src import sources as S  # noqa: E402
 from src.era5 import RESULTS  # noqa: E402
-from src.maps import node_grid, position  # noqa: E402
+from src.maps import position  # noqa: E402
 from src.masks import load_masks  # noqa: E402
 from src.network import group_speed_km_day, load_network  # noqa: E402
 
 COMMUNITY_FILE = RESULTS / "10_node_communities.csv"
 BASINS = {1: "western North Pacific", 2: "south-east Pacific", 3: "north-east Pacific",
           4: "central South Pacific", 5: "Tasman Sea and Indian Ocean sector"}
+# Distances of the two circles around each coast in km, and the direction from the coast in which they are labelled.
+CIRCLES_KM = {"Hawaii (north shore)": (2000, 4000, 245), "California": (2000, 4000, 222),
+              "central Chile": (2000, 4000, 318), "eastern Australia": (1000, 2000, 72)}
 DISTANCE_LIMITS = (1000, 3000, 5000)        # km, classes of the distance table
 DAY_LIMITS = (1, 2, 4)                      # days, classes of the travel-time table
+
+
+def draw_source_maps(masks, lat, lon, coast_data):
+    """Maps of the sources of every coast: link measure on the left, travel time on the right."""
+    with F.report_style():
+        fig, axes = plt.subplots(len(coast_data), 2, figsize=(4.4, 6.2))
+        bars = {}
+        for row, (name, k, mine) in zip(axes, coast_data):
+            src = mine.source.to_numpy()
+            fails = np.zeros(len(lat), bool)
+            fails[src] = ~mine.pass_period.to_numpy(bool)
+            west, east, _, _ = F.COAST_WINDOWS[name]
+            step = 10 if east - west < 60 else 20           # eastern Australia is drawn larger
+            for ax, column, scale, levels in ((row[0], "q", F.AMOUNT, F.Q_STEPS), (row[1], "lag_h", F.TIME, F.DAY_STEPS)):
+                values = np.full(len(lat), np.nan)
+                values[src] = mine[column].to_numpy() / (24 if column == "lag_h" else 1)
+                bars[column] = F.report_map(ax, masks, values, window=F.COAST_WINDOWS[name], lon_step=2 * step,
+                                            lat_step=step, scale=scale, levels=levels, extend="max")
+                F.mark_nodes(ax, lon[fails], lat[fails])
+                for km in CIRCLES_KM[name][:2]:
+                    F.distance_circle(ax, lon[k], lat[k], km, CIRCLES_KM[name][2])
+                F.mark_coast(ax, lon[k], lat[k])
+            row[0].set_title(f"{name}, {len(mine)} sources")
+            row[1].tick_params(labelleft=False)
+        for column, key, label in zip(axes.T, ("q", "lag_h"), ("link measure q", "travel time (days)")):
+            F.colour_bar(fig, bars[key], column, label, location="bottom", shrink=0.9)
+        F.map_key(fig, ("coast", "coast"), ("dot", "source that fails the period check"))
+        F.save_report_figure(fig, "11_source_maps")
+
+
+def draw_travel_times(coast_data):
+    """Distance against travel time of the sources of every coast, with the fitted speed."""
+    with F.report_style():
+        fig, axes = plt.subplots(1, len(coast_data), figsize=(F.TEXT_WIDTH, 2.0), sharey=True)
+        for ax, (name, _, mine) in zip(axes, coast_data):
+            lag_days, dist = mine.lag_h.to_numpy() / 24, mine.distance_km.to_numpy()
+            strict = mine.pass_period.to_numpy(bool)
+            ax.scatter(lag_days[~strict], dist[~strict], s=6, color=F.GREY, linewidths=0,
+                       label="fails the period check")
+            ax.scatter(lag_days[strict], dist[strict], s=6, color=F.BLUE, linewidths=0, label="strict network")
+            speed, _ = S.fitted_speed(dist[strict], lag_days[strict])
+            x = np.array([0, max(lag_days.max(), 1)])
+            if not np.isnan(speed):
+                ax.plot(x, speed * x, color=F.VERMILION, lw=1.2, label="fitted speed, strict network")
+                ax.text(0, 1.03, f"{speed:,.0f} km per day", transform=ax.transAxes, fontsize=7, color=F.SOFT)
+            ax.set_title(name, pad=13)
+            ax.grid()
+            ax.set_xlabel("travel time (days)")
+            ax.set_xlim(0, 1.05 * x[1])
+            ax.yaxis.set_major_formatter("{x:,.0f}")
+        axes[0].set_ylim(0, 1.05 * max(mine.distance_km.max() for _, _, mine in coast_data))
+        axes[0].set_ylabel("distance (km)")
+        fig.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncol=3, markerscale=2)
+        F.save_report_figure(fig, "11_travel_times")
 
 
 def main():
@@ -170,51 +228,8 @@ def main():
     print(text)
     pd.DataFrame(rows).to_csv(RESULTS / "11_coast_sources.csv", index=False, float_format="%.6g")
 
-    # ---- figure: source maps ---------------------------------------------------------------------
-    land = np.where(masks.category.values == 1, 1.0, np.nan)
-    fig, axes = plt.subplots(len(S.COASTS), 2, figsize=(14, 4.6 * len(S.COASTS)))
-    for row, (name, k, mine) in zip(axes, coast_data):
-        src = mine.source.to_numpy()
-        for ax, column, label, cmap, vmax in ((row[0], "q", "link measure q", "viridis", 0.6),
-                                              (row[1], "lag_h", "travel time (days)", "plasma", 5)):
-            values = np.full(len(nodes), np.nan)
-            values[src] = mine[column].to_numpy() / (24 if column == "lag_h" else 1)
-            ax.pcolormesh(masks.longitude, masks.latitude, land, cmap="Greys", vmin=0, vmax=4, shading="nearest")
-            ax.set_facecolor("#eef3f7")
-            mesh = ax.pcolormesh(masks.longitude, masks.latitude, node_grid(masks, values), cmap=cmap, vmin=0,
-                                 vmax=vmax, shading="nearest")
-            hollow = np.full(len(nodes), np.nan)
-            hollow[src[~mine.pass_period.to_numpy(bool)]] = 1.0
-            ax.contourf(masks.longitude, masks.latitude, np.nan_to_num(node_grid(masks, hollow)), levels=[0.5, 1.5],
-                        colors="none", hatches=["////"])
-            ax.plot(lon[k], lat[k], marker="*", color="red", markersize=14, markeredgecolor="white")
-            ax.set_aspect("equal")
-            ax.set_title(f"{name}: {label} of its {len(mine)} sources", loc="left")
-            fig.colorbar(mesh, ax=ax, shrink=0.8)
-        row[0].set_ylabel("latitude (degrees north)")
-    for ax in axes[-1]:
-        ax.set_xlabel("longitude (degrees east)")
-    fig.savefig(RESULTS / "11_source_maps.png", dpi=130, bbox_inches="tight")
-    plt.close(fig)
-
-    # ---- figure: distance against travel time ----------------------------------------------------
-    fig, axes = plt.subplots(1, len(S.COASTS), figsize=(4.2 * len(S.COASTS), 4.2), sharey=True)
-    for ax, (name, _, mine) in zip(axes, coast_data):
-        lag_days, dist = mine.lag_h.to_numpy() / 24, mine.distance_km.to_numpy()
-        strict = mine.pass_period.to_numpy(bool)
-        ax.scatter(lag_days[~strict], dist[~strict], s=10, color="#bbbbbb", label="fails the period check")
-        ax.scatter(lag_days[strict], dist[strict], s=10, color="#1f77b4", label="strict network")
-        speed, _ = S.fitted_speed(dist[strict], lag_days[strict])
-        x = np.array([0, max(lag_days.max(), 1)])
-        if not np.isnan(speed):
-            ax.plot(x, speed * x, color="#d62728", lw=1.5, label=f"fit: {speed:,.0f} km per day")
-        ax.set_title(name, loc="left")
-        ax.set_xlabel("travel time (days)")
-        ax.grid(alpha=0.3)
-        ax.legend(fontsize=8, loc="lower right")
-    axes[0].set_ylabel("distance of the source (km)")
-    fig.savefig(RESULTS / "11_travel_times.png", dpi=150, bbox_inches="tight")
-    plt.close(fig)
+    draw_source_maps(masks, lat, lon, coast_data)
+    draw_travel_times(coast_data)
 
 
 if __name__ == "__main__":

@@ -44,10 +44,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src import measures as M  # noqa: E402
 from src import nullmodels as N  # noqa: E402
 from src.era5 import RESULTS  # noqa: E402
 from src.geo import gc_km  # noqa: E402
@@ -66,21 +64,6 @@ STATISTICS = (
 )
 
 
-def statistics(s, t, n, lat, lon, distance):
-    """The numbers of one network, real or random. Node ids are positions among the tested nodes."""
-    out_deg, in_deg = M.degrees(s, t, n)
-    moves = np.abs(lat[t]) != np.abs(lat[s])            # edges along a latitude point neither way
-    turns = lon[t] != lon[s]
-    return {
-        "reciprocity": M.reciprocity(s, t, n),
-        "clustering": float(M.clustering(s, t, n).mean()),
-        "equatorward": float((np.abs(lat[t]) < np.abs(lat[s]))[moves].mean()),
-        "eastward": float((lon[t] > lon[s])[turns].mean()),
-        "median_km": float(np.median(distance[s, t])),
-        "degree_correlation": float(spearmanr(out_deg, in_deg).statistic),
-    }
-
-
 def main():
     RESULTS.mkdir(parents=True, exist_ok=True)
     edges, nodes = load_network()
@@ -95,7 +78,7 @@ def main():
     rows, real, shares = [], {}, {}
     for k, (name, e) in enumerate(networks.items()):
         s, t = compact[e.source.to_numpy()], compact[e.target.to_numpy()]
-        real[name] = statistics(s, t, n, lat, lon, distance)
+        real[name] = N.network_numbers(s, t, n, lat, lon, distance)
         out_deg = np.bincount(s, minlength=n)
         shares[name] = N.edge_share_by_distance(s, t, distance)
         rng = np.random.default_rng([N.SEED, k])        # one stream of random numbers per network
@@ -107,7 +90,7 @@ def main():
             }
             for model, (rs, rt) in drawn.items():
                 rows.append({"network": name, "model": model, "sample": sample, "edges": len(rs),
-                             **statistics(rs, rt, n, lat, lon, distance)})
+                             **N.network_numbers(rs, rt, n, lat, lon, distance)})
             print(f"{name}: random networks {sample + 1} of {N_SAMPLES}", flush=True)
     table = pd.DataFrame(rows)
     table.to_csv(RESULTS / "09_null_models.csv", index=False, float_format="%.6g")

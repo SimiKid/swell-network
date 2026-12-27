@@ -1,0 +1,49 @@
+rules,coast,named,real,found,right,found_strict,right_strict
+open water,Hawaii (north shore),1494,247,0.9919,0.164,1,0.1345
+open water,California,957,275,0.9964,0.2863,0.995,0.2079
+open water,central Chile,796,405,0.9457,0.4812,0.9417,0.4058
+open water,eastern Australia,621,23,1,0.03704,1,0.01932
++ storm belt,Hawaii (north shore),541,247,0.7247,0.3309,0.7015,0.2606
++ storm belt,California,388,275,0.9418,0.6675,0.985,0.5077
++ storm belt,central Chile,427,405,0.9358,0.8876,0.9417,0.7564
++ storm belt,eastern Australia,326,23,1,0.07055,1,0.03681
++ towards the equator,Hawaii (north shore),541,247,0.7247,0.3309,0.7015,0.2606
++ towards the equator,California,298,275,0.7127,0.6577,0.825,0.5537
++ towards the equator,central Chile,370,405,0.8691,0.9514,0.9213,0.8541
++ towards the equator,eastern Australia,289,23,1,0.07958,1,0.04152
++ towards the east,Hawaii (north shore),306,247,0.6559,0.5294,0.6667,0.4379
++ towards the east,California,296,275,0.7127,0.6622,0.825,0.5574
++ towards the east,central Chile,365,405,0.8691,0.9644,0.9213,0.8658
++ towards the east,eastern Australia,54,23,0.1739,0.07407,0.3333,0.07407
+"at most 3,000 km",Hawaii (north shore),93,247,0.3644,0.9677,0.3731,0.8065
+"at most 3,000 km",California,149,275,0.5091,0.9396,0.6,0.8054
+"at most 3,000 km",central Chile,172,405,0.4247,1,0.4606,0.9186
+"at most 3,000 km",eastern Australia,48,23,0.1739,0.08333,0.3333,0.08333
+"at most 4,000 km",Hawaii (north shore),199,247,0.6397,0.794,0.6468,0.6533
+"at most 4,000 km",California,223,275,0.6691,0.8251,0.795,0.713
+"at most 4,000 km",central Chile,274,405,0.6765,1,0.7114,0.8905
+"at most 4,000 km",eastern Australia,54,23,0.1739,0.07407,0.3333,0.07407
+"at most 6,000 km",Hawaii (north shore),360,247,0.6559,0.45,0.6667,0.3722
+"at most 6,000 km",California,369,275,0.7127,0.5312,0.825,0.4472
+"at most 6,000 km",central Chile,449,405,0.9235,0.833,0.9796,0.7483
+"at most 6,000 km",eastern Australia,54,23,0.1739,0.07407,0.3333,0.07407
+"at most 7,000 km",Hawaii (north shore),425,247,0.6559,0.3812,0.6667,0.3153
+"at most 7,000 km",California,414,275,0.7127,0.4734,0.825,0.3986
+"at most 7,000 km",central Chile,541,405,0.9235,0.6913,0.9796,0.6211
+"at most 7,000 km",eastern Australia,54,23,0.1739,0.07407,0.3333,0.07407
+storm belt from 20 degrees,Hawaii (north shore),402,247,0.8947,0.5498,0.9303,0.4652
+storm belt from 20 degrees,California,296,275,0.7127,0.6622,0.825,0.5574
+storm belt from 20 degrees,central Chile,365,405,0.8691,0.9644,0.9213,0.8658
+storm belt from 20 degrees,eastern Australia,54,23,0.1739,0.07407,0.3333,0.07407
+storm belt from 25 degrees,Hawaii (north shore),378,247,0.8826,0.5767,0.9154,0.4868
+storm belt from 25 degrees,California,296,275,0.7127,0.6622,0.825,0.5574
+storm belt from 25 degrees,central Chile,365,405,0.8691,0.9644,0.9213,0.8658
+storm belt from 25 degrees,eastern Australia,54,23,0.1739,0.07407,0.3333,0.07407
+storm belt from 35 degrees,Hawaii (north shore),258,247,0.5061,0.4845,0.4826,0.376
+storm belt from 35 degrees,California,296,275,0.7127,0.6622,0.825,0.5574
+storm belt from 35 degrees,central Chile,365,405,0.8691,0.9644,0.9213,0.8658
+storm belt from 35 degrees,eastern Australia,54,23,0.1739,0.07407,0.3333,0.07407
+storm belt from 40 degrees,Hawaii (north shore),186,247,0.2834,0.3763,0.2239,0.2419
+storm belt from 40 degrees,California,240,275,0.5345,0.6125,0.615,0.5125
+storm belt from 40 degrees,central Chile,282,405,0.6914,0.9929,0.7551,0.9184
+storm belt from 40 degrees,eastern Australia,50,23,0.08696,0.04,0.1667,0.04

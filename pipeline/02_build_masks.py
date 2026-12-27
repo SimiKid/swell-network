@@ -27,25 +27,32 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.colors import ListedColormap
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src import figures as F  # noqa: E402
+from src import lowpoly  # noqa: E402
 from src.era5 import PROCESSED, RESULTS  # noqa: E402
 from src.masks import (CATEGORIES, INDIAN_SECTOR, ISOLATED, LAND, MARGINAL_SEA, MASK_FILE, NODE,  # noqa: E402
                        NODES_FILE, NON_PACIFIC, OPEN_PACIFIC, REGIONS, SEA_ICE, build_masks, node_table,
                        same_nodes)
+from src.sources import COASTS  # noqa: E402
 
-# One colour per class of the map: the nodes by region, then the masked cells.
+# One colour per class of the map: the nodes by region, then the masked cells. The colours are deeper than
+# on the other maps, because this map shows no values.
 MAP_CLASSES = (
-    ("node, open Pacific", "#2a78d6"),
-    ("node, marginal sea", "#1baf7a"),
-    ("node, Indian Ocean sector", "#eda100"),
-    ("sea ice", "#e87ba4"),
-    ("non-Pacific", "#eb6834"),
-    ("isolated", "#6250d6"),
-    ("land", "#d9d8d2"),
+    ("node, open Pacific", "#1b4a88"),
+    ("node, marginal sea", "#37a3b4"),
+    ("node, Indian Ocean sector", "#8a70d6"),
+    ("sea ice", F.ICE),
+    ("non-Pacific", F.NOT_NODES),
+    ("isolated", F.VERMILION),
+    ("land", lowpoly.DEEP_GREENS[1]),
 )
+BUOY_FILES = ("03_buoy_stations.csv", "14b_south_buoys.csv")    # positions of the buoys, written by steps 03 and 14b
+COAST_LABELS = {"Hawaii (north shore)": ("Hawaii", 0, 7), "California": ("California", 15, 4),
+                "central Chile": ("central Chile", -15, 0), "eastern Australia": ("eastern\nAustralia", 12.5, 4)}
 
 
 def latitude_span(lats, hemisphere):
@@ -53,6 +60,48 @@ def latitude_span(lats, hemisphere):
     if lats.min() == lats.max():
         return f"at {lats.min():.0f} {hemisphere}"
     return f"between {lats.min():.0f} and {lats.max():.0f} {hemisphere}"
+
+
+def buoy_positions():
+    """Latitude and longitude (degrees east) of all buoys of the validation, from the committed tables of their steps."""
+    tables = [pd.read_csv(RESULTS / name) for name in BUOY_FILES if (RESULTS / name).exists()]
+    lat = [t.lat if "lat" in t else t.latitude for t in tables]
+    lon = [t.lon if "lon" in t else t.longitude for t in tables]
+    return np.concatenate([*lat, []]), np.concatenate([*lon, []]) % 360
+
+
+def draw_masks(masks):
+    """
+    Map of the grid cells: nodes by region, and the cells that are not nodes by the reason.
+
+    The map also shows where the buoys and the four coasts of the source maps lie.
+    """
+    category, region = masks.category.values, masks.region.values
+    # one class per cell: nodes by region, then the masked categories
+    cls = np.full(category.shape, 6, np.int8)
+    for k, reg in enumerate((OPEN_PACIFIC, MARGINAL_SEA, INDIAN_SECTOR)):
+        cls[(category == NODE) & (region == reg)] = k
+    for k, cat in ((3, SEA_ICE), (4, NON_PACIFIC), (5, ISOLATED), (6, LAND)):
+        cls[category == cat] = k
+    colours = [c for _, c in MAP_CLASSES]
+    with F.report_style():
+        fig, ax = plt.subplots(figsize=(5.8, 2.8))
+        shown = np.where(cls == 6, np.nan, cls)
+        F.report_map(ax, masks, shown, colours=colours, greens=lowpoly.DEEP_GREENS)
+        F.outline(ax, masks, shown)
+        buoy_lat, buoy_lon = buoy_positions()
+        buoys = ax.scatter(buoy_lon, buoy_lat, s=9, color=F.YELLOW, edgecolors=F.INK, linewidths=0.5, zorder=4,
+                           label=f"buoy ({len(buoy_lat)})")
+        for name, lat, lon in COASTS:
+            text, right, up = COAST_LABELS[name]
+            F.mark_coast(ax, lon, lat)
+            F.name_place(ax, lon + right, lat + up, text)
+        coast = Line2D([], [], **F.COAST_MARK, label="coast of the source maps")
+        handles = [Patch(color=c, label=f"{name} ({int((cls == k).sum()):,})")
+                   for k, (name, c) in enumerate(MAP_CLASSES) if (cls == k).any()] + [buoys, coast]
+        ax.legend(handles=handles, loc="center left", bbox_to_anchor=(1.01, 0.5), handlelength=1, handleheight=1,
+                  labelspacing=0.7)
+        F.save_report_figure(fig, "02_masks")
 
 
 def main():
@@ -67,7 +116,7 @@ def main():
     nodes.to_csv(NODES_FILE, index=False)
 
     category = masks.category.values
-    lat, lon = masks.latitude.values, masks.longitude.values
+    lat = masks.latitude.values
     years = masks.attrs["years"].split(",")
     counts = [int((category == k).sum()) for k in range(len(CATEGORIES))]
     LAT = np.broadcast_to(lat[:, None], category.shape)
@@ -106,27 +155,7 @@ def main():
     (RESULTS / "02_mask_summary.md").write_text(text)
     print(text)
 
-    # one class per cell: nodes by region, then the masked categories
-    cls = np.full(category.shape, 6, np.int8)
-    for k, reg in enumerate((OPEN_PACIFIC, MARGINAL_SEA, INDIAN_SECTOR)):
-        cls[(category == NODE) & (region == reg)] = k
-    for k, cat in ((3, SEA_ICE), (4, NON_PACIFIC), (5, ISOLATED), (6, LAND)):
-        cls[category == cat] = k
-    colours = [c for _, c in MAP_CLASSES]
-    fig, ax = plt.subplots(figsize=(10, 6.6))
-    ax.pcolormesh(lon, lat, cls, cmap=ListedColormap(colours), vmin=-0.5, vmax=len(colours) - 0.5, shading="nearest")
-    ax.set_aspect("equal")
-    ax.set_xlabel("longitude (degrees east)")
-    ax.set_ylabel("latitude (degrees north)")
-    ax.set_title(f"Nodes by region and masked cells, ERA5 {years[0]} to {years[-1]}", loc="left")
-    handles = [Patch(color=c, label=f"{name} ({int((cls == k).sum())})")
-               for k, (name, c) in enumerate(MAP_CLASSES) if (cls == k).any()]
-    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.11), ncol=3, frameon=False)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    fig.tight_layout()
-    fig.savefig(RESULTS / "02_masks.png", dpi=150)
-    plt.close(fig)
+    draw_masks(masks)
     print(f"Written: {MASK_FILE}, results/02_nodes.csv, results/02_mask_summary.md, results/02_masks.png")
 
 

@@ -24,11 +24,25 @@ Each model here keeps more than the one before:
    geography. It does not know directions: for a node at 40 N a target to
    the north is as likely as one at the same distance to the south.
 
+Two richer models follow in pipeline step `09b_richer_null_models.py`. They
+start from the distance model and keep one more property each, so that every
+step shows what this property adds:
+
+4. Direction model. The chance of an edge depends on the distance and on the
+   compass direction in which the target lies as seen from the source.
+5. Band model. The same, with separate chances for sources north of 20 N, in
+   the tropics and south of 20 S (the bands of `src/links.py`).
+
 All models use random numbers. Every function takes a NumPy random generator,
 and the pipeline step creates it from a fixed seed, so every laptop draws the
 same networks.
 """
 import numpy as np
+from scipy.stats import spearmanr
+
+from src import measures as M
+from src.network import bearing_deg
+from src.sources import sector_of
 
 SEED = 20261205             # seed of all random draws of the null models
 SWAPS_PER_EDGE = 10         # edge swaps of the configuration model, per edge of the network
@@ -92,34 +106,67 @@ def swap_edges(sources, targets, n_nodes, rng, swaps_per_edge=SWAPS_PER_EDGE):
     return s, t, done / max(tried, 1)
 
 
-def edge_share_by_distance(sources, targets, distance, class_km=DISTANCE_CLASS_KM):
+def distance_classes(distance, class_km=DISTANCE_CLASS_KM):
     """
-    Share of the pairs of nodes that are linked, for every class of distance.
+    Class of every ordered pair of nodes by distance, in steps of `class_km`.
 
-    `distance` is the node x node matrix of distances in km. The ordered
-    pairs are sorted into classes of `class_km`, and the result is the number
-    of edges in a class divided by the number of pairs in it. It is the
-    chance that two nodes at this distance are linked, the one property of
-    the map that the distance model keeps. Returns one value per class,
-    starting at distance 0.
+    `distance` is the node x node matrix of distances in km. Returns a matrix
+    of class numbers starting at 0. The diagonal is -1, because a node has no
+    edge to itself.
     """
-    cls = np.floor(distance / class_km).astype(np.int32)
-    np.fill_diagonal(cls, -1)
-    pairs = np.bincount(cls[cls >= 0])
-    edges = np.bincount(cls[sources, targets], minlength=len(pairs))
+    classes = np.floor(distance / class_km).astype(np.int32)
+    np.fill_diagonal(classes, -1)
+    return classes
+
+
+def direction_labels(latitude, longitude):
+    """
+    Compass sector of every ordered pair: the direction to the target as seen from the source.
+
+    The sectors are the eight of `src.sources.SECTORS`, 45 degrees wide and
+    centred on north, north-east and so on. The direction is the bearing of
+    the great circle at the source, the way in which swell leaves it.
+    """
+    lat, lon = np.asarray(latitude, float), np.asarray(longitude, float)
+    return sector_of(bearing_deg(lat[:, None], lon[:, None], lat[None, :], lon[None, :])).astype(np.int32)
+
+
+def split_classes(classes, labels, n_labels):
+    """
+    Split every class of pairs by a second property, for example the distance by the direction.
+
+    `labels` holds the second property of every pair as a number from 0 to
+    `n_labels` - 1. Two pairs are in the same new class when they share the
+    old class and the label. The diagonal stays -1.
+    """
+    return np.where(classes < 0, -1, classes * n_labels + labels).astype(np.int32)
+
+
+def edge_share_by_class(sources, targets, classes):
+    """
+    Share of the pairs of nodes that are linked, for every class of pairs.
+
+    The number of edges in a class divided by the number of pairs in it. It
+    is the chance that two nodes of this class are linked, and the only thing
+    that a model of this module keeps besides the out-degree. Returns one
+    value per class.
+    """
+    pairs = np.bincount(classes[classes >= 0])
+    edges = np.bincount(classes[sources, targets], minlength=len(pairs))
     with np.errstate(invalid="ignore", divide="ignore"):
         return np.where(pairs > 0, edges / pairs, 0.0)
 
 
-def distance_network(out_degree, distance, share, rng, class_km=DISTANCE_CLASS_KM):
+def class_network(out_degree, classes, share, rng):
     """
-    Distance model: every node keeps its out-degree and draws new targets by distance alone.
+    Random network in which every node keeps its out-degree and draws new targets by the class of the pair.
 
     A node with k outgoing edges draws k different targets. The chance of a
-    target is in proportion to `share` at its distance, the share of linked
-    pairs in the real network (`edge_share_by_distance`). Near nodes are
-    therefore as much more likely than far ones as in the real network, but
-    the direction to the target plays no part.
+    target is in proportion to `share` in its class, the share of linked
+    pairs in the real network (`edge_share_by_class`). What the classes do
+    not describe plays no part. With classes of distance, a near node is as
+    much more likely than a far one as in the real network, but the direction
+    does not matter. With classes of distance and direction, it does.
 
     The draw without replacement uses the Gumbel trick: add random noise of
     the Gumbel distribution to the logarithm of every weight and keep the k
@@ -129,9 +176,8 @@ def distance_network(out_degree, distance, share, rng, class_km=DISTANCE_CLASS_K
     Returns the source and target node ids.
     """
     n = len(out_degree)
-    cls = np.floor(distance / class_km).astype(np.int32)
     with np.errstate(divide="ignore"):
-        score = np.log(share)[np.minimum(cls, len(share) - 1)]
+        score = np.log(share)[np.minimum(classes, len(share) - 1)]
     np.fill_diagonal(score, -np.inf)
     score = score + rng.gumbel(size=score.shape)
     order = np.argsort(-score, axis=1)
@@ -139,6 +185,59 @@ def distance_network(out_degree, distance, share, rng, class_km=DISTANCE_CLASS_K
     k = np.minimum(np.asarray(out_degree, np.int64), possible)      # never more targets than have a chance
     keep = np.arange(n)[None, :] < k[:, None]
     return np.repeat(np.arange(n), k), order[keep]
+
+
+def edge_share_by_distance(sources, targets, distance, class_km=DISTANCE_CLASS_KM):
+    """Share of the pairs of nodes that are linked, for every class of distance, starting at distance 0."""
+    return edge_share_by_class(sources, targets, distance_classes(distance, class_km))
+
+
+def distance_network(out_degree, distance, share, rng, class_km=DISTANCE_CLASS_KM):
+    """
+    Distance model: every node keeps its out-degree and draws new targets by distance alone.
+
+    `share` is the result of `edge_share_by_distance`. The direction to the
+    target plays no part. See `class_network` for the draw.
+    """
+    return class_network(out_degree, distance_classes(distance, class_km), share, rng)
+
+
+def network_numbers(sources, targets, n_nodes, latitude, longitude, distance):
+    """
+    The numbers by which a real and a random network are compared.
+
+    - reciprocity and mean clustering coefficient (`src/measures.py`),
+    - the share of the edges whose target lies nearer to the equator than
+      the source, and the share whose target lies further east,
+    - the median length of an edge in km,
+    - the rank correlation of out-degree and in-degree.
+
+    Node ids are positions in `latitude`, `longitude` and `distance`.
+    """
+    s, t, lat, lon = sources, targets, latitude, longitude
+    out_deg, in_deg = M.degrees(s, t, n_nodes)
+    moves = np.abs(lat[t]) != np.abs(lat[s])            # edges along a latitude point neither way
+    turns = lon[t] != lon[s]
+    return {
+        "reciprocity": M.reciprocity(s, t, n_nodes),
+        "clustering": float(M.clustering(s, t, n_nodes).mean()),
+        "equatorward": float((np.abs(lat[t]) < np.abs(lat[s]))[moves].mean()),
+        "eastward": float((lon[t] > lon[s])[turns].mean()),
+        "median_km": float(np.median(distance[s, t])),
+        "degree_correlation": float(spearmanr(out_deg, in_deg).statistic),
+    }
+
+
+def edges_found(sources, targets, real_sources, real_targets, n_nodes):
+    """
+    Share of the edges of the real network that another network has as well, in the same direction.
+
+    Each ordered pair is turned into one number, source x n + target, and the
+    real pairs are looked up among those of the other network.
+    """
+    real = np.asarray(real_sources, np.int64) * n_nodes + np.asarray(real_targets, np.int64)
+    other = np.asarray(sources, np.int64) * n_nodes + np.asarray(targets, np.int64)
+    return float(np.isin(real, other).mean())
 
 
 def z_score(real, random_values):

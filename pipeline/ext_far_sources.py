@@ -2,9 +2,9 @@
 """
 Extension (optional, not a milestone): far sources of five coasts, from arrival events on the wave period.
 
-Status: a proposal. It changes nothing in the events, the links or the
-network of steps 4 to 6, and no other step reads its output. The group and
-the teaching assistants have to agree before the report uses it.
+Status: an extension of the network that the report uses, agreed by the group
+on 23 December 2026. It changes nothing in the events, the links or the
+network of steps 4 to 6.
 
 The network of step 6 has no Southern Ocean sources for Hawaii and
 California, because swell from a far storm is too low at the target to give
@@ -13,8 +13,9 @@ waves of a far storm arrive first, as a jump of the peak wave period. It
 defines arrival events on the peak period at five coastal nodes, and tests
 every node as a source of these arrivals with the link measure, the
 whole-year shifts and the 99.9th percentile of step 5. The speed and land
-filters of step 6 are applied; the direction filter cannot be. The method is
-explained in `src/arrivals.py`.
+filters of step 6 are applied. The direction is checked afterwards, by
+`pipeline/ext_far_direction.py`, because it needs the swell partitions. The
+method is explained in `src/arrivals.py`.
 
 Usage, from the repository root, after steps 2 and 4:
   python pipeline/ext_far_sources.py
@@ -40,10 +41,11 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import arrivals as A  # noqa: E402
+from src import figures as F  # noqa: E402
 from src import links as L  # noqa: E402
 from src import network as W  # noqa: E402
-from src.era5 import PEAK_PERIOD_VAR, PROCESSED, PROJECT_YEARS, RESULTS, SWELL_VARS, open_year  # noqa: E402
-from src.events import MAX_GAP_STEPS, STEP_HOURS, event_matrix, load_events, node_columns  # noqa: E402
+from src.era5 import PEAK_PERIOD_VAR, PROCESSED, RESULTS  # noqa: E402
+from src.events import MAX_GAP_STEPS, STEP_HOURS, event_matrix, load_events  # noqa: E402
 from src.geo import gc_km  # noqa: E402
 from src.masks import load_masks, node_table  # noqa: E402
 
@@ -57,17 +59,26 @@ SUMMER = (5, 6, 7, 8, 9)    # months of the southern winter, when the Southern O
 FAR_SOURCES_FILE = PROCESSED / "far_sources.csv"
 
 
-def period_at(masks, node_ids):
-    """Peak wave period at the given nodes for all years: the time stamps and a time x node table (NaN where missing)."""
-    rows, cols = node_columns(masks)
-    rows, cols = rows[node_ids], cols[node_ids]
-    times, parts = [], []
-    for year in PROJECT_YEARS:
-        ds = open_year(year, SWELL_VARS[:1], optional=(PEAK_PERIOD_VAR,))
-        times.append(ds.valid_time.values)
-        parts.append(ds[PEAK_PERIOD_VAR].values[:, rows, cols].astype(np.float32))
-        ds.close()
-    return np.concatenate(times), np.concatenate(parts)
+def draw_sources(masks, panels, file_name):
+    """Travel times of the sources of every target: by swell height above, by wave period below."""
+    with F.report_style():
+        fig, axes = plt.subplots(2, len(panels), figsize=(max(F.TEXT_WIDTH * len(panels) / 4, 2.4), 3.6),
+                                 squeeze=False)
+        for column, (name, by_height, by_period, coast_lon, coast_lat) in zip(axes.T, panels):
+            for ax, values in zip(column, (by_height, by_period)):
+                mesh = F.report_map(ax, masks, values, f"{int(np.isfinite(values).sum())} sources", lon_step=60,
+                                    scale=F.TIME, levels=F.DAY_STEPS, extend="max")
+                F.distance_circle(ax, coast_lon, coast_lat, FAR_KM)
+                F.mark_coast(ax, coast_lon, coast_lat, size=4.5)
+            column[0].set_title(f"{name}\n{column[0].get_title(loc='left')}")
+            column[0].tick_params(labelbottom=False)
+        for ax in axes[:, 1:].ravel():
+            ax.tick_params(labelleft=False)
+        axes[0, 0].set_ylabel("by swell height")
+        axes[1, 0].set_ylabel("by wave period")
+        F.colour_bar(fig, mesh, axes, "travel time (days)", location="bottom", shrink=0.45)
+        F.map_key(fig, ("coast", "target"), ("dashed", f"{FAR_KM:,.0f} km from the target"))
+        F.save_report_figure(fig, file_name)
 
 
 def main():
@@ -84,7 +95,7 @@ def main():
     n_targets = len(TARGETS)
 
     # ---- arrival events at the targets ----------------------------------------------------------
-    period_times, period = period_at(masks, target)
+    period_times, period = A.period_at(masks, target)
     if not np.array_equal(period_times, times):
         sys.exit("The ERA5 files and events.nc have different time axes. Run pipeline/04_build_events.py again.")
     arrivals, arrival_thr = A.arrival_events(period, months)
@@ -150,8 +161,8 @@ def main():
     lines = [
         "# Extension: far sources from arrival events on the wave period",
         "",
-        "Status: a proposal, not part of the swell network. It changes nothing in the events, links or network of "
-        "steps 4 to 6. The group and the teaching assistants have to agree before the report uses it.",
+        "Status: an extension, not part of the swell network. It changes nothing in the events, links or network of "
+        "steps 4 to 6. The group agreed on 23 December 2026 to keep it in the report.",
         "",
         "## Rule",
         "",
@@ -165,7 +176,8 @@ def main():
         f"{L.SIG_PCT:g}th percentile, per target in {per_target} groups of sources (3 latitude bands x "
         f"{A.SOURCE_GROUPS} groups by event number).",
         "- Filters of step 6: speed and land. No direction filter: the mean swell direction of ERA5 mixes all swell "
-        "at a node, and a far swell of low height does not turn it.",
+        "at a node, and a far swell of low height does not turn it. The direction is checked with the single swells of "
+        "ERA5 in `ext_far_direction.md`.",
         f"- Years with a peak period: {years_with_period.min()} to {years_with_period.max()}. A year without it has "
         "no arrivals.",
         "",
@@ -272,34 +284,16 @@ def main():
     print(text)
 
     # ---- figure: sources of each coast in the network and from the arrival events -----------------
-    rows, cols = node_columns(masks)
-    land = np.where(masks.node.values == 1, np.nan, 1.0)
-    fig, axes = plt.subplots(n_targets, 2, figsize=(13, 4.0 * n_targets), squeeze=False)
+    panels = []
     for k, name in enumerate(names):
-        full_net = np.full(len(nodes), np.nan)
+        by_height, by_period = np.full(len(nodes), np.nan), np.full(len(nodes), np.nan)
         if network is not None:
-            full_net[network[k].source.to_numpy()] = network[k].lag_h.to_numpy() / 24
-        full_arr = np.full(len(nodes), np.nan)
-        full_arr[tested[kept[:, k]]] = lag[kept[:, k], k] / L.STEPS_PER_DAY
-        panels = ((axes[k, 0], full_net, "swell network"), (axes[k, 1], full_arr, "period arrivals (extension)"))
-        for ax, full, title in panels:
-            grid = np.full(masks.node.shape, np.nan)
-            grid[rows, cols] = full
-            ax.pcolormesh(masks.longitude, masks.latitude, land, cmap="Greys", vmin=0, vmax=4, shading="nearest")
-            mesh = ax.pcolormesh(masks.longitude, masks.latitude, grid, cmap="plasma", vmin=0, vmax=L.MAX_LAG_DAYS,
-                                 shading="nearest")
-            ax.scatter([lon[target[k]]], [lat[target[k]]], marker="*", s=220, c="#2ca02c", edgecolor="white", zorder=3)
-            ax.set_aspect("equal")
-            ax.set_title(f"{name}: {title}, {int(np.isfinite(full).sum())} sources", loc="left", fontsize=9)
-        axes[k, 0].set_ylabel("latitude (degrees north)")
-    for ax in axes[-1]:
-        ax.set_xlabel("longitude (degrees east)")
-    if network is None:
-        for ax in axes[:, 0]:
-            ax.text(0.5, 0.5, "step 6 has not run", transform=ax.transAxes, ha="center", va="center")
-    fig.colorbar(mesh, ax=axes, shrink=0.4, label="travel time (days)")
-    fig.savefig(RESULTS / "ext_far_sources.png", dpi=100, bbox_inches="tight")
-    plt.close(fig)
+            by_height[network[k].source.to_numpy()] = network[k].lag_h.to_numpy() / 24
+        by_period[tested[kept[:, k]]] = lag[kept[:, k], k] / L.STEPS_PER_DAY
+        panels.append((name, by_height, by_period, lon[target[k]], lat[target[k]]))
+    # eastern Australia has few sources, and the report shows it in the table only
+    draw_sources(masks, [panel for panel in panels if panel[0] != "eastern Australia"], "ext_far_sources")
+    draw_sources(masks, [panel for panel in panels if panel[0] == "eastern Australia"], "ext_far_sources_australia")
     print(f"Written: {FAR_SOURCES_FILE}, results/ext_far_sources.md, results/ext_far_sources.png")
 
 
