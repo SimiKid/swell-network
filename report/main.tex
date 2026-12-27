@@ -202,7 +202,7 @@ q_{ij}(\tau) = \frac{C_{ij}(\tau - 1) + C_{ij}(\tau) + C_{ij}(\tau + 1)}{\sqrt{n
 \end{equation}
 Delay 0 is left out, because simultaneous events give no direction. The largest $q_{ij}(\tau)$ is the link measure $q_{ij}$ of the pair, and the travel time is the delay with the largest single count in that window.
 
-Because two nodes can share events by chance, we repeat the scan with every target's events shifted by 1 to 20 whole years. This breaks the link between individual storms but keeps the season, because an event in January stays in January. Since chance values depend on both nodes' event counts and seasons, we split the pairs into 90 groups by the latitude bands of source and target (north of 20 N, tropics, south of 20 S) and event count. A link is significant if $q_{ij}$ exceeds the 99.9th percentile of its group's chance values. We also test each shift against thresholds from the other 19, checking them on data that did not set them. No further correction for multiple tests is applied. About 0.7\% of significant links are expected by chance, below the usual 5\% limit for the false discovery rate \citep{Benjamini1995}.
+Because two nodes can share events by chance, we repeat the scan with every target's events shifted by 1 to 20 whole years. This breaks the link between individual storms but keeps the season, because an event in January stays in January. Since chance values depend on both nodes' event counts and seasons, we split the pairs into 90 groups by the latitude bands of source and target (north of 20 N, tropics, south of 20 S) and event count. A link is significant if $q_{ij}$ exceeds the 99.9th percentile of its group's chance values. We also test each shift against thresholds from the other 19, checking them on data that did not set them. No further correction for multiple tests is applied.
 
 \subsection{Filters} \label{sec:filters}
 
@@ -270,7 +270,7 @@ Across these nodes we find 1,422,891 events, a median of 15.3 per node and year,
     \label{fig:event-example}
 \end{figure}
 
-Of 15,741,056 ordered pairs, 2,194,087 are significant, whereas chance alone would give about 15,800. On held-out shifts, the thresholds let through 0.100\% to 0.101\% of the chance values in every combination of latitude bands, as intended. Our filters keep 1,277,739 links as edges (Table~\ref{tab:filters}, Fig.~\ref{fig:filter-steps}), with a median length of 3,095 km and a median travel time of 2.25 days. The period check flags 385,394 edges (30.2\%), leaving 892,345 in the strict network.
+Of 15,741,056 ordered pairs, 2,194,087 are significant, whereas chance alone would give about 15,800 (0.7\%, below the usual 5\% limit for the false discovery rate \citep{Benjamini1995}). On held-out shifts, the thresholds let through 0.100\% to 0.101\% of the chance values in every combination of latitude bands, as intended. Our filters keep 1,277,739 links as edges (Table~\ref{tab:filters}, Fig.~\ref{fig:filter-steps}), with a median length of 3,095 km and a median travel time of 2.25 days. The period check flags 385,394 edges (30.2\%), leaving 892,345 in the strict network.
 
 \begin{table}[!ht]
 \centering
