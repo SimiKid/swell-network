@@ -42,6 +42,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src import figures as F  # noqa: E402
 from src import sources as S  # noqa: E402
 from src import traveltimes as D  # noqa: E402
 from src.era5 import RESULTS  # noqa: E402
@@ -76,6 +77,33 @@ def add_mean_delay(edges, matrix, events_of):
 
 def class_name(low, high):
     return f"{low:,} km or more" if np.isinf(high) else f"{low:,} to {high:,}"
+
+
+def draw_gap(names, ratio, profiles):
+    """Speed of the edges over the speed of their swell by distance, and the delays of the single arrivals."""
+    with F.report_style():
+        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.35))
+        centre = [500, 1500, 2500, 3500, 4500, 5500, 7000]
+        for name, colour, marker in zip(names, (F.INK, F.GREEN, F.BLUE, F.VERMILION), "osD^"):
+            axes[0].plot(centre, ratio[name], marker=marker, ms=4.5, mec="white", mew=0.6, color=colour,
+                         label=name)
+        axes[0].axhline(1, color=F.INK, lw=0.9, ls=(0, (4, 3)))
+        axes[0].xaxis.set_major_formatter("{x:,.0f}")
+        axes[0].set_xlabel("distance of the edge (km), last class 6,000 km or more")
+        axes[0].set_ylabel("speed of the edge / speed of its swell")
+        axes[0].set_title(F.lettered("a", "Speed of the edges by distance"))
+        axes[0].legend()
+        for (name, profile), colour, marker in zip(profiles.items(), (F.BLUE, F.PINK, F.ORANGE), "osD"):
+            axes[1].plot((BINS[:-1] + BINS[1:]) / 2, 100 * profile, marker=marker, ms=4.5, mec="white", mew=0.6,
+                         color=colour, label=SHORT.get(name, name))
+        axes[1].axvline(1, color=F.INK, lw=0.9, ls=(0, (4, 3)))
+        axes[1].set_xlabel("delay / swell time")
+        axes[1].set_ylabel("share of the arrivals (%)")
+        axes[1].set_title(F.lettered("b", "Arrivals at the coasts, sources from 1,000 km"))
+        axes[1].legend()
+        for ax in axes:
+            ax.grid(axis="y")
+        F.save_report_figure(fig, OUT)
 
 
 def main():
@@ -211,24 +239,7 @@ def main():
     (RESULTS / f"{OUT}.md").write_text("\n".join(lines) + "\n")
 
     # ---- figure --------------------------------------------------------------------------------------
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), constrained_layout=True)
-    centre = [500, 1500, 2500, 3500, 4500, 5500, 7000]
-    for name, colour in zip(names, ("#1f1f1f", "#1b9e77", "#7570b3", "#d95f02")):
-        axes[0].plot(centre, ratio[name], marker="o", ms=4, color=colour, label=name)
-    axes[0].axhline(1, color="grey", lw=0.8, ls="--")
-    axes[0].set_xlabel("distance of the edge (km), last class 6,000 km or more")
-    axes[0].set_ylabel("speed of the edge / speed of its swell")
-    axes[0].set_title("a) the edges are too fast, near ones most", loc="left", fontsize=10)
-    axes[0].legend(fontsize=8)
-    for (name, profile), colour in zip(profiles.items(), ("#0072b2", "#cc79a7", "#e6ab02")):
-        axes[1].plot((BINS[:-1] + BINS[1:]) / 2, 100 * profile, marker="o", ms=4, color=colour,
-                     label=SHORT.get(name, name))
-    axes[1].axvline(1, color="grey", lw=0.8, ls="--")
-    axes[1].set_xlabel("delay / swell time")
-    axes[1].set_ylabel("share of the arrivals beyond chance (%)")
-    axes[1].set_title("b) arrivals at the coasts, sources from 1,000 km", loc="left", fontsize=10)
-    axes[1].legend(fontsize=8)
-    fig.savefig(RESULTS / f"{OUT}.png", dpi=150)
+    draw_gap(names, ratio, profiles)
     print(f"Wrote results/{OUT}.md and .png and results/11c_coast_ranges.csv")
 
 

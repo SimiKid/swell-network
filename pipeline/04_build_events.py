@@ -35,12 +35,14 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import events as E  # noqa: E402
+from src import figures as F  # noqa: E402
 from src.era5 import PEAK_PERIOD_VAR, PROJECT_YEARS, RESULTS, missing_years  # noqa: E402
 from src.geo import gc_km  # noqa: E402
 from src.masks import MARGINAL_SEA, OPEN_PACIFIC, INDIAN_SECTOR, REGIONS, load_masks, node_table  # noqa: E402
@@ -160,6 +162,37 @@ def peak_period_lines(events):
         f"- Group speed at the median peak period: {group_speed_km_day(p50):,.0f} km per day. At the median mean "
         f"period: {group_speed_km_day(mean.median()):,.0f} km per day. Swell energy travels at the first.",
     ]
+
+
+def draw_event_example(t, h, p, thr, mine):
+    """The event rule at one node: swell height with threshold and events, and the mean swell period."""
+    with F.report_style():
+        fig, (ax, axp) = plt.subplots(2, 1, figsize=(F.TEXT_WIDTH, 2.7), sharex=True,
+                                      gridspec_kw={"height_ratios": [2, 1]})
+        exceed = (h > thr) & (p >= E.MIN_PERIOD)
+        ax.fill_between(t, 0, h, color=F.SKY, alpha=0.2, lw=0)
+        ax.plot(t, h, color=F.BLUE, label="swell height")
+        ax.bar(t[exceed], h[exceed], width=E.STEP_HOURS / 24, color=F.VERMILION, alpha=0.45, label="exceedance")
+        ax.step(t, thr, where="mid", color=F.INK, ls=(0, (4, 3)), lw=0.9,
+                label=f"threshold ({E.EVENT_PCT:g}th percentile of the month)")
+        ax.scatter(mine.time, mine.height, color=F.VERMILION, edgecolor="white", linewidth=0.8, zorder=3, s=36,
+                   label="event (peak of an episode)")
+        ax.set_ylabel("swell height (m)")
+        ax.set_ylim(0, 1.1 * np.nanmax(h))
+        ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncol=4, columnspacing=1.6)
+        axp.fill_between(t, E.MIN_PERIOD, p, where=p >= E.MIN_PERIOD, interpolate=True, color=F.GREEN, alpha=0.2, lw=0)
+        axp.plot(t, p, color=F.GREEN, label="mean swell period")
+        axp.axhline(E.MIN_PERIOD, color=F.INK, ls=(0, (4, 3)), lw=0.9, label=f"limit ({E.MIN_PERIOD:g} s)")
+        axp.legend(loc="lower center", bbox_to_anchor=(0.5, 0.95), ncol=2, columnspacing=1.6)
+        axp.set_ylabel("mean swell\nperiod (s)")
+        axp.set_yticks([10, 15])
+        axp.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=mdates.TU))
+        axp.xaxis.set_major_formatter(lambda x, _: f"{mdates.num2date(x).day} {mdates.num2date(x):%b %Y}")
+        ax.set_xlim(t[0] - pd.Timedelta(hours=12), t[-1] + pd.Timedelta(hours=12))
+        for a in (ax, axp):
+            a.grid(axis="y")
+        fig.align_ylabels()
+        F.save_report_figure(fig, "04_event_example")
 
 
 def main():
@@ -313,26 +346,7 @@ def main():
     p = series["mpts"][window, k]
     thr = thresholds[t.month - 1, k]
     mine = events[(events.node_id == k) & window[events.step.to_numpy()]]
-    fig, (ax, axp) = plt.subplots(2, 1, figsize=(10, 6), sharex=True, gridspec_kw={"height_ratios": [2, 1]})
-    ax.plot(t, h, color="#1f77b4", lw=1.6, label="swell height")
-    ax.step(t, thr, where="mid", color="black", ls="--", lw=1, label=f"threshold ({E.EVENT_PCT:g}th percentile of the month)")
-    exceed = (h > thr) & (p >= E.MIN_PERIOD)
-    ax.fill_between(t, 0, h, where=exceed, color="#1f77b4", alpha=0.25, step="mid", label="exceedance")
-    ax.scatter(mine.time, mine.height, color="#d62728", zorder=3, s=40, label="event (peak of an episode)")
-    ax.set_ylabel("swell height (m)")
-    ax.set_ylim(0, 1.35 * np.nanmax(h))
-    ax.legend(loc="upper left", frameon=False, fontsize=8, ncol=2)
-    ax.set_title(f"Node {k} at {nodes.latitude[k]:.0f} N, {nodes.longitude[k]:.0f} E", loc="left")
-    axp.plot(t, p, color="#7f7f7f", lw=1.4)
-    axp.axhline(E.MIN_PERIOD, color="black", ls="--", lw=1)
-    axp.set_ylabel("mean swell\nperiod (s)")
-    for a in (ax, axp):
-        for side in ("top", "right"):
-            a.spines[side].set_visible(False)
-    fig.autofmt_xdate()
-    fig.tight_layout()
-    fig.savefig(RESULTS / "04_event_example.png", dpi=150)
-    plt.close(fig)
+    draw_event_example(t, h, p, thr, mine)
 
     # ---- events per calendar month --------------------------------------------------------------
     month_names = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]

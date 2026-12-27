@@ -39,6 +39,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import enso  # noqa: E402
+from src import figures as F  # noqa: E402
 from src import slices as T  # noqa: E402
 from src import sources as S  # noqa: E402
 from src.era5 import PROJECT_YEARS, RESULTS  # noqa: E402
@@ -51,6 +52,7 @@ from src.network import bearing_deg, load_network  # noqa: E402
 FIRST = PROJECT_YEARS[0]
 YEARS = np.arange(FIRST, PROJECT_YEARS[-1])     # years from July to June that the data covers in full
 MAP_SHUFFLES = 999
+DIFFERENCE_STEPS = (-30, -20, -10, -5, 5, 10, 20, 30)      # borders of the colours of the maps
 BATCH = 10                                      # shuffles of the maps computed at once
 UNITS = {"events": "per year", "supply": "sum of q", "distance": "km", "bearing": "degrees", "across": "share"}
 COLOURS = {1: "#d62728", 0: "#7f7f7f", -1: "#1f77b4"}
@@ -78,6 +80,19 @@ def table_lines(rows, first, second):
                      f"{number(r.measure, r.b)} | {number(r.measure, r.difference, True)} | {T.p_text(r.p)} | "
                      f"{bold}{r.adjusted:.3f}{bold} |")
     return lines
+
+
+def draw_enso_maps(masks, lat, lon, panels):
+    """Maps of the difference between El Niño and La Niña years, with dots at the nodes that changed."""
+    with F.report_style():
+        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.45))
+        for ax, (title, values, changed) in zip(axes, panels):
+            mesh = F.report_map(ax, masks, values, title, missing=F.NO_LINKS, scale=F.DIFFERENCE,
+                                levels=DIFFERENCE_STEPS, extend="both")
+            F.mark_nodes(ax, lon[changed], lat[changed])
+            F.colour_bar(fig, mesh, ax, "difference of the sum of q")
+        F.map_key(fig, ("dot", "p-value of 0.05 or less"), (F.NO_LINKS, "no links"))
+        F.save_report_figure(fig, "15_enso_maps")
 
 
 def main():
@@ -299,19 +314,13 @@ def main():
     fig.savefig(RESULTS / "15_coast_years.png", dpi=110)
     plt.close(fig)
 
-    fig, axes = plt.subplots(1, 2, figsize=(15, 5))
-    for ax, name, title in ((axes[0], "out", "sources: out-strength"), (axes[1], "in", "sinks: in-strength")):
+    panels = []
+    for name, title in (("out", F.lettered("a", "Out-strength, El Niño minus La Niña")),
+                        ("in", F.lettered("b", "In-strength, El Niño minus La Niña"))):
         full = np.full(n_nodes, np.nan)
         full[ids] = maps[name][0]
-        limit = float(np.nanquantile(np.abs(full), 0.98))
-        mesh = draw_map(ax, masks, full, f"{title}, El Niño minus La Niña", cmap="RdBu_r", vmin=-limit, vmax=limit)
-        changed = ids[map_result[name][0] <= 0.05]
-        ax.scatter(lon[changed], lat[changed], s=3, c="black", linewidths=0)
-        fig.colorbar(mesh, ax=ax, shrink=0.8, label="difference of the sum of q")
-    axes[0].set_ylabel("latitude (degrees north)")
-    fig.tight_layout()
-    fig.savefig(RESULTS / "15_enso_maps.png", dpi=110)
-    plt.close(fig)
+        panels.append((title, full, ids[map_result[name][0] <= 0.05]))
+    draw_enso_maps(masks, lat, lon, panels)
     print("Written: results/15_slice_summary.md, 15_coast_tests.csv and three figures")
 
 

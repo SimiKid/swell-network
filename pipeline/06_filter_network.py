@@ -52,10 +52,12 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patheffects import withStroke
 import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src import figures as F  # noqa: E402
 from src import network as W  # noqa: E402
 from src.era5 import RESULTS  # noqa: E402
 from src.events import STEP_HOURS, load_events, node_columns  # noqa: E402
@@ -120,6 +122,37 @@ def land_mass_names(labels, grid_lat, grid_lon):
             i, j = (int(a[0]) for a in np.nonzero(labels == k))
             names[k] = position(grid_lat[i], grid_lon[j])
     return names
+
+
+def draw_filter_steps(lag_days, dist, final, event_peak):
+    """Distance against travel time of all significant links and of the edges that pass the filters."""
+    ymax = np.percentile(dist, 99.5) * 1.05
+    x = np.array([0, 14.5])
+    with F.report_style():
+        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.6), sharey=True)
+        bins = []
+        for ax, mask, title in ((axes[0], np.ones(len(dist), bool), F.lettered("a", f"Significant links ({len(dist):,})")),
+                                (axes[1], final, F.lettered("b", f"Edges of the network ({int(final.sum()):,})"))):
+            bins.append(ax.hexbin(lag_days[mask], dist[mask], gridsize=(56, 40), bins="log", cmap="viridis",
+                                  mincnt=1, extent=(0, 14.5, 0, ymax), linewidths=0.1, zorder=1))
+            for period, style in ((W.MIN_PERIOD_S, (0, (4, 3))), (event_peak, "-"), (W.MAX_PERIOD_S, (0, (4, 3)))):
+                v = W.group_speed_km_day(period)
+                ax.plot(x, v * x, ls=style, color="white", lw=1.2,
+                        path_effects=[withStroke(linewidth=2.6, foreground=F.INK)])
+                ax.annotate(f"{period:.0f} s", (ymax / v, ymax), xytext=(0, 2), textcoords="offset points",
+                            ha="center", va="bottom", fontsize=7, color=F.SOFT, annotation_clip=False)
+            ax.set_xlim(0, 14.5)
+            ax.set_ylim(0, ymax)
+            ax.set_xticks(range(0, 15, 2))
+            ax.yaxis.set_major_formatter("{x:,.0f}")
+            ax.set_xlabel("travel time (days)")
+            ax.set_title(title, pad=13)
+            ax.grid()
+        axes[0].set_ylabel("distance (km)")
+        for hexagons in bins:                           # one scale for both panels
+            hexagons.set_clim(1, max(h.get_array().max() for h in bins))
+        F.colour_bar(fig, bins[0], axes, "links per bin", pad=0.01)
+        F.save_report_figure(fig, "06_filter_steps")
 
 
 def main():
@@ -595,30 +628,7 @@ def main():
     print(text)
 
     # ---- distance against delay, before and after ---------------------------------------------
-    fig, axes = plt.subplots(1, 2, figsize=(13, 5), sharey=True)
-    x = np.linspace(0, 14, 50)
-    ymax = np.percentile(dist, 99.5) * 1.05
-    for ax, mask, title in ((axes[0], np.ones(n0, bool), f"Significant links of step 5 ({n0:,})"),
-                            (axes[1], final, f"Network after the filters ({int(final.sum()):,})")):
-        hb = ax.hexbin(lag_days[mask], dist[mask], gridsize=(56, 40), bins="log", cmap="viridis", mincnt=1,
-                       extent=(0, 14.5, 0, ymax))
-        for period, style in ((W.MIN_PERIOD_S, ":"), (W.MAX_PERIOD_S, "--")):
-            v = W.group_speed_km_day(period)
-            ax.plot(x, v * x, style, color="#d62728", lw=1.3,
-                    label=f"speed filter: {period:g} s swell ({v:,.0f} km/day)")
-        v = W.group_speed_km_day(event_peak)
-        ax.plot(x, v * x, "-", color="white", lw=1.6,
-                label=f"median peak period of the events, {event_peak:.1f} s ({v:,.0f} km/day)")
-        ax.set_ylim(0, ymax)
-        ax.set_xlabel("travel time (days)")
-        ax.set_title(title, loc="left")
-        for side in ("top", "right"):
-            ax.spines[side].set_visible(False)
-    axes[0].set_ylabel("great-circle distance (km)")
-    axes[0].legend(fontsize=8, loc="upper left", facecolor="#bdbdbd", framealpha=0.9, edgecolor="none")
-    fig.colorbar(hb, ax=axes, shrink=0.85, label="links")
-    fig.savefig(RESULTS / "06_filter_steps.png", dpi=150, bbox_inches="tight")
-    plt.close(fig)
+    draw_filter_steps(lag_days, dist, final, event_peak)
 
     # ---- direction check ------------------------------------------------------------------------
     fig, ax = plt.subplots(figsize=(8, 4))

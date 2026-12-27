@@ -59,11 +59,12 @@ import pandas as pd  # noqa: E402
 from scipy.stats import spearmanr  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src import figures as F  # noqa: E402
 from src import windsea as X  # noqa: E402
 from src.era5 import PROJECT_YEARS, RESULTS, open_year  # noqa: E402
 from src.events import load_events, node_columns  # noqa: E402
 from src.geo import gc_km  # noqa: E402
-from src.maps import draw_map, position  # noqa: E402
+from src.maps import position  # noqa: E402
 from src.masks import load_masks  # noqa: E402
 from src.network import barrier_cells, land_ok, land_on_paths_chunked, load_network  # noqa: E402
 from src.sources import COASTS, coast_node  # noqa: E402
@@ -109,6 +110,26 @@ def local_shares(masks, events, ids):
         local = X.storm_before(storm, known, steps, np.full(len(steps), j))
         shares.append(float(np.nanmean(local)) if np.isfinite(local).any() else np.nan)
     return np.array(shares)
+
+
+def draw_region(masks, sources, from_sw, window, coast_lon, coast_lat):
+    """Two maps of the region: the number of sources and the share of events with swell from the south-west."""
+    with F.report_style():
+        fig, axes = plt.subplots(1, 2, figsize=(F.TEXT_WIDTH, 2.45), sharey=True)
+        for ax, values, title, limits in ((axes[0], sources, F.lettered("a", "Sources per node"),
+                                           {"levels": F.even_steps(np.nanmax(sources)), "extend": "max"}),
+                                          (axes[1], from_sw, F.lettered("b", "Events with swell from the south-west (%)"),
+                                           {"levels": (0, 10, 20, 30, 40, 50, 60, 80, 100)})):
+            mesh = F.report_map(ax, masks, values, title, window=window, missing=F.NO_LINKS, lon_step=10,
+                                lat_step=10, scale=F.AMOUNT, **limits)
+            F.colour_bar(fig, mesh, ax, "")
+            for la, lons in OFFSHORE:
+                F.limit_line(ax, la, min(lons), max(lons))
+            for x, y, text in ((144.8, -30, "Australia"), (177, -47.5, "New\nZealand")):
+                F.name_place(ax, x, y, text)
+            F.mark_coast(ax, coast_lon, coast_lat)
+        F.map_key(fig, ("coast", "coast node"), ("dashed", "lines at 34°S and 40°S"), (F.NO_LINKS, "no links"))
+        F.save_report_figure(fig, OUT)
 
 
 def main():
@@ -246,23 +267,8 @@ def main():
     (RESULTS / f"{OUT}.md").write_text("\n".join(md) + "\n")
 
     # ---- figure ----------------------------------------------------------------------------------
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5.2), constrained_layout=True)
-    show = np.where(region, sources, np.nan)
-    m1 = draw_map(axes[0], masks, show, "a) sources per node (in-degree)", cmap="viridis")
-    m2 = draw_map(axes[1], masks, np.where(region, 100 * from_sw, np.nan),
-                  "b) events with swell from the south-west (%)", cmap="magma", vmin=0, vmax=100)
-    fig.colorbar(m1, ax=axes[0], shrink=0.8)
-    fig.colorbar(m2, ax=axes[1], shrink=0.8)
-    for ax in axes:
-        ax.set_xlim(west - 1, east + 1)
-        ax.set_ylim(south - 1, north + 1)
-        ax.plot(lon[sydney], lat[sydney], marker="o", mfc="none", mec="red", ms=11, mew=2)
-        for la, lons in OFFSHORE:
-            ax.plot([min(lons), max(lons)], [la, la], color="white", lw=0.8, ls="--")
-    axes[0].set_ylabel("latitude (degrees north)")
-    fig.suptitle("Eastern Australia: sources and exposure to swell from the south-west "
-                 "(red circle: coast node of step 11)", fontsize=10)
-    fig.savefig(RESULTS / f"{OUT}.png", dpi=150)
+    draw_region(masks, np.where(region, sources, np.nan), np.where(region, 100 * from_sw, np.nan),
+                (west - 1, east + 1, south - 1, north + 1), lon[sydney], lat[sydney])
     print(f"Wrote results/{OUT}.md, .csv and .png")
 
 

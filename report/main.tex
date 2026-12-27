@@ -173,7 +173,14 @@ The data is not part of the repository. The download script is the instruction t
 
 \section{Methodology}
 
-The method has three parts. Sections~\ref{sec:nodes} to \ref{sec:filters} build the network from nodes, events, links and filters. Sections~\ref{sec:storms} and \ref{sec:validation} check it. Section~\ref{sec:analysis} describes the analysis. Table~\ref{tab:methods} connects the four questions with the methods.
+The method has three parts. Sections~\ref{sec:nodes} to \ref{sec:filters} build the network from nodes, events, links and filters. Sections~\ref{sec:storms} and \ref{sec:validation} check it. Section~\ref{sec:analysis} describes the analysis. Table~\ref{tab:methods} connects the four questions with the methods. Figure~\ref{fig:method} follows one edge from the data to the network.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\linewidth]{method_diagram}
+    \caption{The method for one edge, from a cell in the North Pacific to the north shore of Hawaii. Dashed: the threshold of the month (2) and the limit for chance links (3).}
+    \label{fig:method}
+\end{figure}
 
 \begin{table}[!ht]
 \centering
@@ -271,8 +278,8 @@ Of the 5,246 cells, 868 are land, 166 are not Pacific and 76 have seasonal sea i
 
 \begin{figure}[!ht]
     \centering
-    \includegraphics[width=0.75\linewidth]{../results/02_masks}
-    \caption{Nodes by region and masked cells of the ERA5 box, 2005 to 2025.}
+    \includegraphics[width=0.85\linewidth]{../results/02_masks}
+    \caption{Nodes by region and masked cells of the ERA5 box, 2005 to 2025, with the buoys and the four coasts of Fig.~\ref{fig:source-maps}. In all maps a cell is two triangles in the colour of its value. The shading and the green of the land have no meaning. Coastlines: Natural Earth.}
     \label{fig:masks}
 \end{figure}
 
@@ -280,7 +287,7 @@ The nodes have 1,422,891 events, with a median of 15.3 per node and year. At the
 
 \begin{figure}[!ht]
     \centering
-    \includegraphics[width=0.8\linewidth]{../results/04_event_example}
+    \includegraphics[width=\linewidth]{../results/04_event_example}
     \caption{The event rule at 38 N, 190 E from 5 January to 14 February 2016. Top, swell height, threshold of the month and events. Bottom, mean swell period and the limit of 10 s.}
     \label{fig:event-example}
 \end{figure}
@@ -306,7 +313,7 @@ Direction & 1,277,739 & 365,039 & 58.2\% \\
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=\linewidth]{../results/06_filter_steps}
-    \caption{Distance against travel time of the significant links (left) and of the edges of the network (right), with the group speeds of 10 s and 25 s swell (red) and of the median peak period of the events, 14.0 s (white).}
+    \caption{Distance against travel time of the significant links (left) and of the edges of the network (right), with the group speeds of 10 s and 25 s swell (dashed) and of the median peak period of the events, 14.0 s (solid).}
     \label{fig:filter-steps}
 \end{figure}
 
@@ -324,7 +331,7 @@ The network has 4,136 nodes and 1,277,739 edges. It is dense. It holds 8.1\% of 
 
 \begin{figure}[!ht]
     \centering
-    \includegraphics[width=0.55\linewidth]{../results/14_buoy_edges}
+    \includegraphics[width=0.53\linewidth]{../results/14_buoy_edges}
     \caption{Travel time of the 28 edges between the nodes of two buoys against the delay of the largest correlation between the two buoy records. Colour, distance.}
     \label{fig:buoy-edges}
 \end{figure}
@@ -388,8 +395,8 @@ The sources and the sinks of the Pacific are different places (Fig.~\ref{fig:sou
 
 \begin{figure}[!ht]
     \centering
-    \includegraphics[width=\linewidth,clip,trim=0 285bp 0 0]{../results/08_sources_sinks}
-    \caption{Sources and sinks of the network. Left, out-strength. Right, in-strength. Dark grey nodes have no links.}
+    \includegraphics[width=\linewidth]{../results/08_sources_sinks}
+    \caption{Edges, sources and sinks of the network. (a) A random sample of the edges, bright at the target. (b) Out-strength. (c) In-strength.}
     \label{fig:sources-sinks}
 \end{figure}
 
@@ -419,8 +426,8 @@ Not every pattern survives this comparison. The distance model reaches 76\% of t
 
 \begin{figure}[!ht]
     \centering
-    \includegraphics[width=0.65\linewidth]{../results/10_communities}
-    \caption{Swell basins by the Louvain method, the run with the largest modularity of ten seeds. Dark grey nodes have no links.}
+    \includegraphics[width=0.6\linewidth]{../results/10_communities}
+    \caption{Swell basins by the Louvain method, the run with the largest modularity of ten seeds. Arrows, share of the link measure sent out by a basin that ends in another one, where above 10\%.}
     \label{fig:communities}
 \end{figure}
 
@@ -450,8 +457,8 @@ Fig.~\ref{fig:source-maps} and Table~\ref{tab:sources} show the sources of four 
 
 \begin{figure}[!ht]
     \centering
-    \includegraphics[width=0.78\linewidth]{../results/11_source_maps}
-    \caption{Sources of four coasts (red star). Left, link measure $q$ of the edge from each source to the coast. Right, travel time in days. Hatched sources fail the period check and are not in the strict network.}
+    \includegraphics[width=0.65\linewidth]{../results/11_source_maps}
+    \caption{Sources of four coasts. Left, link measure $q$ of the edge from each source to the coast. Right, travel time in days. Dashed, great-circle distance from the coast. The sources with a dot are not in the strict network. Eastern Australia is drawn at twice the scale.}
     \label{fig:source-maps}
 \end{figure}
 
@@ -476,8 +483,8 @@ The sources lie on a line of distance against travel time, as travelling swell d
 
 \begin{figure}[!ht]
     \centering
-    \includegraphics[width=0.85\linewidth]{../results/11_travel_times}
-    \caption{Distance against travel time of the sources of the four coasts.}
+    \includegraphics[width=\linewidth]{../results/11_travel_times}
+    \caption{Distance against travel time of the sources of the four coasts, with the fitted speed of the strict network.}
     \label{fig:travel-times}
 \end{figure}
 
@@ -516,7 +523,7 @@ Two results are negative. The first is eastern Australia. It has only 23 sources
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=\linewidth]{../results/11b_east_australia}
-    \caption{Eastern Australia. (a) Sources per node. (b) Share of the events whose swell comes from the south-west. Red circle: the coast node of Table~\ref{tab:sources}. Dashed: the lines at 34 S and 40 S.}
+    \caption{Eastern Australia. (a) Sources per node. (b) Share of the events whose swell comes from the south-west. The coast node is that of Table~\ref{tab:sources}.}
     \label{fig:east-australia}
 \end{figure}
 
@@ -546,8 +553,8 @@ Eastern Australia & 23 & 0 & 0 & 108 & 2 & 2 & 91 & 0 \\
 
 \begin{figure}[!ht]
     \centering
-    \includegraphics[width=0.72\linewidth,clip,trim=0 248bp 0 0]{../results/ext_far_sources}
-    \caption{Sources by swell height (left) and candidate sources by wave period before the direction filter (right), coloured by travel time. The star marks the target. Eastern Australia is in Table~\ref{tab:far} only.}
+    \includegraphics[width=\linewidth]{../results/ext_far_sources}
+    \caption{Sources by swell height (top) and candidate sources by wave period before the direction filter (bottom), coloured by travel time. Eastern Australia is in Table~\ref{tab:far} only.}
     \label{fig:far}
 \end{figure}
 
@@ -581,8 +588,8 @@ California & Share from across the equator & 28\% & 56\% & 0.001 \\
 
 \begin{figure}[!ht]
     \centering
-    \includegraphics[width=0.9\linewidth]{../results/ext_far_slices}
-    \caption{Link measure of the candidate sources by wave period, from October to March (left) and from April to September (right). The star marks the target.}
+    \includegraphics[width=0.76\linewidth]{../results/ext_far_slices}
+    \caption{Link measure of the candidate sources by wave period, from October to March (left) and from April to September (right).}
     \label{fig:far-slices}
 \end{figure}
 
@@ -595,7 +602,7 @@ Over the whole Pacific there is a change in the sinks (Fig.~\ref{fig:enso-maps})
 \begin{figure}[!ht]
     \centering
     \includegraphics[width=\linewidth]{../results/15_enso_maps}
-    \caption{Out-strength (left) and in-strength (right) in El Ni\~no years minus La Ni\~na years. Dots mark nodes with a p-value of 0.05 or less. Dark grey nodes have no links.}
+    \caption{Out-strength (left) and in-strength (right) in El Ni\~no years minus La Ni\~na years.}
     \label{fig:enso-maps}
 \end{figure}
 
@@ -605,8 +612,8 @@ Could the question be answered for a time without wave data, such as one million
 
 \begin{figure}[!ht]
     \centering
-    \includegraphics[width=0.8\linewidth]{../results/17_geography_coasts}
-    \caption{Sources of four coasts (red star) by the four rules without wave data, against the sources of the network. Found: share of the real sources that the rules name. Right: share of the named cells that are real sources. Grey cells are not nodes.}
+    \includegraphics[width=0.79\linewidth]{../results/17_geography_coasts}
+    \caption{Sources of four coasts by the four rules without wave data, against the sources of the network. Found: share of the real sources that the rules name. Right: share of the named cells that are real sources. Dashed, the limits of two rules: 5,000 km from the coast and 30 degrees from the equator. Grey cells are not nodes.}
     \label{fig:geography}
 \end{figure}
 

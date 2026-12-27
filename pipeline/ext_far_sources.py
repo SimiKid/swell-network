@@ -41,10 +41,11 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import arrivals as A  # noqa: E402
+from src import figures as F  # noqa: E402
 from src import links as L  # noqa: E402
 from src import network as W  # noqa: E402
 from src.era5 import PEAK_PERIOD_VAR, PROCESSED, RESULTS  # noqa: E402
-from src.events import MAX_GAP_STEPS, STEP_HOURS, event_matrix, load_events, node_columns  # noqa: E402
+from src.events import MAX_GAP_STEPS, STEP_HOURS, event_matrix, load_events  # noqa: E402
 from src.geo import gc_km  # noqa: E402
 from src.masks import load_masks, node_table  # noqa: E402
 
@@ -56,6 +57,28 @@ FAR_KM = 5000.0         # a source counts as far from this distance on
 SUMMER = (5, 6, 7, 8, 9)    # months of the southern winter, when the Southern Ocean sends the most swell north
 
 FAR_SOURCES_FILE = PROCESSED / "far_sources.csv"
+
+
+def draw_sources(masks, panels, file_name):
+    """Travel times of the sources of every target: by swell height above, by wave period below."""
+    with F.report_style():
+        fig, axes = plt.subplots(2, len(panels), figsize=(max(F.TEXT_WIDTH * len(panels) / 4, 2.4), 3.6),
+                                 squeeze=False)
+        for column, (name, by_height, by_period, coast_lon, coast_lat) in zip(axes.T, panels):
+            for ax, values in zip(column, (by_height, by_period)):
+                mesh = F.report_map(ax, masks, values, f"{int(np.isfinite(values).sum())} sources", lon_step=60,
+                                    scale=F.TIME, levels=F.DAY_STEPS, extend="max")
+                F.distance_circle(ax, coast_lon, coast_lat, FAR_KM)
+                F.mark_coast(ax, coast_lon, coast_lat, size=4.5)
+            column[0].set_title(f"{name}\n{column[0].get_title(loc='left')}")
+            column[0].tick_params(labelbottom=False)
+        for ax in axes[:, 1:].ravel():
+            ax.tick_params(labelleft=False)
+        axes[0, 0].set_ylabel("by swell height")
+        axes[1, 0].set_ylabel("by wave period")
+        F.colour_bar(fig, mesh, axes, "travel time (days)", location="bottom", shrink=0.45)
+        F.map_key(fig, ("coast", "target"), ("dashed", f"{FAR_KM:,.0f} km from the target"))
+        F.save_report_figure(fig, file_name)
 
 
 def main():
@@ -261,34 +284,16 @@ def main():
     print(text)
 
     # ---- figure: sources of each coast in the network and from the arrival events -----------------
-    rows, cols = node_columns(masks)
-    land = np.where(masks.node.values == 1, np.nan, 1.0)
-    fig, axes = plt.subplots(n_targets, 2, figsize=(13, 4.0 * n_targets), squeeze=False)
+    panels = []
     for k, name in enumerate(names):
-        full_net = np.full(len(nodes), np.nan)
+        by_height, by_period = np.full(len(nodes), np.nan), np.full(len(nodes), np.nan)
         if network is not None:
-            full_net[network[k].source.to_numpy()] = network[k].lag_h.to_numpy() / 24
-        full_arr = np.full(len(nodes), np.nan)
-        full_arr[tested[kept[:, k]]] = lag[kept[:, k], k] / L.STEPS_PER_DAY
-        panels = ((axes[k, 0], full_net, "swell network"), (axes[k, 1], full_arr, "period arrivals (extension)"))
-        for ax, full, title in panels:
-            grid = np.full(masks.node.shape, np.nan)
-            grid[rows, cols] = full
-            ax.pcolormesh(masks.longitude, masks.latitude, land, cmap="Greys", vmin=0, vmax=4, shading="nearest")
-            mesh = ax.pcolormesh(masks.longitude, masks.latitude, grid, cmap="plasma", vmin=0, vmax=L.MAX_LAG_DAYS,
-                                 shading="nearest")
-            ax.scatter([lon[target[k]]], [lat[target[k]]], marker="*", s=220, c="#2ca02c", edgecolor="white", zorder=3)
-            ax.set_aspect("equal")
-            ax.set_title(f"{name}: {title}, {int(np.isfinite(full).sum())} sources", loc="left", fontsize=9)
-        axes[k, 0].set_ylabel("latitude (degrees north)")
-    for ax in axes[-1]:
-        ax.set_xlabel("longitude (degrees east)")
-    if network is None:
-        for ax in axes[:, 0]:
-            ax.text(0.5, 0.5, "step 6 has not run", transform=ax.transAxes, ha="center", va="center")
-    fig.colorbar(mesh, ax=axes, shrink=0.4, label="travel time (days)")
-    fig.savefig(RESULTS / "ext_far_sources.png", dpi=100, bbox_inches="tight")
-    plt.close(fig)
+            by_height[network[k].source.to_numpy()] = network[k].lag_h.to_numpy() / 24
+        by_period[tested[kept[:, k]]] = lag[kept[:, k], k] / L.STEPS_PER_DAY
+        panels.append((name, by_height, by_period, lon[target[k]], lat[target[k]]))
+    # eastern Australia has few sources, and the report shows it in the table only
+    draw_sources(masks, [panel for panel in panels if panel[0] != "eastern Australia"], "ext_far_sources")
+    draw_sources(masks, [panel for panel in panels if panel[0] == "eastern Australia"], "ext_far_sources_australia")
     print(f"Written: {FAR_SOURCES_FILE}, results/ext_far_sources.md, results/ext_far_sources.png")
 
 

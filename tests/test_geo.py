@@ -7,7 +7,7 @@ The expected values come from the geometry of a sphere with the radius
 import numpy as np
 import pytest
 
-from src.geo import EARTH_RADIUS_KM, gc_km
+from src.geo import EARTH_RADIUS_KM, destination, gc_km, great_circle
 
 QUARTER = np.pi * EARTH_RADIUS_KM / 2  # equator to pole, about 10,008 km
 
@@ -57,3 +57,20 @@ def test_broadcasts_one_point_against_many():
     assert dist.shape == (3,)
     assert dist[0] == pytest.approx(0.0, abs=1e-9)
     assert dist[1] == pytest.approx(dist[2])
+
+
+def test_destination_lies_at_the_distance_in_every_direction():
+    lat, lon = destination(-34, 286, np.arange(0, 360, 15), 4000)
+    assert gc_km(-34, 286, lat, lon) == pytest.approx(4000)
+
+
+def test_destination_to_the_east_along_the_equator():
+    lat, lon = destination(0, 350, 90, EARTH_RADIUS_KM * np.pi / 6)
+    assert (lat, lon) == pytest.approx((0, 380))
+
+
+def test_the_way_along_a_great_circle_keeps_an_even_pace():
+    lat, lon = great_circle(np.array([-45.0]), np.array([170.0]), np.array([36.0]), np.array([236.0]), [0, 0.25, 0.5, 1])
+    assert (lat[0, 0], lon[0, 0]) == pytest.approx((-45, 170)) and (lat[0, -1], lon[0, -1]) == pytest.approx((36, 236))
+    whole = gc_km(-45, 170, 36, 236)
+    assert gc_km(-45, 170, lat[0], lon[0]) == pytest.approx(whole * np.array([0, 0.25, 0.5, 1]), abs=1e-6)
