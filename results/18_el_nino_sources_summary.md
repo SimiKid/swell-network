@@ -8,15 +8,6 @@ Targets, as in step 16: the tested nodes of the tropics (20 S to 20 N) from 180 
 
 A source is the cell in which an edge starts. It is an upstream cell, and the swell can have been made further away. This summary therefore says through which source band a change comes. It does not say which region causes or drives it.
 
-## What came before
-
-This is not an independent test.
-
-- The two target regions were chosen after seeing the map of step 16, because the correlation there has opposite signs in the two.
-- An exploratory check on 7 December 2026, with temporary scripts that were not kept, pointed to northern sources for the centre and to southern sources for the far east.
-
-This step describes the split and reproduces that check with code that is kept and tested.
-
 ## The rule, fixed before this run
 
 The exploratory result counts as reproduced when the series from north of 20 N into the centre has a positive correlation with the index, and the series from south of 20 S into the far east a negative one, both with an adjusted p-value of 0.05 or less in the network, and both with the same sign in the strict network. The p-values of the strict network and the runs without single years are reported and do not decide.

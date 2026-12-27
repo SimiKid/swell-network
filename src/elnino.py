@@ -80,7 +80,7 @@ def load_year_counts():
     """
     Load the network and count the matches of every edge per year from July to June.
 
-    The common start of steps 16 and 17. Returns a dictionary:
+    The common start of steps 16 and 18. Returns a dictionary:
     - `years`: the first calendar year of every year from July to June,
     - `nodes`: the node table of the network,
     - `edges`: the edge table sorted by target, with `pass_period` for the

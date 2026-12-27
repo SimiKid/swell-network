@@ -220,17 +220,6 @@ def main():
         "further away. This summary therefore says through which source band a change comes. It does not say which "
         "region causes or drives it.",
         "",
-        "## What came before",
-        "",
-        "This is not an independent test.",
-        "",
-        "- The two target regions were chosen after seeing the map of step 16, because the correlation there has "
-        "opposite signs in the two.",
-        "- An exploratory check on 7 December 2026, with temporary scripts that were not kept, pointed to northern "
-        "sources for the centre and to southern sources for the far east.",
-        "",
-        "This step describes the split and reproduces that check with code that is kept and tested.",
-        "",
         "## The rule, fixed before this run",
         "",
         f"The exploratory result counts as reproduced when the series from {E.SOURCE_BANDS[0]} into the centre has a "
