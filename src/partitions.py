@@ -38,23 +38,24 @@ MIN_SWELL_M = 0.1           # lower swells do not count: ERA5 stores a missing o
 MIN_SHARE = 0.5             # a candidate passes when more than this share of its arrivals comes from its side
 
 
-def partition_files(years=PROJECT_YEARS, folder=PARTITION_DIR):
+def partition_files(years=PROJECT_YEARS, folder=PARTITION_DIR, halves=HALVES):
     """Paths of the half-year files in the order of time."""
-    return [folder / f"era5_partitions_{year}_{half}.nc" for year in years for half in HALVES]
+    return [folder / f"era5_partitions_{year}_{half}.nc" for year in years for half in halves]
 
 
-def load_swells(latitude, longitude, years=PROJECT_YEARS, folder=PARTITION_DIR):
+def load_swells(latitude, longitude, years=PROJECT_YEARS, folder=PARTITION_DIR, halves=HALVES):
     """
     Height, mean period and direction of the three swells at a few positions.
 
     `latitude` and `longitude` are cell centres of the grid. Returns the time
     stamps and three arrays of time x positions x 3. A swell below
     `MIN_SWELL_M` is set to NaN in all three, so it never counts.
+    `halves` selects the half years, for reading one file at a time.
     """
     at = {"latitude": xr.DataArray(np.asarray(latitude), dims="place"),
           "longitude": xr.DataArray(np.asarray(longitude), dims="place")}
     times, parts = [], {"swh": [], "mwp": [], "mwd": []}
-    for path in partition_files(years, folder):
+    for path in partition_files(years, folder, halves):
         with xr.open_dataset(path) as ds:
             times.append(ds.valid_time.values)
             for name, values in parts.items():
@@ -121,3 +122,62 @@ def usual_share(holds, months, valid, steps, hit):
     by_month = np.stack([holds[valid & (months == m)].mean(0) if (valid & (months == m)).any()
                          else np.zeros(holds.shape[1]) for m in range(1, 13)])
     return (by_month[months[steps] - 1] * hit).sum(0) / np.maximum(hit.sum(0), 1)
+
+
+# ---- step 19: how much swell arrives from the north and from the south, per year --------------------------------
+
+HALF_NAMES = ("from the north", "from the south")
+
+
+def energy_by_half(height, period, direction, min_period=0.0):
+    """
+    Swell energy that arrives from the northern and from the southern half of the compass.
+
+    The energy of a swell is proportional to its height squared, so the unit
+    is m^2. `height`, `period` and `direction` are time x places x 3, the
+    three single swells of ERA5, with NaN for a missing swell (`drop_low`).
+    `direction` is where the swell comes from, clockwise from north. A swell
+    comes from the north when its direction lies within 90 degrees of north
+    (270 over 0 to 90), and from the south otherwise. Only swells with a mean
+    period of at least `min_period` count. Returns time x places x 2: the
+    summed energy from the north and from the south.
+    """
+    with np.errstate(invalid="ignore"):
+        counts = np.isfinite(height) & (period >= min_period)
+        north = np.cos(np.deg2rad(direction)) > 0
+    energy = np.where(counts, height.astype(np.float64) ** 2, 0.0)
+    return np.stack([(energy * north).sum(-1), (energy * ~north).sum(-1)], axis=-1)
+
+
+def july_year(times):
+    """The year from July to June that each time stamp lies in, named by its first calendar year."""
+    times = np.asarray(times, "datetime64[ns]")
+    year = times.astype("datetime64[Y]").astype(int) + 1970
+    month = times.astype("datetime64[M]").astype(int) % 12 + 1
+    return year - (month < 7)
+
+
+def year_energy(latitude, longitude, years, min_period=0.0, folder=PARTITION_DIR):
+    """
+    Mean swell energy from the north and from the south at each position, per year from July to June.
+
+    `years` are the first calendar years of the years from July to June. The
+    half-year files are read one after the other, so that the memory stays
+    small. Returns years x places x 2 in m^2, the mean of `energy_by_half`
+    over the time steps of the year, and the number of time steps per year.
+    """
+    years = np.asarray(years)
+    total = np.zeros((len(years), len(np.asarray(latitude)), len(HALF_NAMES)))
+    steps = np.zeros(len(years), int)
+    for year in range(int(years.min()), int(years.max()) + 2):
+        for half in HALVES:
+            first = year - (half == "H1")           # January to June belong to the year that began in July before
+            if first not in years:
+                continue
+            times, height, period, direction = load_swells(latitude, longitude, (year,), folder, halves=(half,))
+            if not (july_year(times) == first).all():
+                raise ValueError(f"The file of {year} {half} holds time steps of another half year.")
+            y = int(np.flatnonzero(years == first)[0])
+            total[y] += energy_by_half(height, period, direction, min_period).sum(0)
+            steps[y] += len(times)
+    return total / steps[:, None, None], steps
