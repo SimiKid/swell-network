@@ -605,15 +605,7 @@ For one million years ago, the rules would draw nearly the same network. Plates 
 
 \subsection{Other methods of the course} \label{sec:res-other}
 
-We also applied five other methods from the course. They describe the network structure and add little to the four answers.
-
-\begin{itemize}
-\item Betweenness \citep{Brandes2001} jumps from cell to cell (rank correlation 0.31 with neighbouring cells, against 1.00 for out-strength), so it marks no corridors.
-\item PageRank \citep{Brin1998} on the reversed network collects at nodes with no incoming edges, off Japan and at the western edge of the data box, so it does not rank the sources.
-\item Robustness to node removal has no physical counterpart in an ocean. The full network holds together until 95\% of its nodes are removed.
-\item Spreading along chains of edges is not swell travel. A chain is faster than the direct edge for 85\% of the edges, which no real swell path allows.
-\item The k-shell \citep{Kitsak2010} ignores edge direction and is the worst predictor of the spreading ability of a node in all four cases tested.
-\end{itemize}
+Five other methods from the course describe the network structure and add little to the four answers. Betweenness \citep{Brandes2001} and spreading follow chains of edges, which are not swell paths. PageRank \citep{Brin1998} on the reversed network collects at the western edge of the data box and does not rank the sources, and the k-shell \citep{Kitsak2010} ignores edge direction. Node removal has no counterpart in an ocean: the network holds together until 95\% of its nodes are removed.
 
 \section{Discussion \& Conclusion}
 
