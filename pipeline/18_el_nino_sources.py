@@ -279,8 +279,8 @@ def main():
         "",
         "## Limits",
         "",
-        "- The targets were chosen after seeing the map of step 16, and the expected bands after the exploratory "
-        "check. This run describes and reproduces. It is not an independent test.",
+        "- <span style=\"color:gray\">The targets were chosen after seeing the map of step 16, and the expected bands "
+        "after the exploratory check. This run describes and reproduces. It is not an independent test.</span>",
         "- A source band says where the edges start. The swell can come from further upstream, and a storm that "
         "moves along a track gives edges of its own (see the limit on moving storms in step 6). The strict network "
         "removes part of these edges.",

@@ -79,7 +79,7 @@ Share of the change of each target that each band gives in these runs:
 
 ## Limits
 
-- The targets were chosen after seeing the map of step 16, and the expected bands after the exploratory check. This run describes and reproduces. It is not an independent test.
+- <span style="color:gray">The targets were chosen after seeing the map of step 16, and the expected bands after the exploratory check. This run describes and reproduces. It is not an independent test.</span>
 - A source band says where the edges start. The swell can come from further upstream, and a storm that moves along a track gives edges of its own (see the limit on moving storms in step 6). The strict network removes part of these edges.
 - The tropical band holds the targets themselves and the edges between neighbouring tropical nodes.
 - The network has no source across the equator at some coasts (step 11), and far sources are missing in general. A band with few edges into a target can still matter for the real swell.
