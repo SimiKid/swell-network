@@ -124,3 +124,66 @@ def test_removing_pairs_of_years_shows_which_pair_carries_a_result():
     assert pairs["passed"][neither].mean() > 0.75                               # most pairs without them pass
     again = E.remove_pairs(values, index, n_shuffles=99)
     assert (again["p_map"] == pairs["p_map"]).all()                             # fixed seed
+
+
+def test_sectors_of_the_tropics():
+    lat = np.array([0.0, 0.0, 0.0, 30.0, -30.0, 10.0])
+    lon = np.array([150.0, 180.0, 240.0, 200.0, 250.0, 238.0])
+    west, centre, far_east = E.tropical_sectors(lat, lon)
+    assert west.tolist() == [True, False, False, False, False, False]
+    assert centre.tolist() == [False, True, False, False, False, True]
+    assert far_east.tolist() == [False, False, True, False, False, False]
+
+
+def test_source_bands_add_up_to_the_in_strength_of_the_region():
+    rng = np.random.default_rng(9)
+    n_nodes, n_years, n_edges = 12, 6, 60
+    source, target = rng.integers(0, n_nodes, n_edges), rng.integers(8, n_nodes, n_edges)
+    year_events = rng.integers(3, 9, (n_nodes, n_years)).astype(np.float32)
+    matched = rng.integers(0, 3, (n_edges, n_years)).astype(np.float32)
+    band = np.array([0, 0, 0, 1, 1, 1, 2, 2, 2, 1, 1, 1])
+    region = np.array([9, 10, 11])
+    series = E.band_series(matched, year_events, source, target, band, region, n_nodes)
+    whole = E.year_strength(matched, year_events, source, target, n_nodes)[region].mean(0)
+    assert series.shape == (n_years, 3) and series.sum(1) == pytest.approx(whole)
+    only_north = E.year_strength(matched, year_events, source, target, n_nodes, keep=band[source] == 0)
+    assert series[:, 0] == pytest.approx(only_north[region].mean(0))
+    keep = rng.random(n_edges) < 0.5
+    strict = E.band_series(matched, year_events, source, target, band, region, n_nodes, keep=keep)
+    assert (strict <= series + 1e-9).all() and strict.sum() < series.sum()
+
+
+def test_slopes_of_the_bands_add_up_and_give_the_shares():
+    rng = np.random.default_rng(10)
+    index = rng.normal(size=20)
+    series = np.stack([2.0 * index, -0.5 * index, 0.0 * index], axis=1) + 7.0
+    slope = E.slopes(series, index)
+    assert slope == pytest.approx([2.0, -0.5, 0.0])
+    assert E.slopes(series.sum(1, keepdims=True), index)[0] == pytest.approx(slope.sum())
+    assert E.shares(slope) == pytest.approx([4 / 3, -1 / 3, 0.0])             # one band works against the other
+
+
+def test_a_signal_in_one_source_band_is_found_there_only():
+    rng = np.random.default_rng(11)
+    index = rng.normal(size=20)
+    series = rng.normal(size=(20, 6))
+    series[:, 2] -= 3.0 * index
+    result = E.series_tests(series, index, n_shuffles=999, rng=rng)
+    assert result["r"][2] < -0.6 and result["adjusted"][2] <= 0.01 and result["slope"][2] < -1
+    assert (np.delete(result["adjusted"], 2) > 0.05).all()
+    expected = [(2, -1)]
+    assert E.is_reproduced(result, result, expected)
+    flipped = dict(result, r=-result["r"])
+    assert not E.is_reproduced(result, flipped, expected)                       # other sign in the strict network
+    assert not E.is_reproduced(result, result, [(2, -1), (0, 1)])
+
+
+def test_without_a_signal_about_five_percent_of_the_series_pass():
+    rng = np.random.default_rng(12)
+    p, adjusted = [], []
+    for _ in range(200):
+        result = E.series_tests(rng.normal(size=(20, 6)), rng.normal(size=20), n_shuffles=199, rng=rng)
+        p.extend(result["p"])
+        adjusted.append(result["adjusted"].min() <= 0.05)
+    assert 0.03 <= np.mean(np.array(p) <= 0.05) <= 0.07
+    assert np.mean(adjusted) <= 0.10                                            # the adjustment holds the false alarms

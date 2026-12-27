@@ -61,6 +61,10 @@ from itertools import combinations
 import numpy as np
 
 from src import slices as T
+from src.era5 import PROJECT_YEARS
+from src.events import load_events
+from src.links import latitude_band
+from src.network import load_network
 
 SEED = 20261208             # seed of all shuffles of this step
 N_SHUFFLES = 999            # shuffles of the index per test in the checks
@@ -68,6 +72,44 @@ DECIDING_SHUFFLES = 9999    # shuffles in the two runs that decide the verdict, 
 LIMIT = 0.05                # limit of the p-values, for a node and for a test
 PAIR_SHUFFLES = 499         # shuffles per run when every pair of years is removed in turn
 MIN_YEAR_EVENTS = 5         # events in every year that a node needs in the check on nodes with enough events
+YEARS = np.arange(PROJECT_YEARS[0], PROJECT_YEARS[-1])      # years from July to June that the data covers in full
+WEST_OF, FAR_EAST_FROM = 180, 240   # degrees east: borders of west, centre and far east in the tropics
+
+
+def load_year_counts():
+    """
+    Load the network and count the matches of every edge per year from July to June.
+
+    The common start of steps 16 and 18. Returns a dictionary:
+    - `years`: the first calendar year of every year from July to June,
+    - `nodes`: the node table of the network,
+    - `edges`: the edge table sorted by target, with `pass_period` for the
+      strict network,
+    - `matched`: matches, edges x years,
+    - `year_events`: events, nodes x years,
+    - `largest`: the check of `slices.count_edges`, the largest difference
+      to the link measure of the network.
+    """
+    edges, nodes = load_network()
+    edges = edges[["source", "target", "q", "window_steps", "pass_period"]]
+    events, _, times = load_events()
+    first = PROJECT_YEARS[0]
+    counted = T.count_edges(edges, events[["node_id", "step"]], times, len(nodes), first, 4 * len(PROJECT_YEARS))
+    quarters = T.year_quarters(YEARS, first)
+    return {"years": YEARS, "nodes": nodes, "edges": counted["edges"], "matched": T.group(counted["counts"], quarters),
+            "year_events": T.group(counted["node_events"], quarters), "largest": counted["largest"]}
+
+
+def tropical_sectors(latitude, longitude):
+    """
+    The three parts of the tropics (20 S to 20 N) by longitude: west, centre and far east.
+
+    Returns three arrays of True/False, one entry per node. The borders are
+    `WEST_OF` and `FAR_EAST_FROM`, round numbers that were set before the
+    first run of step 16.
+    """
+    tropics, lon = latitude_band(latitude) == 1, np.asarray(longitude, float)
+    return tropics & (lon < WEST_OF), tropics & (lon >= WEST_OF) & (lon < FAR_EAST_FROM), tropics & (lon >= FAR_EAST_FROM)
 
 
 def year_strength(matched, year_events, source, target, n_nodes, keep=None):
@@ -274,3 +316,94 @@ def is_finding(main, strict, limit=LIMIT):
     checks do not enter the rule.
     """
     return all(result[key] <= limit for result in (main, strict) for key in ("p_map", "p_prediction"))
+
+
+# ---- step 18: through which source bands the change comes -----------------------------------------------------------
+#
+# Step 16 shows where the in-strength changes with the index. The in-strength of a node is a sum over its edges, so
+# it can be split by where the edges start: north of 20 N, in the tropics, or south of 20 S. Each part is a series
+# over the years, and the three parts add up to the whole. A part that follows the index shows through which band of
+# sources the change comes. A source is the cell where an edge starts, an upstream cell. It is not the place where
+# the swell was made, and the split does not show what causes the change.
+
+SOURCE_BANDS = ("north of 20 N", "tropics", "south of 20 S")
+SERIES_SHUFFLES = 9999      # shuffles of the years for the six series of step 18
+
+
+def band_series(matched, year_events, source, target, source_band, target_nodes, n_nodes, keep=None):
+    """
+    In-strength of a target region per year, split by the latitude band of the sources.
+
+    `source_band` holds the band (0, 1, 2 as in `links.latitude_band`) of
+    every node and `target_nodes` the ids of the nodes of the target region.
+    For each band the in-strength of every target node is summed over the
+    edges that start in that band (`year_strength`), and the mean over the
+    target nodes is taken. `keep` selects edges, for the strict network.
+    Returns years x 3. The three columns add up to the mean in-strength of
+    the region.
+    """
+    source, target = np.asarray(source), np.asarray(target)
+    into = np.isin(target, target_nodes)
+    if keep is not None:
+        into &= keep
+    band = np.asarray(source_band)[source]
+    return np.stack([year_strength(matched, year_events, source, target, n_nodes, keep=into & (band == b))
+                     [target_nodes].mean(0) for b in range(len(SOURCE_BANDS))], axis=1)
+
+
+def slopes(series, index):
+    """
+    Change of every series per unit of the index: the slope of the straight line through the years.
+
+    `series` is years x k. The slope of a sum of series is the sum of their
+    slopes, so the slopes of the three source bands of a target add up to
+    the slope of its whole in-strength. This is what makes shares possible.
+    """
+    series, index = np.asarray(series, float), np.asarray(index, float)
+    centred = index - index.mean()
+    return centred @ (series - series.mean(0)) / (centred ** 2).sum()
+
+
+def series_tests(series, index, n_shuffles=SERIES_SHUFFLES, rng=None):
+    """
+    Correlate each series with the index and test it by shuffling the years.
+
+    `series` is years x k. The p-value of a series is the share of the
+    shuffled indices with a correlation at least as large in either
+    direction, the real one included (`slices.shuffle_p`). All series see
+    the same shuffles. Returns a dictionary with one entry per series in
+    `r`, `p`, `adjusted` (Benjamini and Hochberg over the k series, see
+    `slices.adjust`) and `slope`.
+    """
+    rng = np.random.default_rng(SEED) if rng is None else rng
+    series = np.asarray(series, float)
+    r = correlations(series, shuffled_index(index, n_shuffles, rng))
+    p = np.array([T.shuffle_p(r[:, k]) for k in range(series.shape[1])])
+    return {"r": r[0], "p": p, "adjusted": T.adjust(p), "slope": slopes(series, index), "n_shuffles": n_shuffles}
+
+
+def shares(values):
+    """
+    Each value as a share of the sum of all values.
+
+    Used for the slopes of the three source bands of a target, and for
+    their mean in-strength. When the slopes have different signs, a share
+    can be negative or above 1: one band then works against the others.
+    """
+    values = np.asarray(values, float)
+    return values / values.sum()
+
+
+def is_reproduced(main, strict, expected, limit=LIMIT):
+    """
+    The rule of step 18, fixed before the run.
+
+    `expected` lists the series that the exploratory check pointed to, as
+    pairs of the position of the series and its expected sign. The result
+    counts as reproduced when each of them has the expected sign and an
+    adjusted p-value at or below the limit in the network, and the same
+    sign in the strict network. The p-values of the strict network do not
+    decide.
+    """
+    return all(np.sign(main["r"][k]) == sign and main["adjusted"][k] <= limit and np.sign(strict["r"][k]) == sign
+               for k, sign in expected)
