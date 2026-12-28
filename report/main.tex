@@ -5,6 +5,11 @@
 \usepackage[authoryear]{natbib}
 \usepackage{url}
 
+% Without T1 a build with Tectonic loses the fonts of the template, and with them all bold and italic text.
+\usepackage[T1]{fontenc}
+% Keeps a section heading together with the text that follows it.
+\usepackage{needspace}
+
 % Marks work that is still missing, as an orange box with the proposed owner:
 % \pending[Name]{what is missing}. Search for \pending before submission: none may be left.
 \definecolor{todoframe}{RGB}{184,65,15}
@@ -13,15 +18,16 @@
 \fcolorbox{todoframe}{todoback}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
 \textcolor{todoframe}{\textbf{To do (#1).}} #2}}\endgroup\par\smallskip}
 
-% STATUS OF THIS DRAFT, 27 December 2026
+% STATUS, 28 December 2026
 % - Shortened version of all sections. The longer text is in the Git history of this file (main, pull request 18).
-% - Every number comes from a file in results/ (02, 03, 04, 05, 05b, 06 to 17, 06b, 09b, 11b, 11c, 14b,
+% - Every number comes from a file in results/ (02, 03, 04, 05, 05b, 06 to 19, 06b, 09b, 11b, 11c, 14b,
 %   ext_far_sources, ext_far_direction, ext_far_slices, ext_wind_sea). Rerun the steps and update the numbers
 %   if the code changes.
 % - The text has to stay between 7,000 and 8,500 words.
 % - Spelling is British.
-% - Before submission: no \pending box left, matriculation numbers, confirmation of the author contributions
-%   and of the use of AI tools by all four members.
+% - Before submission: no \pending box left, matriculation number of Ali, confirmation of the author
+%   contributions and of the use of AI tools by all four members.
+% - The PDF in the repository is swell_network_report.pdf. Build it again with `make report` after every change.
 
 \subjectarea{Network Science}
 
@@ -29,10 +35,10 @@
 \firstpage{1}
 
 \title{Where Do the Waves Come From? A Network of Swell Propagation Across the Pacific}
-\author[Martinecz, Bregnard, Aeberhard, Elborady]{Simone Martinecz (12-932-588), Titouan Bregnard (Matriculation Number), Elia Aeberhard (19-925-957), Ali Elborady (Matriculation Number)}
+\author[Martinecz, Bregnard, Aeberhard, Elborady]{Simone Martinecz (12-932-588), Titouan Bregnard (21-827-480), Elia Aeberhard (19-925-957), Ali Elborady (Matriculation Number)}
 \course{NetworksScience 22MI0019 26HS}
 \school{Faculty of Business, Economics and Informatics}
-\date{27 December 2026}
+\date{28 December 2026}
 
 \maketitle
 
@@ -627,6 +633,7 @@ For one million years ago, the rules would draw nearly the same network. Plates 
 
 We also applied five other methods from the course. They describe the network structure and add little to the four answers. Betweenness \citep{Brandes2001} and spreading follow chains of edges, which are not swell paths. Betweenness jumps from cell to cell (rank correlation 0.31 with neighbouring cells, against 1.00 for out-strength), and a chain is faster than the direct edge for 85\% of the edges. PageRank \citep{Brin1998} on the reversed network collects at the western edge of the data box and does not rank the sources. The k-shell \citep{Kitsak2010} ignores edge direction. Node removal has no counterpart in an ocean, and the network holds together until 95\% of its nodes are removed.
 
+\needspace{8\baselineskip}
 \section{Discussion \& Conclusion}
 
 \subsection{Answer to the research question} \label{sec:discussion}
@@ -682,14 +689,14 @@ Three steps would help most in a next study. First, the long edges from the Sout
 % Each member is graded on their own part. Replace this draft with the final statement.
 Simone Martinecz proposed the project idea and showed in the feasibility study that it works. She wrote the project plan with its milestones and the division of the tasks in the group, and set up the repository and the shared data folder. She was responsible for the download script, the download of half of the ERA5 data and of the buoy records, the node set with its masks, and the buoy cleaning with the quality flag. She was also responsible for the analysis of the network, which covers the statistical properties, centrality, null models, communities, source maps, robustness, spreading and the validation against the buoys. The time slices by season and El Ni\~no state, their application to the far sources, the tests of the El Ni\~no index, of its source bands and of the swell energy by direction with its check against a buoy, and the wind-sea check are hers as well. She was responsible for the first draft of the report and for its present structure.
 
-Titouan Bregnard downloaded the other half of the ERA5 data. He reviewed and corrected the data, event, link and network steps. He fixed the node set to the full period and wrote the tests of the data steps. He added the check of the link thresholds on held-out shifts, the second chance model, the limit for narrow land masses, and the period check with the strict network. He was responsible for the far-source extension on the wave period, the download of the single swells of ERA5 and the direction filter built on them, the richer null models, the network without wave data, the animation of the sources for the video, and the reproducibility of the project with pinned versions, automated checks and the fingerprints of the derived files.
+Titouan Bregnard downloaded the other half of the ERA5 data. He reviewed and corrected the data, event, link and network steps. He fixed the node set to the full period and wrote the tests of the data steps. He added the check of the link thresholds on held-out shifts, the second chance model, the limit for narrow land masses, and the period check with the strict network. He was responsible for the far-source extension on the wave period, the download of the single swells of ERA5 and the direction filter built on them, the richer null models, the network without wave data, and the reproducibility of the project with pinned versions, automated checks and the fingerprints of the derived files. He gave the figures of the report their common style and drew the diagram of the method (Fig.~\ref{fig:method}). He also made the slides for the video, with their animations and the script.
 
 Elia Aeberhard was responsible for the construction of the network. This covers the event rule and its tested alternatives, the link scan with the chance values from whole-year shifts and the thresholds per latitude band, and the filters for speed, land and direction. The tests of these steps and their first description in the report are also by Elia Aeberhard. So are the test of the chosen constants on the answers and the analysis of the travel times with their range per coast.
 
 Ali Elborady was responsible for the case of eastern Australia with its analysis of local storms and shelter, and for the validation in the south, from the search for free wave records to the comparison with the southern buoys. He was also responsible for the related work.
 
 \section*{Use of AI Tools}
-We used AI tools, mainly Claude Code (Anthropic) and a Gemini model (Google), to assist with the code, the data analysis and building the network. They also helped with the structure of the report, with grammar and with rewording the text.
+We used AI tools, mainly Claude Code (Anthropic) and a Gemini model (Google), to assist with the code, the data analysis and building the network. They also helped with the structure of the report, with grammar and with rewording the text, and with the slides and the script of the video.
 
 
 \bibliographystyle{plainnat}  % or another style you like
