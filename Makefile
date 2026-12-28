@@ -8,7 +8,7 @@ PYTHON ?= .venv/bin/python
 
 .PHONY: help venv lock hooks test lint check masks buoys events links network null-check sensitivity travel-times pipeline \
 	derived-check far-sources far-direction wind-sea statistics centrality null-models richer-null-models communities source-maps robustness spreading validation time-slices el-nino geography el-nino-sources el-nino-swell far-slices analysis \
-	east-australia validation-south extras
+	east-australia validation-south extras video-films video-deck video-script
 
 help:  ## list the targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -142,6 +142,15 @@ far-slices:  ## extension: the far sources by season and by El Niño state
 
 wind-sea:  ## extension: local events and the wind-sea check of the edges
 	$(PYTHON) pipeline/ext_wind_sea.py
+
+video-films:  ## the films of the video in 4K, takes several hours; needs ffmpeg and all data
+	$(PYTHON) report/video/film/film.py --all
+
+video-deck:  ## the slides of the repository with one film per slide; needs video-films
+	$(PYTHON) report/video/film/deck.py --small
+
+video-script:  ## the script of the video as a PDF; needs video-films, and tectonic or latexmk
+	$(PYTHON) report/video/film/script_pdf.py
 
 derived-check:  ## compare events.nc, links.nc and network.nc with results/derived_files.csv
 	$(PYTHON) pipeline/check_derived.py

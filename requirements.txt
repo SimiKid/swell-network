@@ -7,3 +7,4 @@ matplotlib
 pytest
 networkx
 scipy
+python-pptx
