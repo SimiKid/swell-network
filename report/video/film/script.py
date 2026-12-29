@@ -22,9 +22,9 @@ SCRIPT = [
         ("The film opens from black. The storm grows and stops on 11 July.",
          "On 11 July 2022, in the southern winter, a storm in the Southern Ocean raises waves of 14 metres."),
         ("The storm fades. Two arrows run, and the first one reaches Hawaii.",
-         "The storm fades, but its waves travel on as swell, long and regular waves that can cross an ocean. After five days, they reach the south side of Hawaii, almost 8,000 kilometres away."),
+         "The storm fades, but its waves travel on as swell, long and regular waves that can cross an ocean. After five days, they reach the south side of Hawaii, about 8,000 kilometres away."),
         ("The second arrow reaches California.",
-         "After eight days, they also reach California. That is 10,000 kilometres from the storm."),
+         "After eight days, they also reach California. That is about 10,500 kilometres from the storm."),
     ], "The arrows follow the shortest path. They start with the storm and arrive when the swell arrives in ERA5. In between they run at a steady speed."),
     ("title", "Simone", "Where do the waves come from?", [
         ("The title.",
@@ -194,7 +194,7 @@ SCRIPT = [
     ], "Louvain with q as weight, best of ten runs, modularity 0.525. The modularity without weights is 0.460 against 0.376. The borders: the adjusted Rand index is 0.83 between two runs and 0.72 between our network and the strict network. A small sixth group with 10 cells is not shown. An arrow is drawn when at least 10% of the weight that a basin sends goes to the other one."),
     ("season", "Elia", "Does the supply change over the year?", [
         ("October to March: 29%.",
-         "Does the supply of a coast change over time? We keep the edges and count their weights again for each half of the year. At the south side of Hawaii, 29 per cent of the long-period supply comes from across the equator from October to March."),
+         "Does the supply of a coast change over time? We keep these far sources and count their weights again for each half of the year. At the south side of Hawaii, 29 per cent of the long-period supply comes from across the equator from October to March."),
         ("April to September: 70%.",
          "From April to September, in the southern winter, it is 70 per cent. California shows the same, with 28 and 56 per cent."),
         ("The fourth answer.",
@@ -217,7 +217,7 @@ SCRIPT = [
          "A buoy in this region agrees, without ERA5."),
         ("Right: the far east. Both lines at the same height.",
          "In the far east, we also expected a change, but the energy shows no clear one. And 20 years show a link, not a cause."),
-    ], "The energy is the height squared of the single swells of ERA5 with a period of at least 10 seconds, from all directions. Mean of the 6 El Niño years 1.80 m², of the 11 La Niña years 1.53 m². 18% more energy is about 8% more height. Correlation with the index: 0.82 in the centre, 0.14 in the far east, 0.80 at buoy 51004 (17 years). Our rule, fixed before the run, asked for a change in both regions, and only the centre changed. About 65% of the rise comes from the northern half of the compass. No single coast passes the test."),
+    ], "The energy is the height squared of the single swells of ERA5 with a period of at least 10 seconds, from all directions. Mean of the 6 El Niño years 1.80 m², of the 11 La Niña years 1.53 m². 18% more energy is about 8% more height. Correlation with the index: 0.82 in the centre, 0.14 in the far east, 0.80 at buoy 51004 (17 years). Our rule, fixed before the run, asked for a change in both regions, and only the centre changed. About 65% of the rise comes from the northern half of the compass. In the network and among the far sources, no single coast passes the test."),
     ("times", "Elia", "How good are the travel times?", [
         ("The question.",
          "How good are the travel times of our edges?"),
@@ -303,7 +303,7 @@ SCRIPT = [
     ], ""),
     ("last", "Ali", "Back to the storm", [
         ("The last days of the storm. The front reaches California.",
-         "On 19 July 2022, the front reached California, 10,000 kilometres from the storm. Nobody on that beach could see where it came from. A network can show it."),
+         "On 19 July 2022, the front reached California, about 10,500 kilometres from the storm. Nobody on that beach could see where it came from. But the long period of its waves still carried a trace of the storm."),
         ("Thank you.",
          "Thank you for watching."),
     ], ""),

@@ -3,6 +3,7 @@ Tests of the code that makes the video: the script, the drawing tools and the Po
 
 They need neither the data nor the rendered films.
 """
+import os
 import sys
 from pathlib import Path
 
@@ -75,6 +76,26 @@ def test_notes_hold_the_words_and_the_next_press():
     assert first[0] == script.SCRIPT[0][3][0][1] and first[2] == f"[KEY] {script.SCRIPT[0][3][1][0]}"
     last = max(k for k, s in enumerate(script.SCRIPT) if s[1] == "Simone")
     assert "END OF THE PART OF SIMONE. Titouan goes on" in deck.notes(last, len(script.SCRIPT[last][3]) - 1, 33)
+
+
+def test_the_slides_in_the_repository_hold_the_words_of_the_script():
+    slides = Presentation(deck.SMALL_DECK).slides
+    steps = [(k, j) for k, scene in enumerate(script.SCRIPT) for j in range(len(scene[3]))]
+    assert len(slides) == len(steps) + 1        # the last one is the page to set up the camera
+    for number, ((k, j), slide) in enumerate(zip(steps, slides), start=1):
+        assert slide.notes_slide.notes_text_frame.text == deck.notes(k, j, number)
+
+
+def test_kept_numbers_are_counted_again_after_a_new_run(tmp_path):
+    kept, source = tmp_path / "kept.npz", tmp_path / "source.nc"
+    source.touch()
+    assert not stage.is_current(kept, source)
+    kept.touch()
+    os.utime(source, (1000, 1000))
+    os.utime(kept, (2000, 2000))
+    assert stage.is_current(kept, source)
+    os.utime(source, (3000, 3000))
+    assert not stage.is_current(kept, source)
 
 
 def test_the_presentation_names_the_master_of_its_notes(tmp_path):

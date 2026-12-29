@@ -31,6 +31,7 @@ from scipy.spatial import cKDTree
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 WORK = ROOT / "data/processed/video"  # the films and what is counted once for them, ignored by Git
+
 sys.path.insert(0, str(ROOT))
 from src import figures as F, lowpoly  # noqa: E402
 from src.masks import load_masks  # noqa: E402
@@ -54,6 +55,11 @@ GREENS = ("#5f7f35", "#6e8f3b", "#7c9c42", "#89aa4a", "#97b354", "#547230")
 SAND, FLOW, STORM = "#ecd9a4", "#ff9d3c", "#e8492a"
 plt.rcParams.update({"font.family": ["Arial", "Helvetica Neue", "DejaVu Sans"], "text.color": INK})
 LIGHT = lowpoly.LIGHT
+
+
+def is_current(kept, *inputs):
+    """True when the file `kept` exists and is newer than every input, so that a scene never shows the numbers of an older run."""
+    return kept.exists() and all(p.stat().st_mtime <= kept.stat().st_mtime for p in inputs)
 
 
 def smooth(x):

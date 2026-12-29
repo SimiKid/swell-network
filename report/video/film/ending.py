@@ -1,7 +1,7 @@
 """
 Change over time, the test with the buoys and the answers.
 
-`change_data.py` has to run once before.
+`change_data.py` counts the numbers that they need.
 """
 
 import numpy as np
@@ -66,7 +66,7 @@ class Enso:
     BASE, TALL = 1000, 34
 
     def __init__(self):
-        d = np.load(change_data.FILE)
+        d = change_data.load()
         self.map = T.PacificMap(T.TIME_BOX, ticks="latitude")
         self.years, self.index = d["years"], d["index"]
         s, n = d["strength"], len(self.years)
@@ -389,7 +389,7 @@ class Answers:
         edges, nodes = W.load_network()
         tested = nodes.tested.to_numpy(bool)
         out = np.where(tested, np.bincount(edges.source, weights=edges.q, minlength=len(nodes)), np.nan)
-        d = np.load(change_data.FILE)
+        d = change_data.load()
 
         def on_map(source, q):
             v = np.full(len(LAT), np.nan)
