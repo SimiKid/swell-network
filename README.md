@@ -179,6 +179,28 @@ A storm that moves from one node to the next gives an edge although no swell tra
 
 Needs steps 2, 4 and 6. Takes about 30 seconds and 7 GB of memory. Writes `data/processed/wind_sea.nc`, `results/ext_wind_sea.md`, `results/ext_wind_sea_map.png` and `results/ext_wind_sea_edges.png`. Read the flags with `src.windsea.load_wind_sea`.
 
+## Video
+
+The video has 33 scenes and four parts of about five minutes, one per person: Simone, Titouan, Elia and Ali. Every scene consists of steps, and every press of the arrow key starts the next one.
+
+| File | Content |
+|---|---|
+| `report/video/swell_video.pptx` | The slides, with one film per slide in 1080p and the words in the notes. The last slide is a page to place the camera. 66 MB |
+| `report/video/swell_script.pdf` | The script for the recording: per slide the picture, what appears and what to say |
+| `report/video/film/` | The code. `script.py` holds the order, the speakers and all words. `film.py` renders the scenes, `deck.py` builds the slides, `script_pdf.py` the PDF |
+
+The slides and the PDF read `script.py`, so a change of the words belongs there. The films are only rendered again when a picture changes:
+
+```bash
+.venv/bin/python report/video/film/film.py swell --step 2   # one step of one scene
+.venv/bin/python report/video/film/film.py --all            # everything, several hours
+.venv/bin/python report/video/film/deck.py --small          # report/video/swell_video.pptx
+.venv/bin/python report/video/film/deck.py                  # the same in 4K, about 620 MB, for the recording
+.venv/bin/python report/video/film/script_pdf.py            # report/video/swell_script.pdf
+```
+
+`make video-films`, `make video-deck` and `make video-script` run the same commands. The films need `ffmpeg`, the ERA5 files of 2016 and 2022, the derived data of steps 2 to 6 and the files of the far-source extensions (`ext_far_sources.py`, `ext_far_direction.py`). The PDF needs `tectonic` or `latexmk`. Films, drafts and the deck in 4K go to `data/processed/video/`, which Git ignores: GitHub takes no file above 100 MB. All numbers and maps come from the network and from `results/`. What is only drawn is named in the notes of the slide, such as the even speed of a swell on its way.
+
 ## Sharing the derived files
 
 `events.nc`, `links.nc` and `network.nc` in `data/processed/` are too large for Git, with 60 to 100 MB each. There are two ways to get them:
@@ -213,7 +235,7 @@ Whoever changes steps 4 to 6 and commits new results writes the manifest again w
 .venv/bin/python -m pytest
 ```
 
-The tests in `tests/` check the great-circle distance, the non-Pacific line and the region outlines on known places, the node-set checks, both buoy header formats, the cleaning rules and the binning of the buoys onto the six-hourly ERA5 steps, the ERA5 file access, the event rule and its alternatives, the link scan and the significance test, and the speed, land and direction filters. They check the statistical measures and the centrality measures on small networks with a known answer and against networkx, that each null model keeps what it should, the community functions on planted groups, and the source-map functions on hand-made positions. The tests also cover the land masses and barriers of the land filter, the fingerprints of the derived files, the arrival events of the first extension and the wind sea, the storms and the local events of the second, the weights per time slice, the shuffle tests and the El Niño years, the two tests of step 16 on simulated in-strength with a planted signal and with none, the split by source band of step 18 on simulated series, the split of the swell energy of step 19 by direction, period, month and year, the wave direction of the buoys, the value per year of a record with gaps, and the rules of the network drawn from the map on a small ocean. They use small artificial cases whose answer is known and need no downloaded data. Eleven tests check the land filter on the real mask. They are marked `data` and are skipped where `data/processed/masks.nc` is missing.
+The tests in `tests/` check the great-circle distance, the non-Pacific line and the region outlines on known places, the node-set checks, both buoy header formats, the cleaning rules and the binning of the buoys onto the six-hourly ERA5 steps, the ERA5 file access, the event rule and its alternatives, the link scan and the significance test, and the speed, land and direction filters. They check the statistical measures and the centrality measures on small networks with a known answer and against networkx, that each null model keeps what it should, the community functions on planted groups, and the source-map functions on hand-made positions. The tests also cover the land masses and barriers of the land filter, the fingerprints of the derived files, the arrival events of the first extension and the wind sea, the storms and the local events of the second, the weights per time slice, the shuffle tests and the El Niño years, the two tests of step 16 on simulated in-strength with a planted signal and with none, the split by source band of step 18 on simulated series, the split of the swell energy of step 19 by direction, period, month and year, the wave direction of the buoys, the value per year of a record with gaps, and the rules of the network drawn from the map on a small ocean. For the video they check the order and the length of the four parts, two spoken numbers against `results/`, the drawing tools and the notes of the slides. They use small artificial cases whose answer is known and need no downloaded data. Eleven tests check the land filter on the real mask. They are marked `data` and are skipped where `data/processed/masks.nc` is missing.
 
 GitHub runs the linter and the tests for every pull request and every push to `main` (`.github/workflows/ci.yml`). `make check` runs the same two commands on a laptop. `CONTRIBUTING.md` describes the workflow.
 
@@ -227,6 +249,6 @@ GitHub runs the linter and the tests for every pull request and every push to `m
 | `tests/` | Tests of the shared code, run with pytest (no downloaded data needed) |
 | `Makefile`, `pyproject.toml`, `.pre-commit-config.yaml`, `.github/` | Shortcuts for the commands of this page (`make help`), the settings of the linter and of pytest, optional checks before a commit, and the checks that GitHub runs on pull requests. See `CONTRIBUTING.md` |
 | `results/` | Figures and tables for the report, and the node list `02_nodes.csv` |
-| `report/` | Report, slides and recording. `report/main.tex` is the report in the course template (`report/Resources/`). Compile it inside `report/` with `latexmk -pdf main.tex`, or upload the folders `report/` and `results/` to Overleaf. The figures are read from `results/`. `report/method_diagram.py` draws the figure of the method from one real edge. It needs steps 2 and 4 to 6. `report/video/sources_animation.py` renders an animation of the sources of one coast for the video, as MP4 and as a still. A source lights up one travel time before the arrival, and a pulse moves from it along the great circle to the coast. The even speed of the pulse is a choice of the display: the network holds the travel time of an edge, not the position of the swell on the way. It needs step 6, and the rendered videos are ignored by Git |
+| `report/` | Report, slides and recording. `report/main.tex` is the report in the course template (`report/Resources/`). Compile it inside `report/` with `latexmk -pdf main.tex`, or upload the folders `report/` and `results/` to Overleaf. The figures are read from `results/`. `report/method_diagram.py` draws the figure of the method from one real edge. It needs steps 2 and 4 to 6. `report/video/sources_animation.py` renders an animation of the sources of one coast for the video, as MP4 and as a still. A source lights up one travel time before the arrival, and a pulse moves from it along the great circle to the coast. The even speed of the pulse is a choice of the display: the network holds the travel time of an edge, not the position of the swell on the way. It needs step 6, and the rendered videos are ignored by Git. The slides, the script and the code of the video are described under Video |
 | `docs/` | Project plan |
 | `feasibility/` | Feasibility test of 15 November 2026 on the North Pacific, 2016 to 2019 |

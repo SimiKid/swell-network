@@ -18,8 +18,10 @@ repos:
       - id: check-toml
       - id: check-merge-conflict
       # Data never goes into the repository. This stops a NetCDF file or a video that slips past .gitignore.
+      # The slides and the script of the video are the two exceptions.
       - id: check-added-large-files
         args: [--maxkb=1000]
+        exclude: ^report/video/swell_(video\.pptx|script\.pdf)$
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6    # the ruff version of requirements-dev.txt
