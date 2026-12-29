@@ -7,7 +7,7 @@
 PYTHON ?= .venv/bin/python
 
 .PHONY: help venv lock hooks test lint check masks buoys events links network null-check sensitivity travel-times pipeline \
-	derived-check far-sources far-direction wind-sea statistics centrality null-models richer-null-models communities source-maps robustness spreading validation time-slices el-nino geography el-nino-sources far-slices analysis \
+	derived-check far-sources far-direction wind-sea statistics centrality null-models richer-null-models communities source-maps robustness spreading validation time-slices el-nino geography el-nino-sources el-nino-swell far-slices analysis \
 	east-australia validation-south extras
 
 help:  ## list the targets
@@ -87,6 +87,9 @@ geography:  ## step 17: a network drawn from the map alone, against the real one
 el-nino-sources:  ## step 18: the in-strength of the tropics by the band of its sources against El Niño
 	$(PYTHON) pipeline/18_el_nino_sources.py
 
+el-nino-swell:  ## step 19: the swell energy from the north and from the south against El Niño, needs the download 01b
+	$(PYTHON) pipeline/19_el_nino_swell.py
+
 analysis:  ## all steps from 07 on that need no further download, in order; they need the network of step 06
 	$(PYTHON) pipeline/07_network_statistics.py
 	$(PYTHON) pipeline/08_centrality.py
@@ -111,6 +114,7 @@ extras:  ## after analysis: the hour of step 06b, and the steps that need the do
 	$(PYTHON) pipeline/06b_sensitivity.py
 	$(PYTHON) pipeline/14b_validation_south.py
 	$(PYTHON) pipeline/ext_far_direction.py
+	$(PYTHON) pipeline/19_el_nino_swell.py
 
 null-check:  ## step 05b, optional: the chance model with shifts inside the year
 	$(PYTHON) pipeline/05b_check_null.py

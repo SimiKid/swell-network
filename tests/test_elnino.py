@@ -4,6 +4,7 @@ Tests for `src/elnino.py`: in-strength per year, the map test and the prediction
 Simulated data whose answer is known: with a planted signal and with none. No downloaded data is needed.
 """
 import numpy as np
+import pandas as pd
 import pytest
 
 from src import elnino as E
@@ -187,3 +188,31 @@ def test_without_a_signal_about_five_percent_of_the_series_pass():
         adjusted.append(result["adjusted"].min() <= 0.05)
     assert 0.03 <= np.mean(np.array(p) <= 0.05) <= 0.07
     assert np.mean(adjusted) <= 0.10                                            # the adjustment holds the false alarms
+
+
+def test_the_year_value_of_a_record_with_gaps_ignores_the_season():
+    time = pd.date_range("2010-01-01", "2014-12-31 23:00", freq="h")
+    season = np.cos(2 * np.pi * (time.month - 1) / 12)                  # a strong season, the same every year
+    year = np.where(time.month >= 7, time.year, time.year - 1)          # the year from July to June
+    offset = pd.Series(year).map({2010: 0.0, 2011: 1.0, 2012: -1.0, 2013: 0.0}).to_numpy()
+    values = pd.Series(10 * season + np.nan_to_num(offset), index=time)
+    full = E.year_anomaly(values, [2010, 2011, 2012, 2013])
+    assert np.allclose(full - full[0], [0.0, 1.0, -1.0, 0.0])
+    gaps = values.copy()
+    gaps[(time >= "2011-11-01") & (time < "2012-02-01")] = np.nan       # three winter months of 2011/12 are missing
+    with_gaps = E.year_anomaly(gaps, [2010, 2011, 2012, 2013])
+    assert np.allclose(with_gaps - with_gaps[0], [0.0, 1.0, -1.0, 0.0], atol=0.1)
+    plain = gaps.groupby(year).mean()                                   # the plain mean of the hours shifts by the season
+    assert abs((plain[2011] - plain[2010]) - 1.0) > 1.0
+    gaps[(time >= "2012-08-01") & (time < "2012-12-15")] = np.nan       # more than three months of 2012/13 are missing
+    assert np.isnan(E.year_anomaly(gaps, [2010, 2011, 2012, 2013])[2])
+
+
+def test_leaving_out_the_one_year_that_carries_a_correlation_removes_it():
+    rng = np.random.default_rng(2)
+    index = rng.normal(size=12)
+    series = rng.normal(size=12)
+    index[5], series[5] = 30.0, 30.0
+    left_out = E.leave_one_out(series, index)
+    assert np.corrcoef(series, index)[0, 1] > 0.95
+    assert abs(left_out[5]) < 0.6 and (np.delete(left_out, 5) > 0.95).all()
