@@ -8,7 +8,7 @@ Every film fills its slide and starts by itself. Until then the slide shows its
 first picture. The films follow each other without a visible cut, so the deck
 looks like one take. The last slide is a page to set up the camera.
 
-The deck for the recording is about 700 MB and goes to data/processed/video/,
+The deck for the recording is about 620 MB and goes to data/processed/video/,
 which Git ignores. GitHub takes no file above 100 MB. `--small` therefore writes
 the films again in 1080p, and cuts the time at the end of a step in which only
 the sea moves to `REST` seconds. The pictures and the words are the same.
@@ -18,6 +18,7 @@ Needs ffmpeg and the films of `film.py`.
 import argparse
 import re
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
 import script
@@ -223,6 +224,8 @@ def build(path, small=False):
     add_sections(deck, [*groups, ("Set-up page", [deck.slides[-1].slide_id])])
     list_notes_master(deck)
     deck.core_properties.title, deck.core_properties.author = "Where do the waves come from?", script.AUTHORS
+    deck.core_properties.last_modified_by = script.AUTHORS
+    deck.core_properties.created = deck.core_properties.modified = datetime.now(timezone.utc).replace(tzinfo=None)
     deck.save(path)
     print(Path(path).name, len(deck.slides), "slides,", round(Path(path).stat().st_size / 1e6), "MB")
 

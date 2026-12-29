@@ -77,7 +77,7 @@ class Against(Dark):
         ("towards the equator", 0.880, 0.636, "{:.0f}%"),
         ("towards the east", 0.836, 0.497, "{:.0f}%"),
         ("with a reverse edge (reciprocity)", 0.024, 0.237, "{:.0f}%"),
-        ("clustering", 0.294, 0.224, "0.{:.0f}"),
+        ("clustering", 0.294, 0.224, "{:.2f}"),
     )
     SLOW = 1.8
 
@@ -144,7 +144,7 @@ class Against(Dark):
                 K.bar(f, x, y, x + WIDE * value * grow, y + 20, colour)
                 T.put(
                     f,
-                    K.words(form.format(100 * value * grow), x + WIDE, round(self.row(k)) - 6, 22, tone, True, "right"),
+                    K.words(form.format((100 if "%" in form else 1) * value * grow), x + WIDE, round(self.row(k)) - 6, 22, tone, True, "right"),
                     T.fade(since, 0.2, ease=0.3),
                 )
         return C.rise(f, C.answer(0), t - self.stops[5] - 0.2)
