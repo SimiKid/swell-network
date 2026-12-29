@@ -34,8 +34,7 @@ SCENES = [CLASSES[name] for name, *_ in script.SCRIPT]
 
 def render_all():
     """Every scene in a process of its own: first the last pictures, then the films."""
-    if not change_data.FILE.exists():
-        change_data.main()
+    change_data.refresh()
     for more in (["--ends"], []):
         for scene in SCENES:
             subprocess.run([sys.executable, __file__, scene.name, *more], check=True)

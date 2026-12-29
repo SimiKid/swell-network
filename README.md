@@ -199,7 +199,7 @@ The slides and the PDF read `script.py`, so a change of the words belongs there.
 .venv/bin/python report/video/film/script_pdf.py            # report/video/swell_script.pdf
 ```
 
-`make video-films`, `make video-deck` and `make video-script` run the same commands. The films need `ffmpeg`, the ERA5 files of 2016 and 2022, the derived data of steps 2 to 6 and the files of the far-source extensions (`ext_far_sources.py`, `ext_far_direction.py`). The PDF needs `tectonic` or `latexmk`. Films, drafts and the deck in 4K go to `data/processed/video/`, which Git ignores: GitHub takes no file above 100 MB. All numbers and maps come from the network and from `results/`. What is only drawn is named in the notes of the slide, such as the even speed of a swell on its way.
+`make video-films`, `make video-deck` and `make video-script` run the same commands. The films need `ffmpeg`, the ERA5 files of all years, the buoy files of step 1, the derived data of steps 2 to 6 and the files of the far-source extensions (`ext_far_sources.py`, `ext_far_direction.py`). The PDF needs `tectonic` or `latexmk`. Films, drafts and the deck in 4K go to `data/processed/video/`, which Git ignores: GitHub takes no file above 100 MB. All numbers and maps come from the network and from `results/`. The numbers that are counted once for the scenes (`change.npz` and `nets.npz`) are counted again when the network, the events or the far sources are newer. What is only drawn is named in the notes of the slide, such as the even speed of a swell on its way.
 
 ## Sharing the derived files
 

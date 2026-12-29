@@ -325,7 +325,7 @@ class Season(Scene):
     tags = ((0.2, INF, "Time slices"),)
 
     def __init__(self):
-        d = np.load(change_data.FILE)
+        d = change_data.load()
         self.map = m = World(window=OCEAN, kind="time")
         self.colours, self.share = [], []
         for half in ("winter", "summer"):

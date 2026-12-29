@@ -15,12 +15,25 @@ from src import arrivals as A
 from src import elnino as E
 from src import enso
 from src import slices as S
-from src.events import event_matrix, load_events
+from src.events import EVENT_FILE, event_matrix, load_events
 from src.masks import load_masks, node_table
 from src.era5 import PROJECT_YEARS
-from src.network import load_network
+from src.network import NETWORK_FILE, load_network
 
 FILE = T.WORK / "change.npz"
+FAR_SOURCES = T.ROOT / "data/processed/far_sources.csv"
+
+
+def refresh():
+    """Count the numbers again when they are missing or older than the events, the network or the far sources."""
+    if not T.is_current(FILE, EVENT_FILE, NETWORK_FILE, FAR_SOURCES):
+        main()
+
+
+def load():
+    """The numbers of the current run."""
+    refresh()
+    return np.load(FILE)
 
 
 def main():
@@ -32,7 +45,7 @@ def main():
     events, _, times = load_events()
     stamp = pd.DatetimeIndex(times)
 
-    far = pd.read_csv(T.ROOT / "data/processed/far_sources.csv")
+    far = pd.read_csv(FAR_SOURCES)
     far = far[far.pass_speed & far.pass_land].reset_index(drop=True)
     quarter = S.quarter_index(stamp.year, stamp.month, first)
     table = event_matrix(events, len(times), len(nodes))

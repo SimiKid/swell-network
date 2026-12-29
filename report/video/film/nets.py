@@ -57,8 +57,8 @@ class Base:
 
 
 def random_networks():
-    """One random network of the distance model of step 9, and the one of step 09b that is closest to the mean on the buoys. Kept in a file."""
-    if KEEP.exists():
+    """One random network of the distance model of step 9, and the one of step 09b that is closest to the mean on the buoys. Kept in a file until the network changes."""
+    if T.is_current(KEEP, W.NETWORK_FILE, T.ROOT / "results/09b_richer_null_models.csv"):
         with np.load(KEEP) as f:
             return {k: f[k] for k in f.files}
     b = Base()
