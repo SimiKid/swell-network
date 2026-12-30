@@ -25,7 +25,7 @@
 %   if the code changes.
 % - The text has to stay between 7,000 and 8,500 words.
 % - Spelling is British.
-% - Before submission: no \pending box left, matriculation number of Ali, confirmation of the author
+% - Before submission: no \pending box left, confirmation of the author
 %   contributions and of the use of AI tools by all four members.
 % - The PDF in the repository is swell_network_report.pdf. Build it again with `make report` after every change.
 
@@ -35,7 +35,7 @@
 \firstpage{1}
 
 \title{Where Do the Waves Come From? A Network of Swell Propagation Across the Pacific}
-\author[Martinecz, Bregnard, Aeberhard, Elborady]{Simone Martinecz (12-932-588), Titouan Bregnard (21-827-480), Elia Aeberhard (19-925-957), Ali Elborady (Matriculation Number)}
+\author[Martinecz, Bregnard, Aeberhard, Elborady]{Simone Martinecz (12-932-588), Titouan Bregnard (21-827-480), Elia Aeberhard (19-925-957), Ali Elborady (19-769-025)}
 \course{NetworksScience 22MI0019 26HS}
 \school{Faculty of Business, Economics and Informatics}
 \date{29 December 2026}
@@ -100,14 +100,11 @@ We build a network from raw data in which every edge passed a test against chanc
 
 \paragraph{Swell across oceans.} \citet{Snodgrass1966} tracked swell from southern hemisphere storms across the equator to Hawaii and Alaska with a line of stations, while \citet{Collard2009} follow single swell fields from their storm with satellite radar. Closest to our question, \citet{Alves2006} switches on wind in one of 13 regions at a time in a wave model to map where its swell goes. Swell from the southern storm belt spreads east and north into the northern hemisphere. Our network instead asks which regions supply a place with swell, using 21 years of reanalysis events with no model run per region.
 
-\paragraph{Networks of the climate.} \citet{Tsonis2004} describe the climate as a network in which grid cells are nodes linked by correlated time series, and \citet{Donges2009} compare ways to build such networks. Event synchronisation \citep{Quiroga2002} counts how often events in two series occur close in time, which suits rare events. \citet{Boers2019} used it for a global network of extreme rainfall, and \citet{BenedettiCecchi2021} to measure how distant marine heatwaves occur together. Because distance shapes networks on a map \citep{Barthelemy2011}, patterns must be compared with what distance alone gives. The closest network of ocean waves we found is that of \citet{Wang2016}. They link cells by delayed correlation of satellite sea surface height and read the time delay, speed and direction of the links as equatorial Kelvin and Rossby waves of El Ni\~no. These are slow waves of the ocean interior, not wind waves. We found no network built on swell or other wind waves, though a search cannot prove none exists.
+\paragraph{Networks of the climate.} \citet{Tsonis2004} describe the climate as a network in which grid cells are nodes linked by correlated time series, and \citet{Donges2009} compare ways to build such networks. Event synchronisation \citep{Quiroga2002} counts how often events in two series occur close in time, which suits rare events. \citet{Boers2019} used it for a global network of extreme rainfall, and \citet{BenedettiCecchi2021} to measure how distant marine heatwaves occur together. Because distance shapes networks on a map \citep{Barthelemy2011}, patterns must be compared with what distance alone gives. The closest network of ocean waves we found is that of \citet{Wang2016}. They link cells by delayed correlation of satellite sea surface height and read the time delay, speed and direction of the links as Kelvin waves along the equator and Rossby waves beside it, which matter for El Ni\~no. These are slow waves of the ocean interior, not wind waves. We found no network built on swell or other wind waves, though a search cannot prove none exists.
 
 \paragraph{Waves and El Ni\~no.} \citet{Stopa2014} find that Pacific wind and wave climate varies with El Ni\~no, and \citet{Barnard2015} relate wave energy, direction and coastal erosion around the Pacific to it. \citet{Oderiz2020} map how the wave climate at all coasts responds to El Ni\~no and La Ni\~na. El Ni\~no raises the power of swell running from the extratropics towards the tropics, and wave direction changes most in the tropics and subtropics. These studies describe waves at a place. We ask whether El Ni\~no changes which regions supply a coast, which needs the links between places.
 
 \paragraph{Place of this project.} We apply a variant of event synchronisation to swell. In the rainfall network, the physical cause of the links was studied afterwards \citep{Boers2019}. Because swell travels along great circles at a speed set by its period \citep{Holthuijsen2007, Collard2009}, we can test every link against physics before it enters the network.
-
-\pending[Ali]{Check the whole related work: read every cited paper of this section and check that each sentence matches its source, above all \citet{Alves2006}, \citet{Wang2016} and \citet{Oderiz2020}. Check also the sentences on \citet{Perez2014} and \citet{Amores2020} in Section~1.1. \citet{Snodgrass1966} could not be opened.}
-
 
 \section{Data Collection \& Data Description}
 
@@ -640,7 +637,7 @@ We also applied five other methods from the course. They describe the network st
 
 \subsection{Answer to the research question} \label{sec:discussion}
 
-\paragraph{Which regions generate the swell of a coast?} The network names the upstream regions for the largest swell: north-west and north for Hawaii, north-west and west for California, and south-west for central Chile. At the scale of the ocean, these regions belong to the storm belts. Geography does not explain the directions, while the clustering and basins are mostly geography, so we do not use them as evidence for swell. This agrees with \citet{Alves2006}, in whose model runs swell from the storm belts spreads east and towards the equator.
+\paragraph{Which regions generate the swell of a coast?} The network names the upstream regions for the largest swell: north-west and north for Hawaii, north-west and west for California, and south-west for central Chile. At the scale of the ocean, these regions belong to the storm belts. Geography does not explain the directions, while the clustering and basins are mostly geography, so we do not use them as evidence for swell. This agrees with \citet{Alves2006}, in whose model runs swell from the storm belts spreads towards the equator, and in the south also east.
 
 A coast must also be exposed to these regions. Eastern Australia has few sources, and local storms alone do not explain it. Coastal shelter is the most likely reason: the coast lies in the lee of Australia and Tasmania, and none of its events has swell from the south-west. A sheltered coast can therefore have few sources because little swell from the storm belt reaches it, not because the network fails.
 
